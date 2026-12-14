@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import {
   Draggable as BeautifulDraggable,
   type DraggableProps as BeautifulDraggableProps,

@@ -7,7 +7,7 @@ export interface QRCodeProps {
 }
 
 export function QRCode({ matchKey }: QRCodeProps): ReactNode {
-  const [isCopying, setCopying] = useState(false);
+  const [isCopying, setIsCopying] = useState(false);
   const matchURL = `${window.location.href}#${matchKey}`;
   const qrCode = `https://api.qrserver.com/v1/create-qr-code?size=400x400&data=${matchURL}`;
 
@@ -17,8 +17,9 @@ export function QRCode({ matchKey }: QRCodeProps): ReactNode {
     }
 
     navigator.clipboard.writeText(matchURL);
+
     const timeout = setTimeout(() => {
-      setCopying(false);
+      setIsCopying(false);
     }, 1000);
 
     return (): void => clearTimeout(timeout);
@@ -70,7 +71,7 @@ export function QRCode({ matchKey }: QRCodeProps): ReactNode {
           sx={{ color: 'black' }}
           disabled={isCopying}
           size="small"
-          onClick={() => setCopying(true)}
+          onClick={() => setIsCopying(true)}
         >
           {isCopying ? (
             <CircularProgress color="inherit" size={24} />

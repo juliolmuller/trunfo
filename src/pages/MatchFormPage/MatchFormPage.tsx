@@ -26,7 +26,7 @@ export function MatchFormPage(): ReactNode {
   const [scoringMode, setScoringMode] = useLocalStorage('scoringMode', ScoringMode.STANDARD);
   const [zeroBidScores, setZeroBidScores] = useLocalStorage('zeroBidScores', false);
   const [bidSumRule, setBidSumRule] = useLocalStorage('bidSumRule', BidSumRule.FREE);
-  const [isSubmitting, setSubmitting] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   function handleCancel(): void {
     navigate('/', { replace: true });
@@ -35,7 +35,7 @@ export function MatchFormPage(): ReactNode {
   async function handleSubmit(event: FormEvent): Promise<void> {
     try {
       event.preventDefault();
-      setSubmitting(true);
+      setIsSubmitting(true);
       await createMatch({
         name,
         scoringMode,
@@ -43,7 +43,7 @@ export function MatchFormPage(): ReactNode {
         bidSumRule,
       });
     } catch {
-      setSubmitting(false);
+      setIsSubmitting(false);
     }
   }
 

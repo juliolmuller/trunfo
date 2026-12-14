@@ -8,7 +8,7 @@ import {
   Stack,
   TextField,
 } from '@mui/material';
-import { type ChangeEvent, type ReactNode, useEffect, useState } from 'react';
+import { type ChangeEvent, type ReactNode, useMemo, useState } from 'react';
 
 import { Counter, Section } from '~/components';
 import { CARDS_COUNT } from '~/config';
@@ -22,8 +22,30 @@ interface PrepareHandDialogProps {
 
 export function PrepareHandDialog({ open, onClose }: PrepareHandDialogProps): ReactNode {
   const [cardsPerHand, setCardsPerHand] = useState(1);
-  const [leadPlayer, setLeadPlayer] = useState<Player['id']>('');
+  const [selectedLeadPlayer, setSelectedLeadPlayer] = useState<Player['id']>();
   const { activeMatchHands, activeMatchPlayers, createHand } = useMatch();
+  const suggestedLeadPlayer = useMemo(() => {
+    const latestHand = activeMatchHands.length
+      ? activeMatchHands.reduce((latest, hand) =>
+          latest.createdAt > hand.createdAt ? latest : hand,
+        )
+      : undefined;
+    const lastLeadPlayerIndex = activeMatchPlayers.findIndex(
+      ({ id }) => id === latestHand?.leadPlayer,
+    );
+    const playersCount = activeMatchPlayers.length;
+
+    if (!playersCount) {
+      return '';
+    }
+
+    const wasLastInTheList = lastLeadPlayerIndex === playersCount - 1;
+
+    return wasLastInTheList
+      ? activeMatchPlayers[0].id
+      : activeMatchPlayers[lastLeadPlayerIndex + 1].id;
+  }, [activeMatchHands, activeMatchPlayers]);
+  const leadPlayer = selectedLeadPlayer ?? suggestedLeadPlayer;
   const maxCardsPerPlayer = Math.floor(CARDS_COUNT / activeMatchPlayers.length);
   const minCardsPerPlayer = 1;
   const hasErrors =
@@ -34,31 +56,12 @@ export function PrepareHandDialog({ open, onClose }: PrepareHandDialogProps): Re
   }
 
   function handleChangeLeadPlayer(event: ChangeEvent<HTMLInputElement>): void {
-    setLeadPlayer(event.target.value);
+    setSelectedLeadPlayer(event.target.value);
   }
 
   function handleStartBids(): void {
     createHand({ leadPlayer, cardsPerHand });
   }
-
-  useEffect(() => {
-    setLeadPlayer(() => {
-      const latestHand = activeMatchHands.length
-        ? activeMatchHands.reduce((latest, hand) =>
-            latest.createdAt > hand.createdAt ? latest : hand,
-          )
-        : undefined;
-      const lastLeadPlayerIndex = activeMatchPlayers.findIndex(
-        ({ id }) => id === latestHand?.leadPlayer,
-      );
-      const playersCount = activeMatchPlayers.length;
-      const wasLastInTheList = lastLeadPlayerIndex === playersCount - 1;
-
-      return wasLastInTheList
-        ? activeMatchPlayers[0].id
-        : activeMatchPlayers[lastLeadPlayerIndex + 1].id;
-    });
-  }, [activeMatchHands, activeMatchPlayers]);
 
   return (
     <Dialog open={open} onClose={handleClose}>

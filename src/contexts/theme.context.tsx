@@ -6,7 +6,7 @@ import {
   type Theme,
   useTheme as useMuiTheme,
 } from '@mui/material';
-import { createContext, type ReactNode, useCallback, useContext } from 'react';
+import { createContext, type ReactNode, use, useCallback, useMemo } from 'react';
 
 import { useLocalStorage } from '~/helpers';
 
@@ -35,17 +35,18 @@ export function ThemeProvider({ children, dark, light }: ThemeProviderProps): Re
   const toggleThemeMode = useCallback(() => {
     setMode(isLight ? 'dark' : 'light');
   }, [isLight, setMode]);
+  const value = useMemo<ThemeContextProps>(() => {
+    return {
+      mode: mode as PaletteMode,
+      isDark,
+      isLight,
+      setThemeMode: setMode,
+      toggleThemeMode,
+    };
+  }, [mode, isDark, isLight, setMode, toggleThemeMode]);
 
   return (
-    <ThemeContext.Provider
-      value={{
-        mode: mode as PaletteMode,
-        isDark,
-        isLight,
-        setThemeMode: setMode,
-        toggleThemeMode,
-      }}
-    >
+    <ThemeContext value={value}>
       <StyledEngineProvider injectFirst>
         <MuiThemeProvider theme={actualTheme}>
           <CssBaseline />
@@ -53,12 +54,12 @@ export function ThemeProvider({ children, dark, light }: ThemeProviderProps): Re
           {children}
         </MuiThemeProvider>
       </StyledEngineProvider>
-    </ThemeContext.Provider>
+    </ThemeContext>
   );
 }
 
 export function useTheme(): Theme & ThemeContextProps {
-  const context = useContext(ThemeContext);
+  const context = use(ThemeContext);
   const theme = useMuiTheme();
 
   return {

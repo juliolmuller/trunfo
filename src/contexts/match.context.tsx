@@ -1,8 +1,8 @@
 import {
   createContext,
   type ReactNode,
+  use,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useState,
@@ -37,7 +37,7 @@ export interface MatchContextProps {
   isLoading: boolean;
   recentMatches: Match[];
   removePlayer: (playerId: Player['id']) => Promise<void>;
-  reorderPlayers: (playersIds: Player['id'][]) => Promise<void>;
+  reorderPlayers: (playersIds: Array<Player['id']>) => Promise<void>;
   startHand: () => Promise<void>;
   startMatch: () => Promise<void>;
   updateHand: (data: Partial<Hand>) => Promise<void>;
@@ -150,7 +150,7 @@ export function MatchProvider({ children }: MatchProviderProps): ReactNode {
   );
 
   const reorderPlayers = useCallback(
-    async (playersIds: Player['id'][]) => {
+    async (playersIds: Array<Player['id']>) => {
       if (activeMatchId) {
         await matchService.reorderPlayers(activeMatchId, playersIds);
       }
@@ -195,9 +195,9 @@ export function MatchProvider({ children }: MatchProviderProps): ReactNode {
 
   const abortHand = useCallback(async () => {
     if (
-      activeMatchId &&
-      activeHand?.id &&
-      window.confirm('Você realmente deseja cancelar essa partida?')
+      activeMatchId
+      && activeHand?.id
+      && window.confirm('Você realmente deseja cancelar essa partida?')
     ) {
       await updateMatch({ status: MatchStatus.AWAITING });
       await matchService.destroyHand(activeMatchId, activeHand?.id);
@@ -217,6 +217,7 @@ export function MatchProvider({ children }: MatchProviderProps): ReactNode {
     (bid: number, tricksWon: number) => {
       if (!activeMatch) {
         console.error('Method "calculateHandScore" called without a match.');
+
         return 0;
       }
 
@@ -235,45 +236,68 @@ export function MatchProvider({ children }: MatchProviderProps): ReactNode {
 
       return unsubscribe;
     } catch {
+      // The error happens while connecting, so the match is no longer available.
+      // eslint-disable-next-line @eslint-react/set-state-in-effect
       setActiveMatchId(undefined);
       alert('Nenhum jogo encontrado!');
     }
   }, [activeMatchId]);
 
-  return (
-    <MatchContext.Provider
-      value={{
-        isLoading,
-        activeMatch,
-        activeMatchHands: activeMatch?.hands ?? [],
-        activeMatchPlayers: activeMatch?.players ?? [],
-        activeHand,
-        recentMatches,
-        userMatches,
-        findMatchByKey,
-        connectToMatch,
-        createMatch,
-        updateMatch,
-        addOfflinePlayer,
-        addCurrentUser,
-        updatePlayer,
-        removePlayer,
-        reorderPlayers,
-        startMatch,
-        endMatch,
-        createHand,
-        updateHand,
-        startHand,
-        abortHand,
-        updateLog,
-        calculateHandScore,
-      }}
-    >
-      {children}
-    </MatchContext.Provider>
-  );
+  const value = useMemo<MatchContextProps>(() => {
+    return {
+      isLoading,
+      activeMatch,
+      activeMatchHands: activeMatch?.hands ?? [],
+      activeMatchPlayers: activeMatch?.players ?? [],
+      activeHand,
+      recentMatches,
+      userMatches,
+      findMatchByKey,
+      connectToMatch,
+      createMatch,
+      updateMatch,
+      addOfflinePlayer,
+      addCurrentUser,
+      updatePlayer,
+      removePlayer,
+      reorderPlayers,
+      startMatch,
+      endMatch,
+      createHand,
+      updateHand,
+      startHand,
+      abortHand,
+      updateLog,
+      calculateHandScore,
+    };
+  }, [
+    isLoading,
+    activeMatch,
+    activeHand,
+    recentMatches,
+    userMatches,
+    findMatchByKey,
+    connectToMatch,
+    createMatch,
+    updateMatch,
+    addOfflinePlayer,
+    addCurrentUser,
+    updatePlayer,
+    removePlayer,
+    reorderPlayers,
+    startMatch,
+    endMatch,
+    createHand,
+    updateHand,
+    startHand,
+    abortHand,
+    updateLog,
+    calculateHandScore,
+  ]);
+
+  return <MatchContext value={value}>{children}</MatchContext>;
 }
 
 export function useMatch(): MatchContextProps {
-  return useContext(MatchContext);
+  return use(MatchContext);
 }

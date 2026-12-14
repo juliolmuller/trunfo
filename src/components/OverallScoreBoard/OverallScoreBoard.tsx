@@ -15,14 +15,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import {
-  type ChangeEvent,
-  createRef,
-  type MouseEvent,
-  type ReactNode,
-  useMemo,
-  useState,
-} from 'react';
+import { type ChangeEvent, type MouseEvent, type ReactNode, useMemo, useState } from 'react';
 
 import { PromptModal } from '~/components';
 import { fileToBase64, useAuth, useMatch } from '~/helpers';
@@ -50,6 +43,11 @@ export function OverallScoreBoard({ players }: OverallScoreBoardProps): ReactNod
     // TODO: find a way to order players by score
     return [...players];
   }, [players]);
+  const playerRefs = useMemo(() => {
+    return new Map(
+      orderedPlayers.map((player) => [player.id, { current: null as HTMLLIElement | null }]),
+    );
+  }, [orderedPlayers]);
   const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLButtonElement>();
   const [dialogState, setDialogState] = useState<DialogState>();
 
@@ -120,7 +118,7 @@ export function OverallScoreBoard({ players }: OverallScoreBoardProps): ReactNod
 
       <AnimatedList>
         {orderedPlayers.map((player) => (
-          <PlayerScore key={player.id} ref={createRef()} {...player} />
+          <PlayerScore key={player.id} ref={playerRefs.get(player.id)} {...player} />
         ))}
       </AnimatedList>
 

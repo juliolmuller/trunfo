@@ -6,7 +6,6 @@ import { BidSumRule } from '~/models';
 
 export function PlayersBiddingView(): ReactNode {
   const { activeMatch, activeHand, abortHand, updateLog, startHand } = useMatch();
-  const playerTurn = activeHand?.playerTurn;
   const cardsPerHand = activeHand?.cardsPerHand ?? 0;
   const logs = useMemo(() => activeHand?.logs ?? [], [activeHand?.logs]);
   const players = useMemo(() => activeMatch?.players ?? [], [activeMatch?.players]);
@@ -14,6 +13,7 @@ export function PlayersBiddingView(): ReactNode {
   const error = useMemo(() => {
     if (activeMatch?.bidSumRule === BidSumRule.MUST_EQUAL && bidSum !== cardsPerHand)
       return 'O número de apostas deve ser equivalente ao número de rodadas';
+
     if (activeMatch?.bidSumRule === BidSumRule.MUST_NOT_EQUAL && bidSum === cardsPerHand)
       return 'O número de apostas deve ser diferente do número de rodadas';
   }, [activeMatch?.bidSumRule, bidSum, cardsPerHand]);
@@ -39,7 +39,6 @@ export function PlayersBiddingView(): ReactNode {
         bidSum={bidSum}
         logs={logs}
         players={players}
-        playerTurn={playerTurn}
         cardsPerHand={cardsPerHand}
         status="betting"
         title="Registrando Apostas"

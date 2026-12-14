@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { DragDropContext, type DragDropContextProps, type DropResult } from 'react-beautiful-dnd';
 
 import { Draggable } from './Draggable';

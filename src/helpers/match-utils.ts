@@ -14,6 +14,7 @@ export function generateKey(): string {
 
 export function generateAvatar(name: string): string {
   const url = new URL('https://api.dicebear.com/8.x/initials/svg');
+
   url.searchParams.append('seed', decodeURI(name));
   url.searchParams.append('backgroundColor', '777777');
   url.searchParams.append('fontWeight', '700');

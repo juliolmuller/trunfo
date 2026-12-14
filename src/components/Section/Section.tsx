@@ -3,6 +3,8 @@ import { type ReactNode } from 'react';
 
 import { mergeSx } from '~/helpers';
 
+const DEFAULT_SX: NonNullable<PaperProps['sx']> = {};
+
 export interface SectionProps extends PaperProps {
   fullWidth?: boolean;
   maxWidth?: 'auto' | 'inherit' | Breakpoint | number;
@@ -13,7 +15,7 @@ export function Section({
   children,
   fullWidth,
   maxWidth = 'auto',
-  sx = {},
+  sx = DEFAULT_SX,
   title,
   ...props
 }: SectionProps): ReactNode {

@@ -50,6 +50,7 @@ export function SortablePlayersList({ players }: SortablePlayersListProps): Reac
 
     const playersIds = players.map(({ id }) => id);
     const [pickedPlayerId] = playersIds.splice(source.index, 1);
+
     playersIds.splice(destination.index, 0, pickedPlayerId);
     reorderPlayers(playersIds);
   }
@@ -162,9 +163,9 @@ export function SortablePlayersList({ players }: SortablePlayersListProps): Reac
                   >
                     <ListItemIcon
                       sx={{
-                        transition: 'opacity 150ms',
-                        opacity: 0.5,
-                        minWidth: 32,
+                        'transition': 'opacity 150ms',
+                        'opacity': 0.5,
+                        'minWidth': 32,
                         '&:hover': { opacity: 1 },
                       }}
                       {...draggableProvider.dragHandleProps}

@@ -43,7 +43,6 @@ export type HandScoreBoardProps = {
   onCancel: () => void;
   onFinish: () => void;
   players: Player[];
-  playerTurn?: Player['id'];
   title: string;
 } & (HandObservingProps | HandUpdatingProps);
 
@@ -52,8 +51,6 @@ export function HandScoreBoard({
   error,
   logs,
   players,
-  // TODO: review implementation
-  // playerTurn,
   cardsPerHand,
   status = 'observing',
   title,
@@ -62,8 +59,8 @@ export function HandScoreBoard({
   onDone,
   onFinish,
 }: HandScoreBoardProps): ReactNode {
-  const [isTooltipOpen, setTooltipOpen] = useState(false);
-  const previousPlayer = useRef<Player['id']>(undefined);
+  const [isTooltipOpen, setIsTooltipOpen] = useState(false);
+  const previousPlayerRef = useRef<Player['id']>(undefined);
   // TODO: review implementation
   // const bidSum = useMemo(() => {
   //   return logs.reduce((count, log) => count + log.bid, 0)
@@ -85,14 +82,15 @@ export function HandScoreBoard({
 
     onChange({ log, player });
 
-    if (previousPlayer.current !== player.id) {
+    if (previousPlayerRef.current !== player.id) {
       onDone?.({ log, player, nextPlayer });
     }
   }
 
   function handleStartHand(): void {
     if (error) {
-      setTooltipOpen(true);
+      setIsTooltipOpen(true);
+
       return;
     }
 
@@ -136,7 +134,7 @@ export function HandScoreBoard({
           },
         })}
       >
-        <ClickAwayListener onClickAway={() => setTooltipOpen(false)}>
+        <ClickAwayListener onClickAway={() => setIsTooltipOpen(false)}>
           <Tooltip
             open={isTooltipOpen}
             title={error || null}
@@ -145,7 +143,7 @@ export function HandScoreBoard({
                 disablePortal: true,
               },
             }}
-            onClose={() => setTooltipOpen(false)}
+            onClose={() => setIsTooltipOpen(false)}
           >
             <Button
               sx={(theme) => ({

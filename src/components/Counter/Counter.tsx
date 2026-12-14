@@ -62,6 +62,7 @@ export function Counter({
     const valueAsString = event.target.value;
     const valueAsNumber = Number(valueAsString) || 0;
     const valueNormalized = Math.max(min, Math.min(max, valueAsNumber));
+
     onChange(valueNormalized, value);
   }
 
@@ -78,11 +79,11 @@ export function Counter({
   return (
     <Box
       sx={(theme) => ({
-        position: 'relative',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: size === 'small' ? 0.5 : 2,
+        'position': 'relative',
+        'display': 'flex',
+        'alignItems': 'center',
+        'justifyContent': 'center',
+        'gap': size === 'small' ? 0.5 : 2,
         '&:focus-within > .MuiPaper-root:not([role="button"])': {
           outlineColor: theme.palette.primary.main,
           outlineStyle: 'solid',

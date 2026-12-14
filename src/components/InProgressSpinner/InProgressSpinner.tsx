@@ -4,12 +4,17 @@ import { type ReactNode } from 'react';
 import { Loading } from '~/components';
 import { mergeSx } from '~/helpers';
 
+const DEFAULT_SX: SxProps<Theme> = [];
+
 export interface InProgressSpinnerProps {
   children: ReactNode;
   sx?: SxProps<Theme>;
 }
 
-export function InProgressSpinner({ children, sx = [] }: InProgressSpinnerProps): ReactNode {
+export function InProgressSpinner({
+  children,
+  sx = DEFAULT_SX,
+}: InProgressSpinnerProps): ReactNode {
   return (
     <Box
       sx={mergeSx(
@@ -25,11 +30,11 @@ export function InProgressSpinner({ children, sx = [] }: InProgressSpinnerProps)
     >
       <Loading margin="none" size={40} />
 
-      {children && (
+      {children ? (
         <Typography sx={{ fontStyle: 'italic' }} variant="caption">
           {children}
         </Typography>
-      )}
+      ) : null}
     </Box>
   );
 }

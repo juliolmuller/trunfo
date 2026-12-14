@@ -177,7 +177,10 @@ async function removePlayer(matchId: Match['id'], playerId: Player['id']): Promi
   await database.ref(`matches/${matchId}/players/${playerId}`).remove();
 }
 
-async function reorderPlayers(matchId: Match['id'], playersIds: Player['id'][]): Promise<void> {
+async function reorderPlayers(
+  matchId: Match['id'],
+  playersIds: Array<Player['id']>,
+): Promise<void> {
   const playersRef = database.ref(`matches/${matchId}/players`);
 
   await Promise.all(
@@ -201,6 +204,7 @@ async function createHand(
 
   const playersSnapshot = await matchRef.child('players').once('value');
   const players = normalizePlayers(playersSnapshot.val());
+
   await Promise.all(
     players.map(({ id }) => {
       return matchRef.child(`hands/${thenable.key}/logs`).push({

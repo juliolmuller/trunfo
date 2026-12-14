@@ -1,48 +1,56 @@
 import { List } from '@mui/material';
 import {
-  Children,
   type ReactElement,
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useState,
 } from 'react';
 
-import { usePrevious } from '~/helpers';
-import { type AnimatableElement, calculateBoundingBoxes } from '~/helpers';
-
-type AnimatedChild = AnimatableElement & ReactElement;
+import { type AnimatableElement, calculateBoundingBoxes, usePrevious } from '~/helpers';
 
 export interface AnimatedListProps {
-  children: ReactNode;
+  children: ReactElement | ReactElement[];
 }
 
 type BoundingBox = ReturnType<typeof calculateBoundingBoxes>;
 
+function toAnimatableElements(children: ReactElement | ReactElement[]): AnimatableElement[] {
+  const elements = Array.isArray(children) ? children : [children];
+
+  return elements.map((element) => ({
+    key: element.key ?? '',
+    ref: (element.props as { ref?: RefObject<HTMLElement | null> }).ref ?? null,
+  }));
+}
+
 export function AnimatedList({ children }: AnimatedListProps): ReactNode {
-  const [prevBoundingBox, setPrevBoundingBox] = useState<BoundingBox>(new Map());
-  const [boundingBox, setBoundingBox] = useState<BoundingBox>(new Map());
+  const [prevBoundingBox, setPrevBoundingBox] = useState<BoundingBox>(() => new Map());
+  const [boundingBox, setBoundingBox] = useState<BoundingBox>(() => new Map());
   const prevChildren = usePrevious(children);
 
   useLayoutEffect(() => {
-    const childrenArray = Children.toArray(children) as AnimatedChild[];
-    setBoundingBox(calculateBoundingBoxes(childrenArray));
+    // Measure the DOM after render to animate layout changes (FLIP technique).
+    // eslint-disable-next-line @eslint-react/set-state-in-effect
+    setBoundingBox(calculateBoundingBoxes(toAnimatableElements(children)));
   }, [children]);
 
   useLayoutEffect(() => {
     if (prevChildren) {
-      const prevChildrenArray = Children.toArray(prevChildren) as AnimatedChild[];
-      setPrevBoundingBox(calculateBoundingBoxes(prevChildrenArray));
+      // Store the previous layout boxes so the animation effect can compare them.
+      // eslint-disable-next-line @eslint-react/set-state-in-effect
+      setPrevBoundingBox(calculateBoundingBoxes(toAnimatableElements(prevChildren)));
     }
   }, [prevChildren]);
 
   useEffect(() => {
     const hasPrevBoundingBox = Object.keys(prevBoundingBox).length;
-    const childrenArray = Children.toArray(children) as AnimatedChild[];
+    const childrenArray = toAnimatableElements(children);
 
     if (prevBoundingBox && hasPrevBoundingBox) {
       childrenArray.forEach((child) => {
-        if (!child.ref.current) {
+        if (!child.ref?.current) {
           return;
         }
 

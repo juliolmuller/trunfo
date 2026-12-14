@@ -3,8 +3,8 @@ import { type DroppableProps, Droppable as ReactBeautifulDroppable } from 'react
 
 declare module 'react-beautiful-dnd' {
   /**
-   * @deprecated
-   * Native `Droppable` is not fully compatible with React v18. Use `~/components/Droppable` instead.
+   * @deprecated Native `Droppable` is not fully compatible with React v18. Use
+   *   `~/components/Droppable` instead.
    */
   function Droppable(props: DroppableProps): ReactNode;
 }

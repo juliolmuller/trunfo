@@ -27,15 +27,15 @@ export function ActionControls(): ReactNode {
   const theme = useTheme();
   const isDisplaySm = useMediaQuery(theme.breakpoints.down('sm'));
   const { activeMatchPlayers, addCurrentUser, addOfflinePlayer, startMatch } = useMatch();
-  const [isAddingPlayer, setAddingPlayer] = useState(false);
-  const [isSubmitting, setSubmitting] = useState(false);
+  const [isAddingPlayer, setIsAddingPlayer] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [newUserName, setNewUserName] = useState('');
   const isMatchOwnerParticipating = activeMatchPlayers.some((player) => {
     return player.userId && player.userId === user?.id;
   });
 
   function handleBlur(): void {
-    setAddingPlayer(false);
+    setIsAddingPlayer(false);
     setNewUserName('');
   }
 
@@ -45,16 +45,16 @@ export function ActionControls(): ReactNode {
 
   async function handleSubmit(event: FormEvent): Promise<void> {
     event.preventDefault();
-    setSubmitting(true);
+    setIsSubmitting(true);
     await addOfflinePlayer(newUserName);
-    setSubmitting(false);
+    setIsSubmitting(false);
     handleBlur();
   }
 
   async function handleSelfJoin(): Promise<void> {
-    setSubmitting(true);
+    setIsSubmitting(true);
     await addCurrentUser();
-    setSubmitting(false);
+    setIsSubmitting(false);
     handleBlur();
   }
 
@@ -132,7 +132,7 @@ export function ActionControls(): ReactNode {
             })}
             fullWidth
             startIcon={<AddIcon />}
-            onClick={() => setAddingPlayer(true)}
+            onClick={() => setIsAddingPlayer(true)}
           >
             Adicionar {isDisplaySm ? null : 'novo '}jogador
           </Button>

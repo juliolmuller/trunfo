@@ -22,7 +22,7 @@ function makeStorageHook(storage: Storage) {
     }
 
     const actualKey = generateKey(key);
-    const initializer = useRef((key: string) => {
+    const initializerRef = useRef((key: string) => {
       try {
         const storageValue = storage.getItem(key);
 
@@ -38,7 +38,7 @@ function makeStorageHook(storage: Storage) {
       }
     });
     const [state, setState] = useState<T>(() => {
-      return initializer.current(actualKey);
+      return initializerRef.current(actualKey);
     });
 
     const set = useCallback<Dispatch<SetStateAction<T>>>(
@@ -52,11 +52,11 @@ function makeStorageHook(storage: Storage) {
         storage.setItem(actualKey, value);
         setState(newState);
       },
-      [actualKey, setState],
+      [actualKey, setState, state],
     );
 
     useLayoutEffect(() => {
-      setState(initializer.current(actualKey));
+      setState(initializerRef.current(actualKey));
     }, [actualKey]);
 
     return [state, set];

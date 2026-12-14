@@ -49,15 +49,15 @@ export function PlayerHandLog({
     <ListItem
       key={player.id}
       sx={(theme) => ({
-        position: 'relative',
-        transition: theme.transitions.create(['background-color', 'border-color']),
-        userSelect: 'none',
-        display: 'flex',
-        alignItems: 'center',
-        gap: 1,
-        borderRadius: 1,
-        border: 'transparent solid 1px',
-        px: 0.5,
+        'position': 'relative',
+        'transition': theme.transitions.create(['background-color', 'border-color']),
+        'userSelect': 'none',
+        'display': 'flex',
+        'alignItems': 'center',
+        'gap': 1,
+        'borderRadius': 1,
+        'border': 'transparent solid 1px',
+        'px': 0.5,
         '&:hover': {
           borderColor: 'rgba(255, 155, 155, 0.7)',
           bgcolor: 'rgba(255, 155, 155, 0.4)',

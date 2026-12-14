@@ -1,4 +1,11 @@
 import anyConfig from 'eslint-config-any';
-import { defineConfig } from 'eslint/config';
 
-export default defineConfig(anyConfig.react);
+export default [
+  ...anyConfig.react({
+    rules: {
+      // The project uses Vite with `moduleResolution: "bundler"`, so imports do not need
+      // explicit file extensions.
+      'import-x/extensions': 'off',
+    },
+  }),
+];

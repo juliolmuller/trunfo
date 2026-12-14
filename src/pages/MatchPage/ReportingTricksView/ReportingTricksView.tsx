@@ -5,7 +5,6 @@ import { useMatch } from '~/helpers';
 
 export function ReportingTricksView(): ReactNode {
   const { activeMatch, activeHand, updateHand } = useMatch();
-  const playerTurn = activeHand?.playerTurn;
   const cardsPerHand = activeHand?.cardsPerHand ?? 0;
   const logs = activeHand?.logs ?? [];
   const players = activeMatch?.players ?? [];
@@ -27,7 +26,6 @@ export function ReportingTricksView(): ReactNode {
         bidSum={0} // FIXME: update prop for this context
         logs={logs}
         players={players}
-        playerTurn={playerTurn}
         cardsPerHand={cardsPerHand}
         status="scoring"
         title="Registrando Acertos e Erros"

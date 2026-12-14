@@ -35,10 +35,10 @@ export function PromptModal({
     onClose();
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>): void {
+  function handleSubmit(event: FormEvent<HTMLDivElement>): void {
     event.preventDefault();
 
-    const formData = new FormData(event.currentTarget);
+    const formData = new FormData(event.currentTarget as unknown as HTMLFormElement);
     const fieldValue = formData.get(inputName)?.toString() ?? '';
 
     onSave(fieldValue);

@@ -1,5 +1,5 @@
 import { type AuthProvider, FacebookAuthProvider, GoogleAuthProvider } from 'firebase/auth';
-import { createContext, type ReactNode, useEffect, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { type User } from '~/models';
 import { auth, type firebase } from '~/services/firebase';
@@ -20,11 +20,11 @@ export interface AuthProviderProps {
 export const AuthContext = createContext({} as AuthContextProps);
 
 export function AuthProvider({ children }: AuthProviderProps): ReactNode {
-  const [isLoading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
   const [user, setUser] = useState<User>();
   const isAuthenticated = Boolean(user);
 
-  function setUserFromRaw(rawUser: firebase.User): void {
+  const setUserFromRaw = useCallback((rawUser: firebase.User): void => {
     const { displayName: name, photoURL: avatar, uid: id } = rawUser;
 
     if (!name || !avatar) {
@@ -32,80 +32,80 @@ export function AuthProvider({ children }: AuthProviderProps): ReactNode {
     }
 
     setUser({ id, name, avatar });
-  }
+  }, []);
 
-  async function handleSignIn(provider: AuthProvider): Promise<boolean> {
-    if (user) {
-      return true;
-    }
-
-    try {
-      setLoading(true);
-
-      const response = await auth.signInWithPopup(provider);
-
-      if (!response.user) {
-        throw new Error('Failed to get data from Google Account.');
+  const handleSignIn = useCallback(
+    async (provider: AuthProvider): Promise<boolean> => {
+      if (user) {
+        return true;
       }
 
-      setUserFromRaw(response.user);
+      try {
+        setIsLoading(true);
 
-      return true;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    } catch (error: any) {
-      if (error.code === 'auth/popup-closed-by-user') {
-        return false;
+        const response = await auth.signInWithPopup(provider);
+
+        if (!response.user) {
+          throw new Error('Failed to get data from Google Account.');
+        }
+
+        setUserFromRaw(response.user);
+
+        return true;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      } catch (error: any) {
+        if (error.code === 'auth/popup-closed-by-user') {
+          return false;
+        }
+
+        throw error;
+      } finally {
+        setIsLoading(false);
       }
+    },
+    [setUserFromRaw, user],
+  );
 
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function signInWithFacebook(): Promise<boolean> {
+  const signInWithFacebook = useCallback((): Promise<boolean> => {
     const facebookAuthProvider = new FacebookAuthProvider();
 
     return handleSignIn(facebookAuthProvider);
-  }
+  }, [handleSignIn]);
 
-  function signInWithGoogle(): Promise<boolean> {
+  const signInWithGoogle = useCallback((): Promise<boolean> => {
     const googleAuthProvider = new GoogleAuthProvider();
 
     return handleSignIn(googleAuthProvider);
-  }
+  }, [handleSignIn]);
 
-  async function signOut(): Promise<void> {
-    setLoading(true);
+  const signOut = useCallback(async (): Promise<void> => {
+    setIsLoading(true);
     await auth.signOut();
     setUser(undefined);
-    setLoading(false);
-  }
+    setIsLoading(false);
+  }, []);
 
   useEffect(() => {
     // Return of function ("unregister") will be called when component unmounts
-    setLoading(true);
     return auth.onAuthStateChanged((rawUser) => {
       if (rawUser) {
         setUserFromRaw(rawUser);
       }
 
-      setLoading(false);
+      setIsLoading(false);
     });
-  }, []);
+  }, [setUserFromRaw]);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        isAuthenticated,
-        isLoading,
-        user,
-        signInWithGoogle,
-        signInWithFacebook,
-        signOut,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  const value = useMemo<AuthContextProps>(() => {
+    return {
+      isAuthenticated,
+      isLoading,
+      user,
+      signInWithGoogle,
+      signInWithFacebook,
+      signOut,
+    };
+  }, [isAuthenticated, isLoading, user, signInWithGoogle, signInWithFacebook, signOut]);
+
+  return <AuthContext value={value}>{children}</AuthContext>;
 }

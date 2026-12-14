@@ -13,7 +13,7 @@ export interface AwaitingViewProps {
 }
 
 export function AwaitingView({ match }: AwaitingViewProps): ReactNode {
-  const [isPreparingHand, setPreparingHand] = useState(false);
+  const [isPreparingHand, setIsPreparingHand] = useState(false);
   const { user } = useAuth();
   const { endMatch } = useMatch();
   const isMatchOwner = user?.id === match.createdBy;
@@ -23,7 +23,7 @@ export function AwaitingView({ match }: AwaitingViewProps): ReactNode {
   }
 
   function handlePrepareHand(): void {
-    setPreparingHand(true);
+    setIsPreparingHand(true);
   }
 
   return (
@@ -76,7 +76,7 @@ export function AwaitingView({ match }: AwaitingViewProps): ReactNode {
         )}
       </Stack>
 
-      <PrepareHandDialog open={isPreparingHand} onClose={() => setPreparingHand(false)} />
+      <PrepareHandDialog open={isPreparingHand} onClose={() => setIsPreparingHand(false)} />
     </Section>
   );
 }

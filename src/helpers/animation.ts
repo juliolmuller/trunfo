@@ -1,8 +1,8 @@
-import { Children, type Key, type RefObject } from 'react';
+import { type Key, type RefObject } from 'react';
 
 export interface AnimatableElement {
   key: Key;
-  ref: RefObject<HTMLElement>;
+  ref: null | RefObject<HTMLElement | null>;
 }
 
 export function calculateBoundingBoxes<T extends AnimatableElement>(
@@ -10,8 +10,8 @@ export function calculateBoundingBoxes<T extends AnimatableElement>(
 ): Map<Key, DOMRect> {
   const boundingBoxes = new Map<Key, DOMRect>();
 
-  Children.forEach(children, (child) => {
-    const domNode = child.ref.current;
+  children.forEach((child) => {
+    const domNode = child.ref?.current;
     const nodeBoundingBox = domNode?.getBoundingClientRect();
 
     if (nodeBoundingBox && child.key) {

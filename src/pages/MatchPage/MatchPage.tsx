@@ -1,5 +1,5 @@
 import { Container, MenuItem, Stack, TextField, Typography } from '@mui/material';
-import { type ChangeEvent, type FC, type ReactNode, useEffect, useMemo, useRef } from 'react';
+import { type ChangeEvent, type FC, type ReactNode, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { Loading } from '~/components/Loading';
@@ -30,9 +30,7 @@ export function MatchPage(): ReactNode {
   const matchId = useParams().matchId || undefined;
   const matchKey = location.hash?.slice?.(1) || undefined;
   const { activeMatch, addCurrentUser, connectToMatch, updateMatch } = useMatch();
-  const ActiveView = useMemo(() => {
-    return activeMatch?.status ? viewByStatusMap[activeMatch.status] : (): null => null;
-  }, [activeMatch?.status]);
+  const ActiveView = activeMatch ? viewByStatusMap[activeMatch.status] : undefined;
   const smallViews = [MatchStatus.AWAITING, MatchStatus.CLOSED, MatchStatus.PLAYERS_BIDDING];
 
   function handleChangeStatus(event: ChangeEvent<HTMLInputElement>): void {
@@ -47,16 +45,23 @@ export function MatchPage(): ReactNode {
 
   useEffect(() => {
     if (
-      matchKey &&
-      matchKey === activeMatch?.key &&
-      activeMatch.status === MatchStatus.PLAYERS_JOINING &&
-      !isAddingUserRef.current
+      matchKey
+      && matchKey === activeMatch?.key
+      && activeMatch.status === MatchStatus.PLAYERS_JOINING
+      && !isAddingUserRef.current
     ) {
       isAddingUserRef.current = true;
       addCurrentUser();
       navigate(location.pathname, { replace: true });
     }
-  }, [activeMatch?.key, addCurrentUser, matchKey, location.pathname, navigate]);
+  }, [
+    activeMatch?.key,
+    activeMatch?.status,
+    addCurrentUser,
+    matchKey,
+    location.pathname,
+    navigate,
+  ]);
 
   return (
     <Container maxWidth={smallViews.includes(activeMatch?.status as MatchStatus) ? 'sm' : 'md'}>
@@ -89,7 +94,7 @@ export function MatchPage(): ReactNode {
         )}
       </Stack>
 
-      {activeMatch ? <ActiveView match={activeMatch} /> : <Loading />}
+      {activeMatch && ActiveView ? <ActiveView match={activeMatch} /> : <Loading />}
     </Container>
   );
 }

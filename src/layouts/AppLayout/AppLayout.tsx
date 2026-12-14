@@ -11,14 +11,14 @@ import { DrawerHeader } from './DrawerHeader';
 
 export function AppLayout(): ReactNode {
   const { isLoading } = useAuth();
-  const [isDrawerOpen, setDrawerOpen] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   function handleDrawerOpen(): void {
-    setDrawerOpen(true);
+    setIsDrawerOpen(true);
   }
 
   function handleDrawerClose(): void {
-    setDrawerOpen(false);
+    setIsDrawerOpen(false);
   }
 
   return (
