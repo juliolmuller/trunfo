@@ -24,7 +24,7 @@
 
 ## Modeling
 
-Them main domains/entities of the project are structured like this:
+The main domains/entities of the project are structured like this:
 
 ```ts
 interface User {
@@ -79,15 +79,10 @@ interface Game {
 }
 ```
 
-## Glossary
+## Documentation
 
-- **Game:** jogo
-- **Match:** partida
-- **Round:** rodada
-- **Turn:** jogada, vez
+- [Game rules](./docs/rules.md): how Trunfo is played, how scores are computed and which settings a match can have.
+- [Glossary](./docs/glossary.md): Portuguese table terms mapped to the English names used in the code.
+- [Decision log](./docs/decisions.md): domain and project decisions, with their reasoning.
 
-## Domain
-
-- 1 **game** has `n` matches, being `n >= 1`;
-- 1 **match** has `n` roundss, being `n >= 1`;
-- The **round** is directly proportional to the number of cards distributed to a player in a **match**. Therefore, if `c` is the amount of cars per player and `r` the amount of rounds, `r = c` will always be true;
+> The modeling above still uses the previous naming (`Game` > `Match` > `Round`). The agreed names are `Match` > `Hand` > `Trick`; see the [glossary](./docs/glossary.md).

@@ -1,0 +1,110 @@
+# Game rules
+
+This document describes how Trunfo is played, as agreed by the players. It is the reference for every scoring rule and setting implemented in the app. Domain terms follow the [glossary](./glossary.md).
+
+> Trunfo is a trick-taking card game played with family, usually with eight or more people. Someone always kept score on paper. This app replaces the paper so every match can be recorded and audited.
+
+## Structure
+
+```
+Match (jogo)
+└── Hand (partida)  × p
+    ├── Bidding           – every player places a bid
+    ├── Trick (vaza)      × r – every player plays exactly one card
+    └── Scoring           – tricks won are counted and scores computed
+```
+
+### Match
+
+A **match** is a full session of Trunfo, from start to finish.
+
+- It has `j` players, with `2 ≤ j ≤ 20`.
+- Ideally `j` stays the same for the whole match, but players may leave or join a match that is already in progress (see [Late joiners](#late-joiners)).
+- It has `p` hands, with `p ≥ 1` and no predefined maximum.
+
+### Hand
+
+A **hand** is one deal of cards, played to the end. Every hand has:
+
+1. **Bidding:** one pass in which each player places a bid.
+2. **Tricks:** `r` tricks, where `r` is the number of cards each player was dealt in that hand (`cardsPerHand`). `r` varies from hand to hand.
+3. **Scoring:** the number of tricks each player won is recorded and the hand score is computed.
+
+### Trick
+
+In each **trick**, every player plays exactly one card. The player holding the highest *qualifying* card on the table wins the trick. What makes a card "qualifying" is not relevant to the app and is out of scope here.
+
+Since every player plays one card per trick, the number of tricks in a hand always equals the number of cards in each player's hand: `tricks = r`.
+
+## Bidding
+
+- Each player, in turn, says how many tricks they expect to win in that hand. That number is their **bid** (`a`).
+- A different player opens the bidding in each hand (the **lead player**). The role rotates clockwise from one hand to the next.
+- A bid must be between `0` and `r`, inclusive: `0 ≤ a ≤ r`. Nobody can bid more tricks than the hand has.
+- Depending on the match's [bid sum rule](#bid-sum-rule), the sum of all bids may be further restricted, which mostly affects the last player to bid.
+
+## Scoring
+
+At the end of each hand, each player has a bid `a` and a number of tricks won `g`. Their **hand score** is:
+
+| Situation | Hand score | Example |
+|---|---|---|
+| Hit the bid (`a = g`) | `g × 10` | bid 3, won 3 → `+30` |
+| Hit a bid of zero (`a = g = 0`) | `0` (see [Zero bid scores](#zero-bid-scores)) | bid 0, won 0 → `0` |
+| Missed the bid (`a ≠ g`) | `−10 × \|a − g\|` | bid 3, won 1 → `−20` |
+
+In code terms:
+
+```ts
+function handScore(bid: number, tricksWon: number): number {
+  if (bid === tricksWon) {
+    return tricksWon * 10;
+  }
+
+  return Math.abs(bid - tricksWon) * -10;
+}
+```
+
+A player's **total score** is the sum of their hand scores over the match (plus their starting score, if they joined late).
+
+## Match settings
+
+The players agree on these options when the match is created. They are stored in `MatchSettings`.
+
+| Setting | Default | Options |
+|---|---|---|
+| `zeroBidScores` | `false` | `true` / `false` |
+| `cardsSequence` | `1, 2, 3, …, ⌊80 / j⌋` | any custom sequence |
+| `bidSumRule` | `free` | `free` / `mustEqual` / `mustNotEqual` |
+| `lateJoinStartingScore` | `0` | any number |
+
+### Zero bid scores
+
+By default, hitting a bid of zero scores `0`. Some players prefer a variant in which hitting a zero bid earns points. When `zeroBidScores` is on, that variant applies.
+
+### Cards sequence
+
+The deck has **80 cards**, so each player can be dealt at most `⌊80 / j⌋` cards. For example, with 10 players the maximum is 8 cards per hand.
+
+By default, the first hand deals 1 card per player, and each following hand deals one more, until the maximum is reached: `1, 2, 3, …, ⌊80 / j⌋`. The sequence can be customized when the match is created.
+
+### Bid sum rule
+
+Let `Σa` be the sum of all bids in a hand. The three options are mutually exclusive:
+
+- **`free`** (default): no restriction on `Σa`. Each bid only has to be between `0` and `r`.
+- **`mustEqual`**: the sum of bids must equal the number of tricks, `Σa = r`. Bids can never add up to more than `r`, and the last player to bid is forced to bid the difference, `r − Σa` of the previous bids.
+- **`mustNotEqual`**: the sum of bids must **not** equal the number of tricks, `Σa ≠ r`. It must end up above or below `r`, so the last player to bid cannot pick the value that would make the sum equal `r`.
+
+### Late joiners
+
+Players may join a match in progress. A late joiner starts with `lateJoinStartingScore` points, which is `0` by default and can be changed.
+
+## Open questions
+
+These points are not settled yet and should be decided before they are implemented:
+
+- **Zero bid score value:** how many points a hit zero bid earns when `zeroBidScores` is on. The current code awards `5`.
+- **Simplified scoring:** the current code has a `simplified` scoring mode (`+10` for any hit, `−10` for any miss). It is not part of the rules above, so it is unclear whether it should stay as a setting.
+- **Players leaving or joining mid-match:** how the cards sequence adapts when `j` changes and `⌊80 / j⌋` changes with it, and what happens to a leaving player's score.
+- **`mustEqual` with earlier bids:** what happens if earlier players' bids already add up to `r` or more before the last player bids.
