@@ -16,6 +16,7 @@ See the [game rules](./rules.md) for how each concept works, and the [decision l
 | Rodadas feitas (`g`) | `tricksWon` | How many tricks a player actually won in a hand. |
 | Cartas por partida (`r`) | `cardsPerHand` | Cards dealt to each player in a hand. Always equals the number of tricks in that hand. |
 | Quem abre os palpites | `leadPlayer` | The player who bids first in a hand. Rotates clockwise. |
+| Vez (de jogar) | `playerTurn` | The player whose turn it is to bid or report tricks won. |
 | Pontuação da partida | `handScore` | Points a player earned or lost in one hand. |
 | Placar acumulado | `totalScore` | Sum of a player's hand scores over the match. |
 | Configurações do jogo | `MatchSettings` | Options agreed when the match is created (below). |
