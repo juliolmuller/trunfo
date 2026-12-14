@@ -42,38 +42,36 @@ interface Player {
   userId?: User['id']
 }
 
-enum GameStatus {
+enum MatchStatus {
   AWAITING = 'awaiting',
   CLOSED = 'closed',
-  PLAYERS_BETTING = 'players betting',
+  PLAYERS_BIDDING = 'players bidding',
   PLAYERS_JOINING = 'players joining',
   PLAYING = 'playing',
-  REPORTING_HITS = 'reporting hits',
+  REPORTING_TRICKS = 'reporting tricks',
 }
 
-interface Game {
+interface Match {
   id: string
   name: string
   scoringMode: 'standard' | 'simplified'
-  betsEqualRounds: boolean
-  betsUnequalRounds: boolean
-  scoreOnZeroBets: boolean
+  bidSumRule: 'free' | 'mustEqual' | 'mustNotEqual'
+  zeroBidScores: boolean
   key: string
   createdAt: Date
   createdBy: User['id']
-  status: GameStatus
+  status: MatchStatus
   players: Player[]
-  matches: Array<{
+  hands: Array<{
     id: string
-    roundsCount: number
-    firstPlayer: Player['id']
+    cardsPerHand: number
+    leadPlayer: Player['id']
     playerTurn?: Player['id']
-    status: 'betting' | 'playing' | 'scoring' | 'finalized'
     logs: Array<{
       id: string
       player: Player['id']
-      betsCount: number
-      hitsCount: number
+      bid: number
+      tricksWon: number
     }>
   }>
 }
@@ -84,5 +82,4 @@ interface Game {
 - [Game rules](./docs/rules.md): how Trunfo is played, how scores are computed and which settings a match can have.
 - [Glossary](./docs/glossary.md): Portuguese table terms mapped to the English names used in the code.
 - [Decision log](./docs/decisions.md): domain and project decisions, with their reasoning.
-
-> The modeling above still uses the previous naming (`Game` > `Match` > `Round`). The agreed names are `Match` > `Hand` > `Trick`; see the [glossary](./docs/glossary.md).
+- [Class diagram](./docs/class-diagram.drawio): the entities above, for [diagrams.net](https://app.diagrams.net).

@@ -1,3 +1,3 @@
 export * from './auth.context';
-export * from './game.context';
+export * from './match.context';
 export * from './theme.context';
