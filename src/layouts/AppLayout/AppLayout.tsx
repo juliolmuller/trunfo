@@ -1,8 +1,8 @@
 import { Box, Stack } from '@mui/material';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, Suspense, useState } from 'react';
 import { Outlet } from 'react-router';
 
-import { Loading } from '~/components';
+import { Loading } from '~/components/Loading';
 import { useAuth } from '~/helpers';
 
 import { AppBar } from './AppBar';
@@ -40,7 +40,13 @@ export function AppLayout(): ReactNode {
         component="main"
       >
         <DrawerHeader />
-        {isLoading ? <Loading /> : <Outlet />}
+        {isLoading ? (
+          <Loading />
+        ) : (
+          <Suspense fallback={<Loading />}>
+            <Outlet />
+          </Suspense>
+        )}
       </Box>
     </Stack>
   );

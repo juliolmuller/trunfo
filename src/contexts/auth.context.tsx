@@ -1,8 +1,16 @@
-import { type AuthProvider, FacebookAuthProvider, GoogleAuthProvider } from 'firebase/auth';
+import {
+  type AuthProvider,
+  FacebookAuthProvider,
+  type User as FirebaseUser,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut as signOutFromFirebase,
+} from 'firebase/auth';
 import { createContext, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 
 import { type User } from '~/models';
-import { auth, type firebase } from '~/services/firebase';
+import { auth } from '~/services/firebase';
 
 export interface AuthContextProps {
   isAuthenticated: boolean;
@@ -24,7 +32,7 @@ export function AuthProvider({ children }: AuthProviderProps): ReactNode {
   const [user, setUser] = useState<User>();
   const isAuthenticated = Boolean(user);
 
-  const setUserFromRaw = useCallback((rawUser: firebase.User): void => {
+  const setUserFromRaw = useCallback((rawUser: FirebaseUser): void => {
     const { displayName: name, photoURL: avatar, uid: id } = rawUser;
 
     if (!name || !avatar) {
@@ -43,7 +51,7 @@ export function AuthProvider({ children }: AuthProviderProps): ReactNode {
       try {
         setIsLoading(true);
 
-        const response = await auth.signInWithPopup(provider);
+        const response = await signInWithPopup(auth, provider);
 
         if (!response.user) {
           throw new Error('Failed to get data from Google Account.');
@@ -80,14 +88,14 @@ export function AuthProvider({ children }: AuthProviderProps): ReactNode {
 
   const signOut = useCallback(async (): Promise<void> => {
     setIsLoading(true);
-    await auth.signOut();
+    await signOutFromFirebase(auth);
     setUser(undefined);
     setIsLoading(false);
   }, []);
 
   useEffect(() => {
     // Return of function ("unregister") will be called when component unmounts
-    return auth.onAuthStateChanged((rawUser) => {
+    return onAuthStateChanged(auth, (rawUser) => {
       if (rawUser) {
         setUserFromRaw(rawUser);
       }

@@ -1,3 +1,16 @@
+import {
+  child,
+  equalTo,
+  get,
+  onValue,
+  orderByChild,
+  push,
+  query,
+  ref,
+  remove,
+  update,
+} from 'firebase/database';
+
 import { generateAvatar, generateKey } from '~/helpers';
 import {
   BidSumRule,
@@ -66,10 +79,10 @@ function normalizeMatch(matchId: Match['id'], snapshotVal: RawData): Match {
   };
 }
 
-function connectToMatch(matchId: Match['id'], eventHandler: (match: Match) => void) {
-  const matchRef = database.ref(`matches/${matchId}`);
+function connectToMatch(matchId: Match['id'], eventHandler: (match: Match) => void): () => void {
+  const matchRef = ref(database, `matches/${matchId}`);
 
-  matchRef.on('value', (snapshot) => {
+  return onValue(matchRef, (snapshot) => {
     const rawValue = snapshot.val();
 
     if (!rawValue) {
@@ -80,14 +93,12 @@ function connectToMatch(matchId: Match['id'], eventHandler: (match: Match) => vo
 
     eventHandler(normalizedMatch);
   });
-
-  return (): void => matchRef.off('value');
 }
 
 async function findMatchByKey(matchKey: Match['key']): Promise<Match['id']> {
-  const matchesRef = database.ref('matches');
-  const query = matchesRef.orderByChild('key').equalTo(matchKey);
-  const snapshot = await query.once('value');
+  const matchesRef = ref(database, 'matches');
+  const matchesQuery = query(matchesRef, orderByChild('key'), equalTo(matchKey));
+  const snapshot = await get(matchesQuery);
   const value = snapshot.val();
   const error = new Error(`Unable to connect to match with key ${matchKey}`);
 
@@ -112,8 +123,8 @@ async function createMatch(props: Partial<Omit<Match, 'id'>>): Promise<Match['id
   const { key, name, ...rest } = props;
   const matchKey = key || generateKey();
   const matchName = name || `Jogo ${matchKey}`;
-  const matchesRef = database.ref('matches');
-  const thenable = await matchesRef.push({
+  const matchesRef = ref(database, 'matches');
+  const thenable = await push(matchesRef, {
     name: matchName,
     scoringMode: ScoringMode.STANDARD,
     bidSumRule: BidSumRule.FREE,
@@ -135,11 +146,11 @@ async function updateMatch(matchId: Match['id'], props: Partial<Omit<Match, 'id'
     props.createdAt = new Date().toISOString() as unknown as Date;
   }
 
-  await database.ref(`matches/${matchId}`).update(props);
+  await update(ref(database, `matches/${matchId}`), props);
 }
 
 async function addOfflinePlayer(matchId: Match['id'], playerName: string): Promise<Player['id']> {
-  const thenable = await database.ref(`matches/${matchId}/players`).push({
+  const thenable = await push(ref(database, `matches/${matchId}/players`), {
     addedAt: new Date().toISOString(),
     avatar: generateAvatar(playerName),
     name: playerName,
@@ -150,7 +161,7 @@ async function addOfflinePlayer(matchId: Match['id'], playerName: string): Promi
 }
 
 async function addSignedUser(matchId: Match['id'], user: User): Promise<Player['id']> {
-  const thenable = await database.ref(`matches/${matchId}/players`).push({
+  const thenable = await push(ref(database, `matches/${matchId}/players`), {
     addedAt: new Date().toISOString(),
     avatar: user.avatar,
     name: user.name,
@@ -170,22 +181,22 @@ async function updatePlayer(
     props.addedAt = new Date().toISOString() as unknown as Date;
   }
 
-  await database.ref(`matches/${matchId}/players/${playerId}`).update(props);
+  await update(ref(database, `matches/${matchId}/players/${playerId}`), props);
 }
 
 async function removePlayer(matchId: Match['id'], playerId: Player['id']): Promise<void> {
-  await database.ref(`matches/${matchId}/players/${playerId}`).remove();
+  await remove(ref(database, `matches/${matchId}/players/${playerId}`));
 }
 
 async function reorderPlayers(
   matchId: Match['id'],
   playersIds: Array<Player['id']>,
 ): Promise<void> {
-  const playersRef = database.ref(`matches/${matchId}/players`);
+  const playersRef = ref(database, `matches/${matchId}/players`);
 
   await Promise.all(
     playersIds.map(async (id, index) => {
-      await playersRef.child(id).update({ order: index + 1 });
+      await update(child(playersRef, id), { order: index + 1 });
     }),
   );
 }
@@ -194,20 +205,20 @@ async function createHand(
   matchId: Match['id'],
   { leadPlayer, cardsPerHand }: Pick<Hand, 'cardsPerHand' | 'leadPlayer'>,
 ): Promise<Hand['id']> {
-  const matchRef = database.ref(`matches/${matchId}`);
-  const thenable = await matchRef.child('hands').push({
+  const matchRef = ref(database, `matches/${matchId}`);
+  const thenable = await push(child(matchRef, 'hands'), {
     createdAt: new Date().toISOString(),
     playerTurn: null, // ignored by firebase
     leadPlayer,
     cardsPerHand,
   });
 
-  const playersSnapshot = await matchRef.child('players').once('value');
+  const playersSnapshot = await get(child(matchRef, 'players'));
   const players = normalizePlayers(playersSnapshot.val());
 
   await Promise.all(
     players.map(({ id }) => {
-      return matchRef.child(`hands/${thenable.key}/logs`).push({
+      return push(child(matchRef, `hands/${thenable.key}/logs`), {
         player: id,
         bid: 0,
         tricksWon: 0,
@@ -227,11 +238,11 @@ async function updateHand(
     props.createdAt = new Date().toISOString() as unknown as Date;
   }
 
-  await database.ref(`matches/${matchId}/hands/${handId}`).update(props);
+  await update(ref(database, `matches/${matchId}/hands/${handId}`), props);
 }
 
 async function destroyHand(matchId: Match['id'], handId: Hand['id']): Promise<void> {
-  await database.ref(`matches/${matchId}/hands/${handId}`).remove();
+  await remove(ref(database, `matches/${matchId}/hands/${handId}`));
 }
 
 async function updateHandLog(
@@ -244,7 +255,7 @@ async function updateHandLog(
     props.createdAt = new Date().toISOString() as unknown as Date;
   }
 
-  await database.ref(`matches/${matchId}/hands/${handId}/logs/${logId}`).update(props);
+  await update(ref(database, `matches/${matchId}/hands/${handId}/logs/${logId}`), props);
 }
 
 export const matchService = {

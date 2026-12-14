@@ -1,11 +1,16 @@
 import { Box, Divider, Stack, Typography } from '@mui/material';
-import { type ReactNode } from 'react';
+import { lazy, type ReactNode, Suspense } from 'react';
 
-import { InProgressSpinner } from '~/components';
+import { InProgressSpinner } from '~/components/InProgressSpinner';
 import { type Player } from '~/models';
 
 import { ActionControls } from './ActionControls';
-import { SortablePlayersList } from './SortablePlayersList';
+
+const SortablePlayersList = lazy(async () => {
+  const { SortablePlayersList } = await import('./SortablePlayersList');
+
+  return { default: SortablePlayersList };
+});
 
 export interface PlayersListProps {
   players: Player[];
@@ -24,7 +29,9 @@ export function PlayersList({ players }: PlayersListProps): ReactNode {
             </Typography>
           </Divider>
 
-          <SortablePlayersList players={players} />
+          <Suspense fallback={<InProgressSpinner>Carregando jogadores...</InProgressSpinner>}>
+            <SortablePlayersList players={players} />
+          </Suspense>
         </Box>
       )}
 

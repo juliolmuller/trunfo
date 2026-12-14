@@ -20,7 +20,8 @@ import {
 } from '@mui/material';
 import { type ChangeEvent, type MouseEvent, type ReactNode, useState } from 'react';
 
-import { DragAndDrop, type DragAndDropEvent, PromptModal } from '~/components';
+import { DragAndDrop, type DragAndDropEvent } from '~/components/DragAndDrop';
+import { PromptModal } from '~/components/PromptModal';
 import { fileToBase64, useMatch } from '~/helpers';
 import { type Player } from '~/models';
 

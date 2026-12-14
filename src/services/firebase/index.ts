@@ -1,10 +1,8 @@
-import firebase from 'firebase/compat/app';
-import 'firebase/compat/auth';
-import 'firebase/compat/database';
-import 'firebase/compat/performance';
-import 'firebase/compat/analytics';
+import { type FirebaseOptions, getApp, getApps, initializeApp } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
+import { getDatabase } from 'firebase/database';
 
-const firebaseConfig = {
+const firebaseConfig: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL,
@@ -15,17 +13,26 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
-if (!firebase.apps.length) {
-  firebase.initializeApp(firebaseConfig);
-  firebase.performance();
-  firebase.analytics();
+const firebaseApp = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
-  if (import.meta.env.DEV) {
-    console.info('Firebase initialized');
+export const auth = getAuth(firebaseApp);
+export const database = getDatabase(firebaseApp);
+
+async function initializeTelemetry(): Promise<void> {
+  const [{ getAnalytics, isSupported }, { getPerformance }] = await Promise.all([
+    import('firebase/analytics'),
+    import('firebase/performance'),
+  ]);
+
+  if (await isSupported()) {
+    getAnalytics(firebaseApp);
   }
+
+  getPerformance(firebaseApp);
 }
 
-export const auth = firebase.auth();
-export const database = firebase.database();
-
-export { firebase };
+if (import.meta.env.PROD) {
+  initializeTelemetry().catch((error: unknown) => {
+    console.error('Failed to initialize Firebase telemetry', error);
+  });
+}
