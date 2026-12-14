@@ -42,38 +42,36 @@ interface Player {
   userId?: User['id']
 }
 
-enum GameStatus {
+enum MatchStatus {
   AWAITING = 'awaiting',
   CLOSED = 'closed',
-  PLAYERS_BETTING = 'players betting',
+  PLAYERS_BIDDING = 'players bidding',
   PLAYERS_JOINING = 'players joining',
   PLAYING = 'playing',
-  REPORTING_HITS = 'reporting hits',
+  REPORTING_TRICKS = 'reporting tricks',
 }
 
-interface Game {
+interface Match {
   id: string
   name: string
   scoringMode: 'standard' | 'simplified'
-  betsEqualRounds: boolean
-  betsUnequalRounds: boolean
-  scoreOnZeroBets: boolean
+  bidSumRule: 'free' | 'mustEqual' | 'mustNotEqual'
+  zeroBidScores: boolean
   key: string
   createdAt: Date
   createdBy: User['id']
-  status: GameStatus
+  status: MatchStatus
   players: Player[]
-  matches: Array<{
+  hands: Array<{
     id: string
-    roundsCount: number
-    firstPlayer: Player['id']
+    cardsPerHand: number
+    leadPlayer: Player['id']
     playerTurn?: Player['id']
-    status: 'betting' | 'playing' | 'scoring' | 'finalized'
     logs: Array<{
       id: string
       player: Player['id']
-      betsCount: number
-      hitsCount: number
+      bid: number
+      tricksWon: number
     }>
   }>
 }
@@ -81,13 +79,16 @@ interface Game {
 
 ## Glossary
 
-- **Game:** jogo
-- **Match:** partida
-- **Round:** rodada
+- **Match:** jogo
+- **Hand:** partida
+- **Trick:** rodada de descarte (vaza)
+- **Bid:** palpite
+- **Tricks won:** rodadas feitas
+- **Lead player:** quem abre os palpites
 - **Turn:** jogada, vez
 
 ## Domain
 
-- 1 **game** has `n` matches, being `n >= 1`;
-- 1 **match** has `n` roundss, being `n >= 1`;
-- The **round** is directly proportional to the number of cards distributed to a player in a **match**. Therefore, if `c` is the amount of cars per player and `r` the amount of rounds, `r = c` will always be true;
+- 1 **match** has `n` hands, being `n >= 1`;
+- 1 **hand** has `n` tricks, being `n >= 1`;
+- The number of **tricks** in a **hand** equals the number of cards dealt to each player in that hand (`cardsPerHand`);

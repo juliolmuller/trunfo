@@ -4,12 +4,12 @@ import { type ChangeEvent, type FormEvent, type ReactNode, useState } from 'reac
 import { useNavigate } from 'react-router';
 
 import { Section } from '~/components';
-import { useGame } from '~/helpers';
+import { useMatch } from '~/helpers';
 
 export function HomePage(): ReactNode {
-  const GAME_KEY_LENGTH = 6;
+  const MATCH_KEY_LENGTH = 6;
   const navigate = useNavigate();
-  const { findGameByKey } = useGame();
+  const { findMatchByKey } = useMatch();
   const [inputVisible, setInputVisible] = useState(false);
   const [inputValue, setInputValue] = useState('');
 
@@ -17,22 +17,22 @@ export function HomePage(): ReactNode {
     const newValue = event.target.value;
     const transformedValue = newValue.trim().toUpperCase();
 
-    if (transformedValue.length <= GAME_KEY_LENGTH) {
+    if (transformedValue.length <= MATCH_KEY_LENGTH) {
       setInputValue(transformedValue);
     }
   }
 
-  async function handleSearchGame(event: FormEvent): Promise<void> {
+  async function handleSearchMatch(event: FormEvent): Promise<void> {
     event.preventDefault();
 
-    await findGameByKey(inputValue);
+    await findMatchByKey(inputValue);
   }
 
   return (
     <Section fullWidth maxWidth="sm">
       <Stack sx={{ gap: 3 }}>
         <Collapse in={inputVisible} unmountOnExit>
-          <form id="access-game" noValidate onSubmit={handleSearchGame}>
+          <form id="access-match" noValidate onSubmit={handleSearchMatch}>
             <TextField
               autoFocus
               fullWidth
@@ -55,8 +55,8 @@ export function HomePage(): ReactNode {
         <Button
           sx={{ color: 'white' }}
           color="secondary"
-          disabled={inputVisible && inputValue.length < GAME_KEY_LENGTH}
-          form="access-game"
+          disabled={inputVisible && inputValue.length < MATCH_KEY_LENGTH}
+          form="access-match"
           fullWidth
           startIcon={<EnterIcon />}
           type={inputVisible ? 'submit' : undefined}

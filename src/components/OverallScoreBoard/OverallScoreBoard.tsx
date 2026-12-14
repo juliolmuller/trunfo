@@ -25,7 +25,7 @@ import {
 } from 'react';
 
 import { PromptModal } from '~/components';
-import { fileToBase64, useAuth, useGame } from '~/helpers';
+import { fileToBase64, useAuth, useMatch } from '~/helpers';
 import { type Player } from '~/models';
 
 import { AnimatedList } from './AnimatedList';
@@ -42,7 +42,7 @@ interface DialogState {
 
 export function OverallScoreBoard({ players }: OverallScoreBoardProps): ReactNode {
   const { user } = useAuth();
-  const { removePlayer, updatePlayer } = useGame();
+  const { removePlayer, updatePlayer } = useMatch();
   const userPlayer = useMemo(() => {
     return user && players.find((player) => player.userId === user?.id);
   }, [players, user]);

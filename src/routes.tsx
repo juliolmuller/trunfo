@@ -1,10 +1,10 @@
 import { type ReactNode } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router';
 
-import { GameProvider } from '~/contexts';
+import { MatchProvider } from '~/contexts';
 import { useAuth } from '~/helpers';
 import { AppLayout } from '~/layouts';
-import { GameFormPage, GamePage, HomePage, LoginPage } from '~/pages';
+import { HomePage, LoginPage, MatchFormPage, MatchPage } from '~/pages';
 
 function PublicRouter(): ReactNode {
   return (
@@ -18,15 +18,15 @@ function PublicRouter(): ReactNode {
 
 function AuthRoutes(): ReactNode {
   return (
-    <GameProvider>
+    <MatchProvider>
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/" element={<HomePage />} />
-          <Route path="/new" element={<GameFormPage />} />
-          <Route path="/game/:gameId" element={<GamePage />} />
+          <Route path="/new" element={<MatchFormPage />} />
+          <Route path="/match/:matchId" element={<MatchPage />} />
         </Route>
       </Routes>
-    </GameProvider>
+    </MatchProvider>
   );
 }
 
