@@ -11,7 +11,9 @@ export function ReportingTricksView(): ReactNode {
   const bidSum = logs.reduce((total, log) => total + log.bid, 0);
 
   function handleChange({ log }: ChangeEvent): void {
-    updateLog(log.id, log);
+    // Write only the changed record: the hand's logs list only current players, so writing it
+    // back as a whole would delete the stored records of players removed after the hand.
+    updateLog(log.id, { tricksWon: log.tricksWon });
   }
 
   function handleDone({ log, player, nextPlayer }: DoneEvent): void {

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useMatch } from '~/helpers';
+import { MatchStatus } from '~/models';
 import { buildMatchValue } from '~/test/context-mocks';
 import { buildHand, buildHandLog, buildMatch, buildPlayer } from '~/test/factories';
 
@@ -23,8 +24,9 @@ vi.mock('~/services/firebase', () => ({
   firebase: {},
 }));
 
-function renderScoringView() {
+function renderReportingTricksView() {
   const match = buildMatch({
+    status: MatchStatus.REPORTING_TRICKS,
     players: [
       buildPlayer({ id: 'player-1', name: 'Ana' }),
       buildPlayer({ id: 'player-2', name: 'Bia', avatar: 'bia.svg', order: 2 }),
@@ -33,8 +35,8 @@ function renderScoringView() {
   const hand = buildHand({
     cardsPerHand: 3,
     logs: [
-      buildHandLog({ id: 'log-1', player: 'player-1', bid: 1, tricksWon: 0 }),
-      buildHandLog({ id: 'log-2', player: 'player-2', bid: 2, tricksWon: 0 }),
+      buildHandLog({ id: 'log-1', player: 'player-1', bid: 2, tricksWon: 0 }),
+      buildHandLog({ id: 'log-2', player: 'player-2', bid: 1, tricksWon: 0 }),
     ],
   });
   const matchContext = buildMatchValue({
@@ -48,34 +50,29 @@ function renderScoringView() {
 
   const { container } = render(<ReportingTricksView />);
 
-  return { container, hand, matchContext };
+  return { ...matchContext, container };
 }
 
 describe('ReportingTricksView', () => {
   describe('when it is rendered', () => {
     it('shows each player bid and the sum of the bids', () => {
-      const { container } = renderScoringView();
+      const { container } = renderReportingTricksView();
 
-      expect(screen.getByLabelText('Palpite de Ana: 1')).toBeInTheDocument();
-      expect(screen.getByLabelText('Palpite de Bia: 2')).toBeInTheDocument();
+      expect(screen.getByLabelText('Palpite de Ana: 2')).toBeInTheDocument();
+      expect(screen.getByLabelText('Palpite de Bia: 1')).toBeInTheDocument();
       expect(container).toHaveTextContent('Total de apostas: 3');
     });
   });
 
-  describe('when the tricks won of a player change', () => {
-    it('saves the new tricks won of that player', async () => {
+  describe('when a player changes their tricks won', () => {
+    it('stores only the changed record, leaving the rest of the hand untouched', async () => {
       const user = userEvent.setup();
-      const { hand, matchContext } = renderScoringView();
-      const buttons = screen.getAllByRole('button');
+      const { updateHand, updateLog } = renderReportingTricksView();
 
-      // Each row renders a decrement and an increment wrapper; the increment is the
-      // last `role="button"` of its row of four button elements.
-      await user.click(buttons[3]);
+      await user.click(screen.getByRole('button', { name: 'Aumentar Ana' }));
 
-      expect(matchContext.updateLog).toHaveBeenCalledWith('log-1', {
-        ...hand.logs[0],
-        tricksWon: 1,
-      });
+      expect(updateLog).toHaveBeenCalledWith('log-1', { tricksWon: 1 });
+      expect(updateHand).not.toHaveBeenCalled();
     });
   });
 });

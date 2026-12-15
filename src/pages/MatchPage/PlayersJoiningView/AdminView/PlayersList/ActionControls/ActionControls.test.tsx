@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useAuth, useMatch } from '~/helpers';
-import { type Player, type User } from '~/models';
+import { type Hand, type Player, type User } from '~/models';
 import { buildAuthValue, buildMatchValue } from '~/test/context-mocks';
-import { buildPlayer } from '~/test/factories';
+import { buildHand, buildPlayer } from '~/test/factories';
 
 import { ActionControls } from './ActionControls';
 
@@ -28,13 +28,18 @@ vi.mock('~/services/firebase', () => ({
 const user: User = { id: 'user-1', name: 'Ana', avatar: 'ana.svg' };
 
 function renderActionControls({
+  matchHands = [] as Hand[],
   matchPlayers = [] as Player[],
   currentUser = user,
 }: {
   currentUser?: User;
+  matchHands?: Hand[];
   matchPlayers?: Player[];
 }) {
-  const matchContext = buildMatchValue({ activeMatchPlayers: matchPlayers });
+  const matchContext = buildMatchValue({
+    activeMatchHands: matchHands,
+    activeMatchPlayers: matchPlayers,
+  });
 
   vi.mocked(useAuth).mockReturnValue(buildAuthValue(currentUser));
   vi.mocked(useMatch).mockReturnValue(matchContext);
@@ -58,6 +63,19 @@ describe('ActionControls', () => {
       const { startMatch } = renderActionControls({});
 
       await actions.click(screen.getByRole('button', { name: 'Iniciar jogo' }));
+
+      expect(startMatch).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('when the match already has hands played', () => {
+    it('offers to resume the match instead of starting it', async () => {
+      const actions = userEvent.setup();
+      const { startMatch } = renderActionControls({ matchHands: [buildHand()] });
+
+      expect(screen.queryByRole('button', { name: 'Iniciar jogo' })).not.toBeInTheDocument();
+
+      await actions.click(screen.getByRole('button', { name: 'Retomar jogo' }));
 
       expect(startMatch).toHaveBeenCalledOnce();
     });
