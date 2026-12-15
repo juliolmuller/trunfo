@@ -1,0 +1,154 @@
+import { alpha, createTheme, type Theme } from '@mui/material/styles';
+
+/**
+ * The four colors of the Elfer Raus deck the family plays Trunfo with.
+ */
+export const SUITS = ['red', 'green', 'orange', 'blue'] as const;
+export type Suit = (typeof SUITS)[number];
+
+declare module '@mui/material/styles' {
+  interface Palette {
+    felt: { contrastText: string; dark: string; main: string };
+    suit: Record<Suit, string>;
+  }
+
+  interface PaletteOptions {
+    felt?: { contrastText: string; dark: string; main: string };
+    suit?: Record<Suit, string>;
+  }
+
+  interface TypographyVariants {
+    numeral: React.CSSProperties;
+  }
+
+  interface TypographyVariantsOptions {
+    numeral?: React.CSSProperties;
+  }
+}
+
+declare module '@mui/material/Typography' {
+  interface TypographyPropsVariantOverrides {
+    numeral: true;
+  }
+}
+
+const suit: Record<Suit, string> = {
+  red: '#d90102',
+  green: '#018a2f',
+  orange: '#e86a00',
+  blue: '#0041ae',
+};
+
+const display = '"Playfair Display", "Times New Roman", serif';
+const body = '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+export const theme: Theme = createTheme({
+  cssVariables: { colorSchemeSelector: 'data' },
+  colorSchemes: {
+    light: {
+      palette: {
+        primary: { main: '#1b5e43', dark: '#12432f', light: '#3f8a68', contrastText: '#fffdf7' },
+        secondary: { main: '#9a5f0c', dark: '#784907', light: '#c58a33', contrastText: '#fffdf7' },
+        success: { main: '#1e7a3c' },
+        error: { main: '#b3261e' },
+        warning: { main: '#9a5f0c' },
+        background: { default: '#f5efe3', paper: '#fffdf7' },
+        text: { primary: '#1d2721', secondary: '#55625a' },
+        divider: alpha('#1d2721', 0.12),
+        suit,
+        felt: { main: '#1b5e43', dark: '#0f3a29', contrastText: '#fffdf7' },
+      },
+    },
+    dark: {
+      palette: {
+        primary: { main: '#7fcfa6', dark: '#5bb388', light: '#a5e0c2', contrastText: '#0c1611' },
+        secondary: { main: '#e9b45c', dark: '#cf963a', light: '#f3cd8c', contrastText: '#1a1206' },
+        success: { main: '#7fd39b' },
+        error: { main: '#ff8a80' },
+        warning: { main: '#e9b45c' },
+        background: { default: '#0c1611', paper: '#14211a' },
+        text: { primary: '#eef1ea', secondary: '#a9b6ad' },
+        divider: alpha('#eef1ea', 0.12),
+        suit,
+        felt: { main: '#1b4a36', dark: '#0f2b1f', contrastText: '#fffdf7' },
+      },
+    },
+  },
+  shape: { borderRadius: 14 },
+  typography: {
+    fontFamily: body,
+    h1: {
+      fontFamily: display,
+      fontWeight: 700,
+      fontSize: '2.4rem',
+      lineHeight: 1.1,
+      letterSpacing: '-0.01em',
+    },
+    h2: { fontFamily: display, fontWeight: 700, fontSize: '1.9rem', lineHeight: 1.15 },
+    h3: { fontFamily: display, fontWeight: 700, fontSize: '1.5rem', lineHeight: 1.2 },
+    h4: { fontFamily: display, fontWeight: 700, fontSize: '1.25rem', lineHeight: 1.25 },
+    h5: { fontWeight: 650, fontSize: '1.05rem' },
+    h6: { fontWeight: 650, fontSize: '0.95rem' },
+    button: { textTransform: 'none', fontWeight: 600, letterSpacing: 0 },
+    overline: { fontWeight: 650, letterSpacing: '0.12em' },
+    numeral: {
+      fontFamily: display,
+      fontWeight: 700,
+      fontVariantNumeric: 'lining-nums tabular-nums',
+      lineHeight: 1,
+    },
+  },
+  components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        'body': { WebkitTapHighlightColor: 'transparent' },
+        '@media (prefers-reduced-motion: reduce)': {
+          '*, *::before, *::after': {
+            animationDuration: '0.01ms !important',
+            animationIterationCount: '1 !important',
+            transitionDuration: '0.01ms !important',
+          },
+        },
+      },
+    },
+    MuiButton: {
+      defaultProps: { disableElevation: true },
+      styleOverrides: {
+        root: { borderRadius: 999, minHeight: 44, paddingInline: 20 },
+        sizeLarge: { minHeight: 52, fontSize: '1rem', paddingInline: 28 },
+      },
+    },
+    MuiIconButton: {
+      styleOverrides: { root: { minWidth: 44, minHeight: 44 } },
+    },
+    MuiPaper: {
+      defaultProps: { elevation: 0 },
+      styleOverrides: {
+        outlined: ({ theme: current }) => ({ borderColor: current.palette.divider }),
+      },
+    },
+    MuiCard: {
+      defaultProps: { variant: 'outlined' },
+      styleOverrides: { root: { borderRadius: 20 } },
+    },
+    MuiChip: {
+      styleOverrides: { root: { fontWeight: 600 } },
+    },
+    MuiDialog: {
+      styleOverrides: { paper: { borderRadius: 24 } },
+    },
+    MuiTextField: {
+      defaultProps: { fullWidth: true },
+    },
+    MuiTab: {
+      styleOverrides: { root: { textTransform: 'none', fontWeight: 600, minHeight: 48 } },
+    },
+    MuiTooltip: {
+      defaultProps: { arrow: true },
+    },
+  },
+});
+
+export function suitForSeat(seat: number): Suit {
+  return SUITS[(((seat - 1) % SUITS.length) + SUITS.length) % SUITS.length] as Suit;
+}
