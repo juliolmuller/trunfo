@@ -52,9 +52,8 @@ describe('ReportingTricksView', () => {
     it('stores only the changed record, leaving the rest of the hand untouched', async () => {
       const user = userEvent.setup();
       const { updateHand, updateLog } = renderReportingTricksView();
-      const incrementButton = screen.getAllByRole('button')[3];
 
-      await user.click(incrementButton);
+      await user.click(screen.getByRole('button', { name: 'Aumentar' }));
 
       expect(updateLog).toHaveBeenCalledWith('log-1', { tricksWon: 1 });
       expect(updateHand).not.toHaveBeenCalled();

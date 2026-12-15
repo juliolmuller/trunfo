@@ -108,7 +108,7 @@ export function Counter({
         onKeyUp={handleKeyUp}
       />
 
-      <CircleButton color="error" size={size} onClick={handleDecrement}>
+      <CircleButton color="error" label="Diminuir" size={size} onClick={handleDecrement}>
         <MinusIcon fontSize="inherit" />
       </CircleButton>
 
@@ -138,7 +138,7 @@ export function Counter({
         </Typography>
       </Paper>
 
-      <CircleButton color="success" size={size} onClick={handleIncrement}>
+      <CircleButton color="success" label="Aumentar" size={size} onClick={handleIncrement}>
         <PlusIcon fontSize="inherit" />
       </CircleButton>
     </Box>
