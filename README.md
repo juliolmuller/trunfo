@@ -77,6 +77,20 @@ interface Match {
 }
 ```
 
+## Testing
+
+Unit and component tests use [Vitest](https://vitest.dev/) with [Testing Library](https://testing-library.com/):
+
+```sh
+bun run test           # run the suite once
+bun run test:watch     # re-run on changes
+bun run test:coverage  # collect coverage into coverage/
+```
+
+Test files live next to the code they cover (`*.test.ts` / `*.test.tsx`). The shared setup in `src/test/setup.ts` registers jest-dom matchers, React Testing Library cleanup and the `matchMedia` polyfill MUI needs under jsdom. Reusable builders for entities and context values live in `src/test/`.
+
+Specs follow the [Better Specs](https://www.betterspecs.org/) style: the outer `describe` names the unit under test, nested `describe` blocks set the context ("when …") and each `it` states the expected behavior in the present tense. Assertions favor what a user can observe (roles, labels, visible text) over component internals.
+
 ## Documentation
 
 - [Game rules](./docs/rules.md): how Trunfo is played, how scores are computed and which settings a match can have.
