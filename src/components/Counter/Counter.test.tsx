@@ -40,6 +40,20 @@ describe('Counter', () => {
       expect(screen.getByRole('button', { name: 'Aumentar Ana' })).toBeInTheDocument();
     });
 
+    it('names its buttons generically without a label', () => {
+      renderCounter();
+
+      expect(screen.getByRole('button', { name: 'Diminuir' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Aumentar' })).toBeInTheDocument();
+    });
+
+    it('names its buttons generically with an empty label', () => {
+      renderCounter({ label: '' });
+
+      expect(screen.getByRole('button', { name: 'Diminuir' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Aumentar' })).toBeInTheDocument();
+    });
+
     it('clamps the displayed value to the maximum', () => {
       renderCounter({ value: 99, max: 10 });
 
