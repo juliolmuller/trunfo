@@ -19,7 +19,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Rodadas feitas (`g`) | `tricksWon` | How many tricks a player actually won in a hand. |
 | Cartas por partida (`r`) | `cardsPerHand` | Cards dealt to each player in a hand. Always equals the number of tricks in that hand. |
 | Quem abre os palpites | `leadPlayer` | The player who bids first in a hand. Rotates clockwise. |
-| Vez (de jogar) | `playerTurn` | The player whose turn it is to bid or report tricks won. |
+| Vez (de palpitar) | `playerTurn` | The player whose turn it is to bid. Not used in scoring, when every player reports tricks won at the same time. |
 | Pontuação da partida | `handScore` | Points a player earned or lost in one hand. |
 | Placar acumulado | `totalScore` | Sum of a player's hand scores over the match. |
 | Status do jogo | `MatchStatus` | The state the match is in. See [requirements](./requirements.md#match-status). |

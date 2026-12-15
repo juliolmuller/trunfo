@@ -1,6 +1,13 @@
 # Product requirements
 
-This document describes what the app does, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
+This document describes what the app should do, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
+
+> **Target state.** These are the agreed requirements, not a description of the current app. Not implemented yet:
+>
+> - the public scoreboard: today, a visitor who is not signed in sees the login page on any URL;
+> - the `BIDDING` and `SCORING` status names: the code still uses `PLAYERS_BIDDING` and `REPORTING_TRICKS`;
+> - the transferable `owner`: the code checks `createdBy`;
+> - the player `kind` and the locking of submitted values.
 
 ## Purpose
 
@@ -22,7 +29,7 @@ The scoreboard is public so that anyone at the table can audit the match, even w
 ## Match owner
 
 - The user who creates a match becomes its **owner** (`owner`).
-- Ownership can be transferred to another user at any time. There is always exactly one owner.
+- Ownership can be transferred to another user at any time, even after the match is closed. There is always exactly one owner.
 - `createdBy` keeps who created the match and never changes.
 
 ### Owner permissions
@@ -127,7 +134,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 
 ### Closing
 
-- The owner can close the match from any status. A closed match accepts no more changes.
+- The owner can close the match from any status. A closed match accepts no more bids, results or player changes. Transferring ownership is the only change still allowed.
 
 ## Open questions
 
