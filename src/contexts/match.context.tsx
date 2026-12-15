@@ -9,7 +9,8 @@ import {
 } from 'react';
 import { useNavigate } from 'react-router';
 
-import { calculateSimplifiedScore, calculateStandardScore, useAuth } from '~/helpers';
+import { useAuth } from '~/helpers/hooks/useAuth';
+import { calculateSimplifiedScore, calculateStandardScore } from '~/helpers/match-utils';
 import {
   type Hand,
   type HandLog,
