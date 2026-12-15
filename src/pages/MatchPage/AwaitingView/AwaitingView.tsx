@@ -1,4 +1,4 @@
-import { AddCircleOutline as AddIcon, CancelPresentation as EndIcon } from '@mui/icons-material';
+import { AddCircleOutlined as AddIcon, CancelPresentation as EndIcon } from '@mui/icons-material';
 import { Box, Button, Divider, Stack } from '@mui/material';
 import { type ReactNode, useState } from 'react';
 

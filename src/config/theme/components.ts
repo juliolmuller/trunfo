@@ -30,9 +30,11 @@ export const components: Components = {
 
   MuiDialog: {
     defaultProps: {
-      BackdropProps: {
-        style: {
-          backdropFilter: 'blur(3px)',
+      slotProps: {
+        backdrop: {
+          style: {
+            backdropFilter: 'blur(3px)',
+          },
         },
       },
     },
