@@ -55,7 +55,7 @@ End-to-end tests prove that a person can complete a journey from start to finish
 - **Select elements as a user would**: by role, label and visible text, in Portuguese. Add `data-testid` only when nothing else is stable.
 - Keep tests independent: any test can run alone and in any order.
 
-Journeys to cover at minimum (they follow the requirements):
+Journeys to cover at minimum (they follow the [requirements](../../docs/requirements.md)):
 
 1. Sign in and sign out.
 2. Create a match with its settings.

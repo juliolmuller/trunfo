@@ -54,7 +54,7 @@ Rules for every layer:
 
 ## Security
 
-- **Permissions live in Firebase security rules**, versioned in this repository. The UI hides actions a user can't take, but the rules are what stop them. The access table in the requirements must be reflected in the rules.
+- **Permissions live in Firebase security rules**, versioned in this repository. The UI hides actions a user can't take, but the rules are what stop them. The [access table in the requirements](../../docs/requirements.md#access) must be reflected in the rules.
 - Every change that adds a field or a permission updates the security rules in the same pull request, with tests run against the Firebase emulator.
 - Firebase web config values are public by design, but still come from environment variables (`VITE_*`), never hard-coded. Real secrets never go in the client or in the repository.
 

@@ -8,6 +8,7 @@ This file is the entry point for anyone working on the repository, human or AI a
 
 | Topic | Where |
 |---|---|
+| What the app does, who can do what, match lifecycle | [docs/requirements.md](./docs/requirements.md) |
 | How the game is played and scored | [docs/rules.md](./docs/rules.md) |
 | Portuguese table terms ↔ code names | [docs/glossary.md](./docs/glossary.md) |
 | Why the domain is modeled the way it is | [docs/decisions.md](./docs/decisions.md) |
@@ -17,7 +18,7 @@ This file is the entry point for anyone working on the repository, human or AI a
 | Unit and end-to-end tests | [.agents/rules/testing.md](./.agents/rules/testing.md) |
 | Commits, branches, pull requests and quality gates | [.agents/rules/workflow.md](./.agents/rules/workflow.md) |
 
-The rules and the glossary are the source of truth for the domain. When code and docs disagree, the docs win, unless the docs are what you were asked to change.
+The requirements, the rules and the glossary are the source of truth for the domain. When code and docs disagree, the docs win, unless the docs are what you were asked to change.
 
 ## Ground rules
 
