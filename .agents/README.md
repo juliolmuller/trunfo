@@ -12,9 +12,12 @@ Agent-agnostic configuration for this repository. The root [`AGENTS.md`](../AGEN
 
 ## Why this layout
 
-- `AGENTS.md` is the open format read by most coding agents (Codex, Cursor, GitHub Copilot, OpenCode, Zed, Claude Code and others). Gemini CLI reads `GEMINI.md` by default; to use it here, set `context.fileName` to `"AGENTS.md"` in your Gemini CLI user settings. The repository keeps no tool-specific config for this.
+- `AGENTS.md` is the open format read by most coding agents (Codex, Cursor, GitHub Copilot, OpenCode, Zed, Claude Code and others). Gemini CLI reads `GEMINI.md` by default; to use it here, add `AGENTS.md` to `context.fileName` in your Gemini CLI user settings while keeping the default, for example `["AGENTS.md", "GEMINI.md"]`, so other projects still load their `GEMINI.md`. The repository keeps no tool-specific config for this.
 - `.agents/skills/` is the project skills directory that most agents discover on their own, following the [Agent Skills](https://agentskills.io) format.
-- Claude Code reads `AGENTS.md` natively since v2.1.277 (v2.1.281 on Amazon Bedrock, Google Vertex AI and Microsoft Foundry), when the repository has no `CLAUDE.md`. That is why there is no `CLAUDE.md` here. Do not add one: its presence makes Claude Code ignore `AGENTS.md`.
+- Claude Code reads `AGENTS.md` natively since v2.1.277, but only when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists in the working directory or any directory above it. That is why there is no `CLAUDE.md` here. Do not add one: its presence makes Claude Code ignore `AGENTS.md`. If Claude Code doesn't pick up this file:
+  - update to v2.1.281 or later, which is needed on Amazon Bedrock, Google Vertex AI and Microsoft Foundry, through LLM gateways and with telemetry disabled;
+  - check for a `CLAUDE.local.md` here or a `CLAUDE.md` in a parent folder;
+  - check the **Project instructions** setting in `/config`, or set it to read both files. See [Claude Code's AGENTS.md docs](https://code.claude.com/docs/en/memory#agents-md).
 
 ## Rules
 
