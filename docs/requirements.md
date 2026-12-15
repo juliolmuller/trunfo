@@ -2,12 +2,7 @@
 
 This document describes what the app should do, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
 
-> **Target state.** These are the agreed requirements, not a description of the current app. Not implemented yet:
->
-> - the public scoreboard: today, a visitor who is not signed in sees the login page on any URL;
-> - the `BIDDING` and `SCORING` status names: the code still uses `PLAYERS_BIDDING` and `REPORTING_TRICKS`;
-> - the transferable `owner`: the code checks `createdBy`;
-> - the player `kind` and the locking of submitted values.
+> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them; the app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
 
 ## Purpose
 
