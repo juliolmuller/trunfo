@@ -13,7 +13,7 @@ This document describes what the app should do, who can do what, and how a match
 
 Trunfo replaces the paper or spreadsheet that someone at the table used to keep score. It records every bid and every hand result, so the scoreboard is visible to everyone and no single player, who is usually also playing, has to keep track of it alone.
 
-Most of the time the app is the scoreboard, and the match owner runs the table: they set up each hand and open and close each phase. The other players who have an account can place their own bids and report their own results when it is their turn, and anyone can follow the match and its history.
+Most of the time the app is the scoreboard, and the match owner runs the table: they set up each hand and open and close each phase. The other players who have an account can place their own bids when it is their turn and report their own results during scoring, and anyone can follow the match and its history.
 
 ## Access
 
@@ -37,7 +37,7 @@ The scoreboard is public so that anyone at the table can audit the match, even w
 The owner can:
 
 - change the match settings;
-- change the match status;
+- change the match status, while the match is not closed;
 - add, edit and remove players;
 - set the players' order at the table;
 - set the number of cards (`cardsPerHand`) of each hand;
@@ -47,7 +47,7 @@ The owner can:
 - open and close the bidding phase;
 - open and close the scoring phase;
 - record bids and tricks won on behalf of any player;
-- browse the match history and correct any record;
+- browse the match history and correct any record, while the match is not closed;
 - transfer ownership;
 - close the match.
 
@@ -74,6 +74,8 @@ playersJoining ──► awaiting ──► bidding ──► playing ──► 
                       ▼
                    closed
 ```
+
+The diagram shows the normal flow. The owner can also set any status by hand, and can close the match from any status.
 
 | Status | Value | Português | What happens |
 |---|---|---|---|
@@ -124,17 +126,17 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - A bid or a tricks-won value is `null` until it is submitted.
 - Once a player submits a value, they cannot change it themselves.
 - To fix it, the owner either records the correct value on the player's behalf, or gives the player another chance:
-  - in bidding, by setting `playerTurn` back to that player;
+  - in bidding, by setting `playerTurn` back to that player, which unlocks their bid so they can submit it again;
   - in scoring, by clearing the player's value back to `null`.
 
 ### History
 
-- The owner can open any past hand and correct its bids and tricks won. Scores are recomputed from the corrected values.
+- While the match is not closed, the owner can open any past hand and correct its bids and tricks won. Scores are recomputed from the corrected values.
 - Everyone else sees the history read-only.
 
 ### Closing
 
-- The owner can close the match from any status. A closed match accepts no more bids, results or player changes. Transferring ownership is the only change still allowed.
+- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed (see [Reopening](#open-questions)).
 
 ## Open questions
 
