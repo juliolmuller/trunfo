@@ -47,3 +47,36 @@ Rule variants are agreed by the players when the match is created and stored in 
 - `lateJoinStartingScore`: `0` by default, configurable.
 
 See [rules](./rules.md#match-settings) for how each one works.
+
+## D5. Keep a single match status and rename the hand phases
+
+**Date:** 2026-12-15 · **Status:** accepted · **Supersedes:** `PLAYERS_BIDDING` and `REPORTING_TRICKS`
+
+The match keeps one `MatchStatus`, which covers both the match lifecycle and the phase of the active hand: `PLAYERS_JOINING`, `AWAITING`, `BIDDING`, `PLAYING`, `SCORING`, `CLOSED`. This is the flow already mapped in the code, so it stays. Only one hand is active at a time, so a separate phase per hand would add a field without adding information.
+
+The two hand phases are renamed to the glossary terms:
+
+| Before | Now |
+|---|---|
+| `PLAYERS_BIDDING` (`players bidding`) | `BIDDING` (`bidding`) |
+| `REPORTING_TRICKS` (`reporting tricks`) | `SCORING` (`scoring`) |
+
+Matches already saved with the old values must be converted when the code changes.
+
+## D6. Give each match a transferable `owner`
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+The match runs under one **owner**, who holds every management permission (see [requirements](./requirements.md#owner-permissions)). The creator is the first owner, and ownership can be transferred at any time. `createdBy` stays as a record of who created the match, because the owner can change and the creator cannot.
+
+## D7. Tell players apart with `kind: 'user' | 'guest'`
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+A `user` player has an account and places their own bids and results. A `guest` player is an avatar for someone playing offline, and the owner records their values. An explicit `kind` says this directly, instead of inferring it from whether `userId` is set.
+
+## D8. Lock submitted bids and results
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+`bid` and `tricksWon` are `null` until submitted. A player cannot change a value after submitting it. Only the owner can correct it, or hand the player another chance: in bidding by setting `playerTurn` back to them, in scoring by clearing their value. This keeps the table's moderation with the owner, as it was on paper.
