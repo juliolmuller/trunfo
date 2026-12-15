@@ -1,0 +1,136 @@
+# Product requirements
+
+This document describes what the app does, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
+
+## Purpose
+
+Trunfo replaces the paper or spreadsheet that someone at the table used to keep score. It records every bid and every hand result, so the scoreboard is visible to everyone and no single player, who is usually also playing, has to keep track of it alone.
+
+Most of the time the app is the scoreboard, and the match owner runs the table: they set up each hand and open and close each phase. The other players who have an account can place their own bids and report their own results when it is their turn, and anyone can follow the match and its history.
+
+## Access
+
+| Who | Can |
+|---|---|
+| Anyone with the match URL, signed in or not | View the scoreboard, the hand history and the match events (read-only). |
+| Any signed-in user | Create a match, and join a match while it is accepting players. |
+| A user player in the match | Place their own bid when it is their turn, and report their own tricks won during scoring. |
+| The match owner | Everything listed under [Owner permissions](#owner-permissions). |
+
+The scoreboard is public so that anyone at the table can audit the match, even without an account.
+
+## Match owner
+
+- The user who creates a match becomes its **owner** (`owner`).
+- Ownership can be transferred to another user at any time. There is always exactly one owner.
+- `createdBy` keeps who created the match and never changes.
+
+### Owner permissions
+
+The owner can:
+
+- change the match settings;
+- change the match status;
+- add, edit and remove players;
+- set the players' order at the table;
+- set the number of cards (`cardsPerHand`) of each hand;
+- set the player who opens the bidding (`leadPlayer`) of each hand;
+- start and end hands;
+- set whose turn it is (`playerTurn`);
+- open and close the bidding phase;
+- open and close the scoring phase;
+- record bids and tricks won on behalf of any player;
+- browse the match history and correct any record;
+- transfer ownership;
+- close the match.
+
+## Players
+
+A player in a match (`MatchPlayer`) is one of two kinds (`kind`):
+
+| Kind | Português | Meaning |
+|---|---|---|
+| `user` | Jogador-usuário | A person with an account in the app, linked by `userId`. They place their own bids and report their own results. |
+| `guest` | Jogador não controlado | An avatar for someone playing at the table who is not using the app. The owner records their bids and results. |
+
+The owner can record values for any player, of either kind.
+
+## Match status
+
+A match is always in one of these states (`MatchStatus`). The owner moves the match from one state to the next.
+
+```
+playersJoining ──► awaiting ──► bidding ──► playing ──► scoring ──┐
+                      ▲                                           │
+                      └───────────────────────────────────────────┘
+                      │
+                      ▼
+                   closed
+```
+
+| Status | Value | Português | What happens |
+|---|---|---|---|
+| `PLAYERS_JOINING` | `players joining` | Recebendo jogadores | Signed-in users can join the match by themselves. |
+| `AWAITING` | `awaiting` | Aguardando | The match is in progress, between hands. The owner sets up the next hand. |
+| `BIDDING` | `bidding` | Coleta de palpites | The active hand's bidding phase. Players bid one at a time. |
+| `PLAYING` | `playing` | Em jogo | Cards are being played at the table. The app only shows the bids. |
+| `SCORING` | `scoring` | Coleta de resultados | The active hand's scoring phase. Players report their tricks won. |
+| `CLOSED` | `closed` | Encerrado | The match is over. The scoreboard stays public and read-only. |
+
+`BIDDING` and `SCORING` were called `PLAYERS_BIDDING` (`players bidding`) and `REPORTING_TRICKS` (`reporting tricks`). See [D5](./decisions.md#d5-keep-a-single-match-status-and-rename-the-hand-phases).
+
+The owner can set any status by hand. The rules below say what the app checks when the owner moves the match forward.
+
+### Joining
+
+- Users can join a match by themselves only while it is `PLAYERS_JOINING`.
+- The owner can add players, of either kind, in any status before `CLOSED`. A player added after the first hand is a late joiner and starts with `lateJoinStartingScore`.
+
+### Starting a hand
+
+From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its `leadPlayer`. The match then moves to `BIDDING`.
+
+### Bidding
+
+- Players bid one at a time, in table order, starting with the `leadPlayer`.
+- `playerTurn` holds the player whose turn it is. When the hand opens, it is the `leadPlayer`.
+- Only the player whose turn it is can submit a bid. The app unlocks the bid control for that player alone.
+- After a player submits, the turn passes to the next player in table order.
+- The owner can set `playerTurn` to any player at any time, and can record a bid for any player.
+- The match can move to `PLAYING` only when every player has a bid and the bids follow the match's [bid sum rule](./rules.md#bid-sum-rule).
+
+### Playing
+
+- The cards are played at the table. The app does not record individual tricks.
+- The owner moves the match to `SCORING` when the hand has been played.
+
+### Scoring
+
+- There is no turn order. Every player reports their tricks won at the same time.
+- `playerTurn` is not used.
+- The owner can close the hand only when every player has reported and the reported tricks add up to the number of tricks in the hand: `Σg = r`.
+- If they don't add up, the app blocks closing the hand. The table sorts out offline who reported the wrong number, and the owner corrects it.
+- When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`, or to `CLOSED` if it was the last hand.
+
+### Locking submitted values
+
+- A bid or a tricks-won value is `null` until it is submitted.
+- Once a player submits a value, they cannot change it themselves.
+- To fix it, the owner either records the correct value on the player's behalf, or gives the player another chance:
+  - in bidding, by setting `playerTurn` back to that player;
+  - in scoring, by clearing the player's value back to `null`.
+
+### History
+
+- The owner can open any past hand and correct its bids and tricks won. Scores are recomputed from the corrected values.
+- Everyone else sees the history read-only.
+
+### Closing
+
+- The owner can close the match from any status. A closed match accepts no more changes.
+
+## Open questions
+
+- **Audit trail:** whether owner corrections to past hands should be listed as match events, so anyone can see what changed and who changed it.
+- **Reopening:** whether a closed match can be reopened by the owner.
+- **Ownership transfer:** whether the new owner must be a `user` player in the match, or can be any user.
