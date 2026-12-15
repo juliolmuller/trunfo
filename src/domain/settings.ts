@@ -1,0 +1,107 @@
+import { BidSumRule, type MatchSettings } from './types';
+
+/**
+ * The Elfer Raus deck used for Trunfo: four colors of cards numbered 1 to 20.
+ */
+export const DECK_SIZE = 80;
+export const MIN_PLAYERS = 2;
+export const MAX_PLAYERS = 20;
+export const MAX_NAME_LENGTH = 40;
+
+/**
+ * The most cards each of `playerCount` players can be dealt: `⌊80 / j⌋`.
+ */
+export function maxCardsPerHand(playerCount: number): number {
+  if (playerCount < 1) {
+    return 0;
+  }
+
+  return Math.floor(DECK_SIZE / playerCount);
+}
+
+/**
+ * `1, 2, 3, …, ⌊80 / j⌋`.
+ */
+export function defaultCardsSequence(playerCount: number): number[] {
+  return Array.from({ length: maxCardsPerHand(playerCount) }, (_, index) => index + 1);
+}
+
+export function defaultSettings(playerCount = MIN_PLAYERS): MatchSettings {
+  return {
+    zeroBidScores: false,
+    cardsSequence: defaultCardsSequence(playerCount),
+    bidSumRule: BidSumRule.FREE,
+    lateJoinStartingScore: 0,
+  };
+}
+
+/**
+ * Parses a cards sequence typed by a person, such as `1, 2, 3` or `1-5, 5-1`.
+ * Returns `null` when the text is not a valid sequence.
+ */
+export function parseCardsSequence(text: string): null | number[] {
+  const parts = text
+    .split(/[,;\s]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+
+  if (parts.length === 0) {
+    return null;
+  }
+
+  const sequence: number[] = [];
+
+  for (const part of parts) {
+    const range = /^(\d+)-(\d+)$/.exec(part);
+
+    if (range) {
+      const from = Number(range[1]);
+      const to = Number(range[2]);
+      const step = from <= to ? 1 : -1;
+
+      for (let value = from; value !== to + step; value += step) {
+        sequence.push(value);
+      }
+    } else if (/^\d+$/.test(part)) {
+      sequence.push(Number(part));
+    } else {
+      return null;
+    }
+  }
+
+  const maxForTwoPlayers = maxCardsPerHand(MIN_PLAYERS);
+
+  if (sequence.some((value) => value < 1 || value > maxForTwoPlayers)) {
+    return null;
+  }
+
+  return sequence;
+}
+
+/**
+ * Formats a sequence compactly, collapsing runs: `[1, 2, 3, 5]` → `1-3, 5`.
+ */
+export function formatCardsSequence(sequence: readonly number[]): string {
+  const parts: string[] = [];
+  let start = 0;
+
+  for (let index = 1; index <= sequence.length; index += 1) {
+    const first = sequence[start] as number;
+    const previous = sequence[index - 1] as number;
+    const current = sequence[index];
+    const step = previous - (sequence[index - 2] ?? previous);
+    const continues =
+      current !== undefined
+      && Math.abs(current - previous) === 1
+      && (index - start === 1 || current - previous === step);
+
+    if (!continues) {
+      parts.push(
+        index - start >= 3 ? `${first}-${previous}` : sequence.slice(start, index).join(', '),
+      );
+      start = index;
+    }
+  }
+
+  return parts.join(', ');
+}

@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+
+import { buildHand } from '~/test/factories';
+
+import { allTricksReported, hasReported, scoringProblem, tricksWonSum } from './reporting';
+
+describe('tricksWonSum', () => {
+  it('adds the reported tricks', () => {
+    expect(tricksWonSum(buildHand({ tricksWon: [1, null, 2] }))).toBe(3);
+  });
+});
+
+describe('hasReported', () => {
+  it('counts zero as reported', () => {
+    expect(hasReported(buildHand({ tricksWon: [0] }), 'p1')).toBe(true);
+  });
+
+  it('is false for a player outside the hand', () => {
+    expect(hasReported(buildHand(), 'nobody')).toBe(false);
+  });
+});
+
+describe('allTricksReported', () => {
+  it('is false while a result is missing', () => {
+    expect(allTricksReported(buildHand({ tricksWon: [1, 2] }))).toBe(false);
+  });
+});
+
+describe('scoringProblem', () => {
+  describe('while a result is missing', () => {
+    it('returns missingResults', () => {
+      expect(scoringProblem(buildHand({ cardsPerHand: 3, tricksWon: [1, 2] }))).toBe(
+        'missingResults',
+      );
+    });
+  });
+
+  describe('when the tricks do not add up to the cards per hand', () => {
+    it('returns sumMismatch', () => {
+      expect(scoringProblem(buildHand({ cardsPerHand: 3, tricksWon: [1, 1, 2] }))).toBe(
+        'sumMismatch',
+      );
+    });
+  });
+
+  describe('when Σg = r', () => {
+    it('returns null', () => {
+      expect(scoringProblem(buildHand({ cardsPerHand: 3, tricksWon: [0, 1, 2] }))).toBeNull();
+    });
+  });
+});

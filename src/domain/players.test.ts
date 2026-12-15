@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest';
+
+import { buildHand, buildMatch, buildPlayer, buildPlayers } from '~/test/factories';
+
+import {
+  activePlayers,
+  isLastHandOfSequence,
+  isLateJoin,
+  movePlayer,
+  nextLeadPlayer,
+  nextSeat,
+  playerOfUser,
+  suggestedCardsPerHand,
+} from './players';
+
+describe('activePlayers', () => {
+  it('leaves out players who left and sorts by seat', () => {
+    const players = [
+      buildPlayer({ seat: 3 }),
+      buildPlayer({ seat: 1, active: false }),
+      buildPlayer({ seat: 2 }),
+    ];
+
+    expect(activePlayers(players).map((player) => player.seat)).toEqual([2, 3]);
+  });
+});
+
+describe('nextSeat', () => {
+  it('returns one after the highest seat', () => {
+    expect(nextSeat(buildPlayers(3))).toBe(4);
+  });
+
+  describe('without players', () => {
+    it('returns the first seat', () => {
+      expect(nextSeat([])).toBe(1);
+    });
+  });
+});
+
+describe('playerOfUser', () => {
+  const match = buildMatch({
+    players: [buildPlayer({ seat: 1 }), buildPlayer({ seat: 2, id: 'u2', kind: 'user' })],
+  });
+
+  it('finds the user player linked to the user', () => {
+    expect(playerOfUser(match, 'u2')?.seat).toBe(2);
+  });
+
+  it('returns null for a user who is not playing', () => {
+    expect(playerOfUser(match, 'someone')).toBeNull();
+  });
+
+  it('returns null when signed out', () => {
+    expect(playerOfUser(match, null)).toBeNull();
+  });
+});
+
+describe('isLateJoin', () => {
+  it('is false before the first hand', () => {
+    expect(isLateJoin(0)).toBe(false);
+  });
+
+  it('is true once a hand was dealt', () => {
+    expect(isLateJoin(1)).toBe(true);
+  });
+});
+
+describe('movePlayer', () => {
+  const players = buildPlayers(3);
+
+  it('moves a player one seat up and renumbers the seats', () => {
+    expect(movePlayer(players, 'p3', -1).map((player) => `${player.id}@${player.seat}`)).toEqual([
+      'p1@1',
+      'p3@2',
+      'p2@3',
+    ]);
+  });
+
+  it('keeps the order when moving past the end', () => {
+    expect(movePlayer(players, 'p3', 1).map((player) => player.id)).toEqual(['p1', 'p2', 'p3']);
+  });
+});
+
+describe('nextLeadPlayer', () => {
+  const players = buildPlayers(4);
+
+  describe('for the first hand', () => {
+    it('returns the first seat', () => {
+      expect(nextLeadPlayer(players, null)).toBe('p1');
+    });
+  });
+
+  it('rotates clockwise from the previous lead', () => {
+    expect(nextLeadPlayer(players, buildHand({ leadPlayer: 'p2' }))).toBe('p3');
+  });
+
+  it('wraps around after the last seat', () => {
+    expect(nextLeadPlayer(players, buildHand({ leadPlayer: 'p4' }))).toBe('p1');
+  });
+
+  it('skips players who left', () => {
+    const withLeaver = players.map((player) =>
+      player.id === 'p3' ? { ...player, active: false } : player,
+    );
+
+    expect(nextLeadPlayer(withLeaver, buildHand({ leadPlayer: 'p2' }))).toBe('p4');
+  });
+
+  describe('without active players', () => {
+    it('returns null', () => {
+      expect(nextLeadPlayer([], null)).toBeNull();
+    });
+  });
+});
+
+describe('suggestedCardsPerHand', () => {
+  it('follows the cards sequence', () => {
+    expect(suggestedCardsPerHand([1, 2, 3], 1, 10)).toBe(2);
+  });
+
+  it('repeats the last value after the sequence ends', () => {
+    expect(suggestedCardsPerHand([1, 2, 3], 7, 10)).toBe(3);
+  });
+
+  it('never exceeds the maximum for the players at the table', () => {
+    expect(suggestedCardsPerHand([1, 9], 1, 8)).toBe(8);
+  });
+});
+
+describe('isLastHandOfSequence', () => {
+  it('is true for the last value of the sequence', () => {
+    expect(isLastHandOfSequence([1, 2, 3], 2)).toBe(true);
+  });
+
+  it('is false before it', () => {
+    expect(isLastHandOfSequence([1, 2, 3], 1)).toBe(false);
+  });
+});
