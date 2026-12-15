@@ -1,0 +1,397 @@
+import {
+  assertFails,
+  assertSucceeds,
+  initializeTestEnvironment,
+  type RulesTestEnvironment,
+} from '@firebase/rules-unit-testing';
+import {
+  doc,
+  getDoc,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+
+const OWNER = 'owner';
+const ALICE = 'alice';
+const BOB = 'bob';
+const joinedAt = Timestamp.fromDate(new Date('2026-12-15T20:00:00Z'));
+
+let env: RulesTestEnvironment;
+
+const settings = {
+  zeroBidScores: false,
+  cardsSequence: [1, 2, 3],
+  bidSumRule: 'free',
+  lateJoinStartingScore: 0,
+};
+
+function userPlayer(id: string, seat: number) {
+  return {
+    kind: 'user',
+    name: id,
+    userId: id,
+    photoURL: null,
+    seat,
+    startingScore: 0,
+    joinedAt,
+    active: true,
+  };
+}
+
+function guestPlayer(seat: number) {
+  return {
+    kind: 'guest',
+    name: `Guest ${seat}`,
+    userId: null,
+    photoURL: null,
+    seat,
+    startingScore: 0,
+    joinedAt,
+    active: true,
+  };
+}
+
+function newMatch(owner = OWNER) {
+  return {
+    name: 'Natal',
+    owner,
+    createdBy: owner,
+    createdAt: serverTimestamp(),
+    status: 'players joining',
+    settings,
+    players: {},
+    memberIds: [owner],
+    currentHandId: null,
+  };
+}
+
+/**
+ * Seeds a match in `status` with Alice (user) and a guest, and an open hand
+ * `h0`.
+ */
+async function seed(status: string, hand: Record<string, unknown> = {}) {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+
+    await setDoc(doc(db, 'matches/m1'), {
+      ...newMatch(),
+      createdAt: joinedAt,
+      status,
+      players: { [ALICE]: userPlayer(ALICE, 1), g2: guestPlayer(2) },
+      memberIds: [OWNER, ALICE],
+      currentHandId: 'h0',
+    });
+
+    await setDoc(doc(db, 'matches/m1/hands/h0'), {
+      index: 0,
+      cardsPerHand: 2,
+      leadPlayer: ALICE,
+      playerTurn: ALICE,
+      players: [ALICE, 'g2'],
+      entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+      createdAt: joinedAt,
+      closedAt: null,
+      ...hand,
+    });
+  });
+}
+
+function db(userId?: string) {
+  return userId
+    ? env.authenticatedContext(userId).firestore()
+    : env.unauthenticatedContext().firestore();
+}
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: 'demo-trunfo-rules',
+    firestore: { rules: readFileSync('firebase/firestore.rules', 'utf8') },
+  });
+});
+
+beforeEach(async () => {
+  await env.clearFirestore();
+});
+
+afterAll(async () => {
+  await env.cleanup();
+});
+
+describe('matches', () => {
+  describe('read', () => {
+    it('lets a signed-out visitor read the scoreboard', async () => {
+      await seed('bidding');
+      await assertSucceeds(getDoc(doc(db(), 'matches/m1')));
+      await assertSucceeds(getDoc(doc(db(), 'matches/m1/hands/h0')));
+    });
+  });
+
+  describe('create', () => {
+    it('lets a signed-in user create a match they own', async () => {
+      await assertSucceeds(setDoc(doc(db(OWNER), 'matches/new'), newMatch()));
+    });
+
+    it('lets the creator join as a player right away', async () => {
+      await assertSucceeds(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          players: { [OWNER]: userPlayer(OWNER, 1) },
+        }),
+      );
+    });
+
+    it('does not let a signed-out visitor create a match', async () => {
+      await assertFails(setDoc(doc(db(), 'matches/new'), newMatch()));
+    });
+
+    it('does not let a user create a match owned by someone else', async () => {
+      await assertFails(setDoc(doc(db(ALICE), 'matches/new'), newMatch()));
+    });
+
+    it('does not let a match start past the joining status', async () => {
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), { ...newMatch(), status: 'bidding' }),
+      );
+    });
+  });
+
+  describe('self join', () => {
+    beforeEach(async () => {
+      await seed('players joining');
+    });
+
+    it('lets a user add themselves while players are joining', async () => {
+      await assertSucceeds(
+        updateDoc(doc(db(BOB), 'matches/m1'), {
+          [`players.${BOB}`]: userPlayer(BOB, 3),
+          memberIds: [OWNER, ALICE, BOB],
+        }),
+      );
+    });
+
+    it('does not let a user add someone else', async () => {
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), {
+          'players.carol': userPlayer('carol', 3),
+          'memberIds': [OWNER, ALICE, 'carol'],
+        }),
+      );
+    });
+
+    it('does not let a user change other players while joining', async () => {
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), {
+          [`players.${BOB}`]: userPlayer(BOB, 3),
+          'players.g2.name': 'Hacked',
+          'memberIds': [OWNER, ALICE, BOB],
+        }),
+      );
+    });
+
+    it('does not let a user join after the match started', async () => {
+      await seed('awaiting');
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), {
+          [`players.${BOB}`]: userPlayer(BOB, 3),
+          memberIds: [OWNER, ALICE, BOB],
+        }),
+      );
+    });
+  });
+
+  describe('owner actions', () => {
+    beforeEach(async () => {
+      await seed('awaiting');
+    });
+
+    it('lets the owner change the status', async () => {
+      await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { status: 'bidding' }));
+    });
+
+    it('does not let a player change the status, even by calling the database directly', async () => {
+      await assertFails(updateDoc(doc(db(ALICE), 'matches/m1'), { status: 'closed' }));
+    });
+
+    it('does not let the owner rewrite who created the match', async () => {
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { createdBy: ALICE }));
+    });
+
+    it('does not accept an unknown status', async () => {
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { status: 'paused' }));
+    });
+
+    it('lets the owner transfer ownership to a member', async () => {
+      await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE }));
+    });
+
+    it('does not transfer ownership to someone outside the match', async () => {
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: BOB }));
+    });
+  });
+
+  describe('when the match is closed', () => {
+    beforeEach(async () => {
+      await seed('closed');
+    });
+
+    it('does not let the owner change it anymore', async () => {
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { status: 'awaiting' }));
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { 'entries.g2.bid': 1 }));
+    });
+
+    it('still lets the owner transfer ownership', async () => {
+      await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE }));
+    });
+  });
+});
+
+describe('hands', () => {
+  describe('owner', () => {
+    it('lets the owner deal a new hand and start bidding in one batch', async () => {
+      await seed('awaiting', { closedAt: joinedAt });
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.set(doc(ownerDb, 'matches/m1/hands/h1'), {
+        index: 1,
+        cardsPerHand: 2,
+        leadPlayer: 'g2',
+        playerTurn: 'g2',
+        players: [ALICE, 'g2'],
+        entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+        createdAt: serverTimestamp(),
+        closedAt: null,
+      });
+      batch.update(doc(ownerDb, 'matches/m1'), { status: 'bidding', currentHandId: 'h1' });
+
+      await assertSucceeds(batch.commit());
+    });
+
+    it('lets the owner record a bid for any player', async () => {
+      await seed('bidding');
+      await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { 'entries.g2.bid': 1 }),
+      );
+    });
+
+    it('does not let anyone else deal a hand', async () => {
+      await seed('awaiting');
+      await assertFails(
+        setDoc(doc(db(ALICE), 'matches/m1/hands/h9'), {
+          index: 9,
+          cardsPerHand: 1,
+          leadPlayer: ALICE,
+          playerTurn: ALICE,
+          players: [ALICE],
+          entries: {},
+          createdAt: serverTimestamp(),
+          closedAt: null,
+        }),
+      );
+    });
+  });
+
+  describe('own bid', () => {
+    it('lets a player bid on their turn and pass the turn on', async () => {
+      await seed('bidding');
+      await assertSucceeds(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}.bid`]: 1,
+          playerTurn: 'g2',
+        }),
+      );
+    });
+
+    it('does not let a player bid out of turn', async () => {
+      await seed('bidding', { playerTurn: 'g2' });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}.bid`]: 1,
+          playerTurn: 'g2',
+        }),
+      );
+    });
+
+    it('does not let a player bid more than the cards per hand', async () => {
+      await seed('bidding');
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}.bid`]: 3,
+          playerTurn: 'g2',
+        }),
+      );
+    });
+
+    it('does not let a player change a bid already submitted', async () => {
+      await seed('bidding', {
+        entries: { [ALICE]: { bid: 1, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+      });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}.bid`]: 2,
+          playerTurn: 'g2',
+        }),
+      );
+    });
+
+    it('does not let a player bid for someone else', async () => {
+      await seed('bidding');
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          'entries.g2.bid': 1,
+          'playerTurn': 'g2',
+        }),
+      );
+    });
+
+    it('does not let a player keep the turn', async () => {
+      await seed('bidding');
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}.bid`]: 1,
+          playerTurn: ALICE,
+        }),
+      );
+    });
+  });
+
+  describe('own report', () => {
+    const entries = { [ALICE]: { bid: 1, tricksWon: null }, g2: { bid: 0, tricksWon: null } };
+
+    it('lets a player report their tricks won while scoring', async () => {
+      await seed('scoring', { entries, playerTurn: null });
+      await assertSucceeds(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 2 }),
+      );
+    });
+
+    it('does not let a player report before scoring', async () => {
+      await seed('playing', { entries, playerTurn: null });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 2 }),
+      );
+    });
+
+    it('does not let a player change their bid while reporting', async () => {
+      await seed('scoring', { entries, playerTurn: null });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}`]: { bid: 2, tricksWon: 2 },
+        }),
+      );
+    });
+
+    it('does not let a signed-out visitor report', async () => {
+      await seed('scoring', { entries, playerTurn: null });
+      await assertFails(
+        updateDoc(doc(db(), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 2 }),
+      );
+    });
+  });
+});

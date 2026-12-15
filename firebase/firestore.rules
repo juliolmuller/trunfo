@@ -1,0 +1,199 @@
+rules_version = '2';
+
+// Permissions follow the access table in docs/requirements.md#access.
+// The UI hides what a user can't do; these rules are what stop them.
+// Tests: firebase/firestore.rules.test.ts (`bun run test:rules`).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function isStatus(value) {
+      return value in ['players joining', 'awaiting', 'bidding', 'playing', 'scoring', 'closed'];
+    }
+
+    function validSettings(settings) {
+      return settings.keys().hasOnly(['zeroBidScores', 'cardsSequence', 'bidSumRule', 'lateJoinStartingScore'])
+        && settings.zeroBidScores is bool
+        && settings.cardsSequence is list
+        && settings.cardsSequence.size() >= 1
+        && settings.cardsSequence.size() <= 200
+        && settings.bidSumRule in ['free', 'mustEqual', 'mustNotEqual']
+        && settings.lateJoinStartingScore is int;
+    }
+
+    function validName(name) {
+      return name is string && name.size() >= 1 && name.size() <= 60;
+    }
+
+    // A player record in `players`, keyed by its id.
+    function validPlayer(id, player) {
+      return player.keys().hasOnly(['kind', 'name', 'userId', 'photoURL', 'seat', 'startingScore', 'joinedAt', 'active'])
+        && player.kind in ['user', 'guest']
+        && validName(player.name)
+        && (player.kind == 'user' ? player.userId == id : player.userId == null)
+        && (player.photoURL == null || player.photoURL is string)
+        && player.seat is int && player.seat >= 1
+        && player.startingScore is int
+        && player.joinedAt is timestamp
+        && player.active is bool;
+    }
+
+    match /matches/{matchId} {
+      function isOwner() {
+        return signedIn() && resource.data.owner == uid();
+      }
+
+      function validMatchShape(data) {
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId'])
+          && validName(data.name)
+          && isStatus(data.status)
+          && validSettings(data.settings)
+          && data.players is map
+          && data.players.size() <= 40
+          && data.memberIds is list
+          && data.owner in data.memberIds
+          && (data.currentHandId == null || data.currentHandId is string);
+      }
+
+      // A signed-in user adds themselves as a `user` player while players are joining.
+      function isSelfJoin() {
+        let players = request.resource.data.players.diff(resource.data.players);
+        return signedIn()
+          && resource.data.status == 'players joining'
+          && changedKeys().hasOnly(['players', 'memberIds'])
+          && players.addedKeys() == [uid()].toSet()
+          && players.changedKeys().size() == 0
+          && players.removedKeys().size() == 0
+          && validPlayer(uid(), request.resource.data.players[uid()])
+          && request.resource.data.players[uid()].active == true
+          && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
+      }
+
+      allow read: if true;
+
+      allow create: if signedIn()
+        && validMatchShape(request.resource.data)
+        && request.resource.data.owner == uid()
+        && request.resource.data.createdBy == uid()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'players joining'
+        && request.resource.data.currentHandId == null
+        && request.resource.data.memberIds.toSet() == [uid()].toSet()
+        && request.resource.data.players.keys().hasOnly([uid()])
+        && (request.resource.data.players.size() == 0 || validPlayer(uid(), request.resource.data.players[uid()]));
+
+      // The owner runs an open match. `createdBy` and `createdAt` never change.
+      // A new owner must already be a member (the owner or a `user` player).
+      allow update: if isOwner()
+        && resource.data.status != 'closed'
+        && validMatchShape(request.resource.data)
+        && !changedKeys().hasAny(['createdBy', 'createdAt']);
+
+      // A closed match only accepts an ownership transfer.
+      allow update: if isOwner()
+        && resource.data.status == 'closed'
+        && changedKeys().hasOnly(['owner'])
+        && request.resource.data.owner in resource.data.memberIds;
+
+      allow update: if isSelfJoin();
+
+      allow delete: if false;
+
+      match /hands/{handId} {
+        function parentMatch() {
+          return get(/databases/$(database)/documents/matches/$(matchId)).data;
+        }
+
+        function isMatchOwner() {
+          return signedIn() && parentMatch().owner == uid();
+        }
+
+        function matchOpen() {
+          return parentMatch().status != 'closed';
+        }
+
+        function isCurrentHand() {
+          return parentMatch().currentHandId == handId;
+        }
+
+        function isActiveUserPlayer() {
+          let players = parentMatch().players;
+          return uid() in players && players[uid()].kind == 'user' && players[uid()].active == true;
+        }
+
+        function validHandShape(data) {
+          return data.keys().hasOnly(['index', 'cardsPerHand', 'leadPlayer', 'playerTurn', 'players', 'entries', 'createdAt', 'closedAt'])
+            && data.index is int && data.index >= 0
+            && data.cardsPerHand is int && data.cardsPerHand >= 1 && data.cardsPerHand <= 40
+            && data.leadPlayer in data.players
+            && (data.playerTurn == null || data.playerTurn in data.players)
+            && data.players is list
+            && data.entries is map;
+        }
+
+        // Only this player's entry changed, and only the given field of it.
+        function onlyOwnEntryField(field, other) {
+          let before = resource.data.entries[uid()];
+          let after = request.resource.data.entries[uid()];
+          return request.resource.data.entries.diff(resource.data.entries).affectedKeys().hasOnly([uid()])
+            && after.keys().hasOnly(['bid', 'tricksWon'])
+            && after[other] == before[other]
+            && before[field] == null
+            && after[field] is int
+            && after[field] >= 0
+            && after[field] <= resource.data.cardsPerHand;
+        }
+
+        // A user player places their own bid on their turn, then passes the turn on.
+        function isOwnBid() {
+          return signedIn()
+            && parentMatch().status == 'bidding'
+            && isCurrentHand()
+            && isActiveUserPlayer()
+            && resource.data.playerTurn == uid()
+            && changedKeys().hasOnly(['entries', 'playerTurn'])
+            && request.resource.data.playerTurn != uid()
+            && (request.resource.data.playerTurn == null || request.resource.data.playerTurn in resource.data.players)
+            && onlyOwnEntryField('bid', 'tricksWon');
+        }
+
+        // A user player reports their own tricks won while the hand is being scored.
+        function isOwnReport() {
+          return signedIn()
+            && parentMatch().status == 'scoring'
+            && isCurrentHand()
+            && uid() in resource.data.players
+            && changedKeys().hasOnly(['entries'])
+            && onlyOwnEntryField('tricksWon', 'bid');
+        }
+
+        allow read: if true;
+
+        allow create: if isMatchOwner()
+          && matchOpen()
+          && validHandShape(request.resource.data)
+          && request.resource.data.closedAt == null
+          && request.resource.data.createdAt == request.time;
+
+        allow update: if isMatchOwner() && matchOpen() && validHandShape(request.resource.data)
+          && !changedKeys().hasAny(['createdAt', 'index']);
+
+        allow update: if isOwnBid() || isOwnReport();
+
+        allow delete: if isMatchOwner() && matchOpen() && resource.data.closedAt == null;
+      }
+    }
+  }
+}
