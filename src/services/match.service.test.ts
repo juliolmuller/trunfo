@@ -180,6 +180,85 @@ describe('matchService', () => {
       });
     });
 
+    describe('when the players changed after a hand was played', () => {
+      it('keeps in each hand only the logs of current players who took part in it', () => {
+        firebaseMock.state.snapshot = {
+          name: 'Jogo de teste',
+          key: 'ABC123',
+          status: MatchStatus.AWAITING,
+          createdBy: 'user-1',
+          createdAt: '2026-01-01T10:00:00.000Z',
+          players: {
+            player1: { name: 'Ana', order: 1, addedAt: '2026-01-01T09:00:00.000Z' },
+            player2: { name: 'Bia', order: 2, addedAt: '2026-01-01T09:01:00.000Z' },
+            lateJoiner: { name: 'Caio', order: 3, addedAt: '2026-01-01T09:45:00.000Z' },
+          },
+          hands: {
+            hand1: {
+              createdAt: '2026-01-01T09:30:00.000Z',
+              cardsPerHand: 1,
+              leadPlayer: 'player1',
+              logs: {
+                log1: { player: 'player1', bid: 1, tricksWon: 1 },
+                log2: { player: 'player2', bid: 0, tricksWon: 0 },
+                log3: { player: 'removedPlayer', bid: 0, tricksWon: 0 },
+              },
+            },
+          },
+        };
+
+        const { handler } = connectTo();
+
+        firebaseMock.state.valueHandler!({ val: () => firebaseMock.state.snapshot });
+
+        const [hand] = handler.mock.calls[0][0].hands;
+
+        expect(hand.logs.map((log: { player: string }) => log.player)).toEqual([
+          'player1',
+          'player2',
+        ]);
+      });
+    });
+
+    describe('when the lead player of a hand was removed', () => {
+      it('keeps the logs of the remaining players in table order', () => {
+        firebaseMock.state.snapshot = {
+          name: 'Jogo de teste',
+          key: 'ABC123',
+          status: MatchStatus.AWAITING,
+          createdBy: 'user-1',
+          createdAt: '2026-01-01T10:00:00.000Z',
+          players: {
+            player1: { name: 'Ana', order: 1, addedAt: '2026-01-01T09:00:00.000Z' },
+            player2: { name: 'Bia', order: 2, addedAt: '2026-01-01T09:01:00.000Z' },
+          },
+          hands: {
+            hand1: {
+              createdAt: '2026-01-01T09:30:00.000Z',
+              cardsPerHand: 1,
+              leadPlayer: 'removedPlayer',
+              logs: {
+                log1: { player: 'removedPlayer', bid: 1, tricksWon: 1 },
+                log2: { player: 'player2', bid: 0, tricksWon: 0 },
+                log3: { player: 'player1', bid: 0, tricksWon: 0 },
+              },
+            },
+          },
+        };
+
+        const { handler } = connectTo();
+
+        firebaseMock.state.valueHandler!({ val: () => firebaseMock.state.snapshot });
+
+        const [hand] = handler.mock.calls[0][0].hands;
+
+        expect(hand.logs.map((log: { player: string }) => log.player)).toEqual([
+          'player1',
+          'player2',
+        ]);
+      });
+    });
+
     describe('when the snapshot is empty', () => {
       it('throws an error naming the match', () => {
         const { handler } = connectTo('missing-match');
