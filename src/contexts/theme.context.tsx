@@ -8,7 +8,7 @@ import {
 } from '@mui/material';
 import { createContext, type ReactNode, use, useCallback, useMemo } from 'react';
 
-import { useLocalStorage } from '~/helpers';
+import { useLocalStorage } from '~/helpers/hooks/useStorage';
 
 export interface ThemeContextProps {
   isDark: boolean;

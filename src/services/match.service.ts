@@ -1,4 +1,4 @@
-import { generateAvatar, generateKey } from '~/helpers';
+import { generateAvatar, generateKey } from '~/helpers/match-utils';
 import {
   BidSumRule,
   type Hand,

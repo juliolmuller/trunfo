@@ -13,7 +13,10 @@
     "build": "tsc -b && vite build",
     "production": "vite preview",
     "prod": "bun run production",
-    "lint": "eslint --fix src/ eslint.config.mjs vite.config.ts"
+    "lint": "eslint --fix src/ eslint.config.mjs vite.config.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
@@ -30,18 +33,25 @@
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@commitlint/prompt-cli": "^21.3.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-beautiful-dnd": "^13.1.8",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react-swc": "^4.3.3",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-config-any": "^3.0.0-beta.3",
     "husky": "^9.1.7",
+    "jsdom": "^31.3.0",
     "lint-staged": "^17.7.0",
     "rollup-plugin-analyzer": "^4.0.0",
     "sass": "^1.109.0",
     "typescript": "~6.0.3",
-    "vite": "^8.4.3"
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
   }
 }

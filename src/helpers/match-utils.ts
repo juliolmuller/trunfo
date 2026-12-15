@@ -1,4 +1,4 @@
-import { genString } from '.';
+import { genString } from './data-gen';
 
 export function generateKey(): string {
   const ID_SIZE = 6;
