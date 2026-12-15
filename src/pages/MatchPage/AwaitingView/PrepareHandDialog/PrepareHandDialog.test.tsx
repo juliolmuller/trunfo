@@ -1,5 +1,6 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MatchContext, type MatchContextProps } from '~/contexts';
@@ -38,7 +39,51 @@ function renderDialog(hands: Hand[] = [], matchPlayers: Player[] = players) {
   return { createHand, onClose };
 }
 
+function DialogLauncher(): ReactNode {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Nova Partida
+      </button>
+      <PrepareHandDialog open={open} onClose={() => setOpen(false)} />
+    </>
+  );
+}
+
+function renderLauncher() {
+  const createHand = vi.fn();
+  const context = {
+    activeMatchHands: [],
+    activeMatchPlayers: players,
+    createHand,
+  } as unknown as MatchContextProps;
+
+  render(
+    <MatchContext value={context}>
+      <DialogLauncher />
+    </MatchContext>,
+  );
+
+  return { createHand };
+}
+
+async function changeFormValues(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('combobox', { name: 'Primeiro jogador' }));
+  await user.click(await screen.findByRole('option', { name: 'Caio' }));
+  await user.type(screen.getByRole('textbox'), '{ArrowUp}{ArrowUp}');
+}
+
 describe('PrepareHandDialog', () => {
+  describe('when it opens with the default values', () => {
+    it('enables the button to register the bids', () => {
+      renderDialog();
+
+      expect(screen.getByRole('button', { name: 'Registrar Apostas' })).toBeEnabled();
+    });
+  });
+
   describe('when there is no previous hand', () => {
     it('suggests the first player of the match', () => {
       renderDialog();
@@ -99,6 +144,29 @@ describe('PrepareHandDialog', () => {
       await user.click(screen.getByRole('button', { name: 'Cancelar' }));
 
       expect(onClose).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('when the dialog is reopened after being dismissed', () => {
+    it.each([
+      [
+        'clicking "Cancelar"',
+        (user: ReturnType<typeof userEvent.setup>) =>
+          user.click(screen.getByRole('button', { name: 'Cancelar' })),
+      ],
+      ['pressing Escape', (user: ReturnType<typeof userEvent.setup>) => user.keyboard('{Escape}')],
+    ])('resets the form to its default values after %s', async (_, dismiss) => {
+      const user = userEvent.setup();
+      const { createHand } = renderLauncher();
+
+      await user.click(screen.getByRole('button', { name: 'Nova Partida' }));
+      await changeFormValues(user);
+      await dismiss(user);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await user.click(screen.getByRole('button', { name: 'Nova Partida' }));
+      await user.click(screen.getByRole('button', { name: 'Registrar Apostas' }));
+
+      expect(createHand).toHaveBeenCalledWith({ leadPlayer: 'player-1', cardsPerHand: 1 });
     });
   });
 });
