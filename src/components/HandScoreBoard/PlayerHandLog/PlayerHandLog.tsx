@@ -104,6 +104,7 @@ export function PlayerHandLog({
             <Chip sx={{ color: 'common.white', fontSize: '1rem' }} color="info" label={log.bid} />
           ) : (
             <Counter
+              label={player.name}
               max={maxBidAndTricksWon}
               value={status === 'scoring' ? log.tricksWon : log.bid}
               onChange={handleChange}

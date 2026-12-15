@@ -33,6 +33,13 @@ describe('Counter', () => {
       expect(screen.getByText('7')).toBeInTheDocument();
     });
 
+    it('names its buttons after what it counts', () => {
+      renderCounter({ label: 'Ana' });
+
+      expect(screen.getByRole('button', { name: 'Diminuir Ana' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Aumentar Ana' })).toBeInTheDocument();
+    });
+
     it('clamps the displayed value to the maximum', () => {
       renderCounter({ value: 99, max: 10 });
 

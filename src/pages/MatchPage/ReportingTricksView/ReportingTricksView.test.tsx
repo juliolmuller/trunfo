@@ -53,7 +53,7 @@ describe('ReportingTricksView', () => {
       const user = userEvent.setup();
       const { updateHand, updateLog } = renderReportingTricksView();
 
-      await user.click(screen.getByRole('button', { name: 'Aumentar' }));
+      await user.click(screen.getByRole('button', { name: 'Aumentar Ana' }));
 
       expect(updateLog).toHaveBeenCalledWith('log-1', { tricksWon: 1 });
       expect(updateHand).not.toHaveBeenCalled();
