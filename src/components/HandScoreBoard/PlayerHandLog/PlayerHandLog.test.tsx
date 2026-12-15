@@ -65,6 +65,12 @@ describe('PlayerHandLog', () => {
   });
 
   describe('when the status is scoring', () => {
+    it('shows the bid next to the tricks won counter', () => {
+      renderLog({ status: 'scoring', log: buildHandLog({ bid: 2, tricksWon: 0 }) });
+
+      expect(screen.getByLabelText('Palpite de Ana: 2')).toHaveTextContent('Palpite: 2');
+    });
+
     it('reports the new tricks won when the counter changes', async () => {
       const user = userEvent.setup();
       const { onChange, player, log, incrementButton } = renderLog({
@@ -89,6 +95,7 @@ describe('PlayerHandLog', () => {
       renderLog({ status: 'observing' });
 
       expect(screen.getByText('2')).toBeInTheDocument();
+      expect(screen.queryByText('Palpite: 2')).not.toBeInTheDocument();
       expect(screen.queryAllByRole('button')).toHaveLength(0);
     });
   });

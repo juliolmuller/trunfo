@@ -99,6 +99,18 @@ export function PlayerHandLog({
           size="grow"
         />
 
+        {status === 'scoring' && (
+          <Grid size={false}>
+            <Chip
+              aria-label={`Palpite de ${player.name}: ${log.bid}`}
+              color="info"
+              label={`Palpite: ${log.bid}`}
+              size="small"
+              sx={{ color: 'common.white' }}
+            />
+          </Grid>
+        )}
+
         <Grid size={false}>
           {status === 'observing' ? (
             <Chip sx={{ color: 'common.white', fontSize: '1rem' }} color="info" label={log.bid} />
