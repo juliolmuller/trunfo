@@ -12,9 +12,9 @@ Agent-agnostic configuration for this repository. The root [`AGENTS.md`](../AGEN
 
 ## Why this layout
 
-- `AGENTS.md` is the open format read by most coding agents (Codex, Cursor, Gemini CLI, GitHub Copilot, OpenCode, Zed, Claude Code and others).
+- `AGENTS.md` is the open format read by most coding agents (Codex, Cursor, GitHub Copilot, OpenCode, Zed, Claude Code and others). Gemini CLI reads `GEMINI.md` by default; to use it here, set `context.fileName` to `"AGENTS.md"` in your Gemini CLI user settings. The repository keeps no tool-specific config for this.
 - `.agents/skills/` is the project skills directory that most agents discover on their own, following the [Agent Skills](https://agentskills.io) format.
-- Claude Code reads `AGENTS.md` natively since v2.1.277, when the repository has no `CLAUDE.md`. That is why there is no `CLAUDE.md` here. Do not add one: its presence makes Claude Code ignore `AGENTS.md`.
+- Claude Code reads `AGENTS.md` natively since v2.1.277 (v2.1.281 on Amazon Bedrock, Google Vertex AI and Microsoft Foundry), when the repository has no `CLAUDE.md`. That is why there is no `CLAUDE.md` here. Do not add one: its presence makes Claude Code ignore `AGENTS.md`.
 
 ## Rules
 

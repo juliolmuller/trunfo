@@ -19,7 +19,7 @@ Prefer the latest stable major version of each dependency. Upgrade one major at 
 
 ## Why a client-only SPA
 
-The app has no public content to index and no data that has to be rendered on a server. Every screen depends on the signed-in user and on live match data, which comes straight from Firebase to the browser. Server rendering would add a server to run and pay for, with nothing to gain. Vite gives a fast dev server and a static build that any host can serve.
+The app has no public content to index and no data that has to be rendered on a server. Every screen depends on live match data, which comes straight from Firebase to the browser, and some also on the signed-in user. Anyone with a match link can follow its scoreboard without signing in, which a client reading public data from Firebase covers just as well. Server rendering would add a server to run and pay for, with nothing to gain. Vite gives a fast dev server and a static build that any host can serve.
 
 ## Why Firebase
 
@@ -47,8 +47,8 @@ Rules for every layer:
 ## Data and real time
 
 - **Subscribe, don't poll.** Screens that show a match subscribe to it and update live. Unsubscribe when the screen unmounts.
-- **The database is the single source of truth.** Do not keep a second copy of match state in local storage. Local state is only for UI concerns (an open dialog, an unsent form).
-- **Writes are small and targeted.** Write the one field that changed (a bid, a result, the status), not the whole match, so concurrent writes from different players don't overwrite each other. Use transactions where two people can change the same value.
+- **The database is the single source of truth.** Do not keep a second, writable copy of match state. A read-only cache of the last known match snapshot is allowed so the app can show it offline, clearly marked as possibly out of date, and replaced as soon as live data arrives. Other local state is only for UI concerns (an open dialog, an unsent form).
+- **Writes are small and targeted.** Write only the fields that changed (a bid, a result, the status), not the whole match, so concurrent writes from different players don't overwrite each other. When a transition changes several fields together (for example, submitting a bid and passing `playerTurn` to the next player), write them in one atomic multi-path update, so a failure never leaves a half-applied transition. Use transactions where two people can change the same value.
 - **Show connection state.** When the client is offline, say so and disable actions that need the network.
 - **Store values in English and in canonical form**: ids, enum values in English, timestamps from the server.
 

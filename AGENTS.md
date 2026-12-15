@@ -41,7 +41,7 @@ The project uses [Bun](https://bun.sh). The Node.js version is pinned in [`.nvmr
 | `bun run dev` | Starts the development server. |
 | `bun run build` | Type-checks and builds for production. |
 | `bun run lint` | Lints and auto-fixes the code. |
-| `.agents/gates/verify.sh` | Runs every quality gate, the same way CI should. |
+| `.agents/gates/verify.sh` | Runs every quality gate whose package script exists, the same way CI should. Gates without a script yet (type check, unit and end-to-end tests) are skipped with a warning; for now `build` also type-checks. |
 
 Local development needs a Firebase project. Copy [`.env.example`](./.env.example) to `.env.local` and fill in its values.
 

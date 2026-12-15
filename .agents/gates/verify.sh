@@ -7,19 +7,39 @@ set -eu
 
 cd "$(dirname "$0")/../.."
 
+if ! command -v bun >/dev/null 2>&1; then
+  echo "✖ Bun is not installed or not on PATH; cannot run the gates." >&2
+  exit 2
+fi
+
+if ! bun -e "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8'))" >/dev/null 2>&1; then
+  echo "✖ package.json is missing or is not valid JSON; cannot discover the gates." >&2
+  exit 2
+fi
+
+# Exit codes: 0 = script exists, 1 = script confirmed absent, anything else = discovery failed.
 has_script() {
-  bun -e "process.exit(require('./package.json').scripts?.['$1'] ? 0 : 1)"
+  bun -e "process.exit(JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).scripts?.['$1'] ? 0 : 1)"
 }
 
 run_gate() {
   label="$1"
   shift
   for script in "$@"; do
-    if has_script "$script"; then
-      echo "▶ $label (bun run $script)"
-      bun run "$script"
-      return
-    fi
+    status=0
+    has_script "$script" || status=$?
+    case "$status" in
+      0)
+        echo "▶ $label (bun run $script)"
+        bun run "$script"
+        return
+        ;;
+      1) ;;
+      *)
+        echo "✖ Could not check for the '$script' script (exit $status)." >&2
+        exit "$status"
+        ;;
+    esac
   done
   echo "⚠ $label skipped: no '$*' script in package.json"
 }
@@ -30,4 +50,4 @@ run_gate "Unit tests" test
 run_gate "End-to-end tests" test:e2e
 run_gate "Production build" build
 
-echo "✔ All gates passed"
+echo "✔ All available gates passed"
