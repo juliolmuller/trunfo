@@ -1,0 +1,147 @@
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import Grid from '@mui/material/Grid';
+import Stack from '@mui/material/Stack';
+import { useTheme } from '@mui/material/styles';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { type ReactNode, useMemo, useState } from 'react';
+import { useParams } from 'react-router';
+
+import { useAuth, useMatch } from '~/data/hooks';
+import { canManage, isOwner } from '~/domain/permissions';
+import { playerOfUser } from '~/domain/players';
+import { scoreboard } from '~/domain/scoreboard';
+import { MatchStatus } from '~/domain/types';
+
+import { PageLoader } from '../../components/PageLoader';
+import { t } from '../../i18n/t';
+import { NotFoundPage } from '../not-found/NotFoundPage';
+import { HistoryPanel } from './HistoryPanel';
+import { MatchHeader } from './MatchHeader';
+import { PhasePanel } from './phases/PhasePanel';
+import { PlayersSection } from './PlayersSection';
+import { ScoreboardPanel } from './ScoreboardPanel';
+import { type MatchView } from './types';
+
+type TabKey = 'history' | 'scoreboard' | 'table';
+
+export function MatchPage(): ReactNode {
+  const { matchId } = useParams();
+  const { user } = useAuth();
+  const { match, hands, stale, error } = useMatch(matchId);
+  const [tab, setTab] = useState<TabKey>('table');
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up('md'));
+
+  const view = useMemo<MatchView | null>(() => {
+    if (!match) {
+      return null;
+    }
+
+    const userId = user?.id ?? null;
+    const players = new Map(match.players.map((player) => [player.id, player]));
+
+    return {
+      match,
+      hands,
+      currentHand: hands.find((hand) => hand.id === match.currentHandId) ?? null,
+      user: user ?? null,
+      me: playerOfUser(match, userId),
+      isOwner: isOwner(match, userId),
+      canManage: canManage(match, userId),
+      rows: scoreboard(match.players, hands, match.settings),
+      playerById: (playerId: string) => players.get(playerId),
+    };
+  }, [match, hands, user]);
+
+  if (error && !match) {
+    return <Alert severity="error">{t('match.loadError')}</Alert>;
+  }
+
+  if (match === undefined || user === undefined) {
+    return <PageLoader />;
+  }
+
+  if (!view) {
+    return <NotFoundPage title={t('match.notFound.title')} body={t('match.notFound.body')} />;
+  }
+
+  const joining = view.match.status === MatchStatus.PLAYERS_JOINING;
+  const table = (
+    <Stack spacing={2}>
+      <PhasePanel view={view} />
+      {!joining && view.canManage && <PlayersSection view={view} collapsible />}
+    </Stack>
+  );
+  const board = <ScoreboardPanel view={view} />;
+  const history = <HistoryPanel view={view} />;
+
+  return (
+    <Stack spacing={2}>
+      <MatchHeader view={view} />
+      {stale && (
+        <Alert severity="info" variant="outlined">
+          {t('app.stale')}
+        </Alert>
+      )}
+      {view.match.status === MatchStatus.CLOSED && (
+        <Alert severity="info">{t('match.readOnly')}</Alert>
+      )}
+
+      {/* Phones: one section at a time, in tabs. */}
+      {!wide && (
+        <Box>
+          <Tabs
+            value={tab}
+            onChange={(_, value: TabKey) => setTab(value)}
+            variant="fullWidth"
+            aria-label={t('match.tabs.label')}
+            sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
+          >
+            <Tab
+              value="table"
+              label={t('match.tabs.table')}
+              id="tab-table"
+              aria-controls="panel-table"
+            />
+            <Tab
+              value="scoreboard"
+              label={t('match.tabs.scoreboard')}
+              id="tab-scoreboard"
+              aria-controls="panel-scoreboard"
+            />
+            <Tab
+              value="history"
+              label={t('match.tabs.history')}
+              id="tab-history"
+              aria-controls="panel-history"
+            />
+          </Tabs>
+          <Box role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+            {tab === 'table' && table}
+            {tab === 'scoreboard' && board}
+            {tab === 'history' && history}
+          </Box>
+        </Box>
+      )}
+
+      {/* Laptops and TVs: the table and the scoreboard side by side, the history below. */}
+      {wide && (
+        <Grid container spacing={3}>
+          <Grid size={{ md: 7, xl: 8 }}>{table}</Grid>
+          <Grid size={{ md: 5, xl: 4 }}>
+            <Box sx={{ position: 'sticky', top: 88 }}>{board}</Box>
+          </Grid>
+          <Grid size={12}>
+            <Card sx={{ p: { md: 3 } }}>{history}</Card>
+          </Grid>
+        </Grid>
+      )}
+    </Stack>
+  );
+}
+
+export default MatchPage;

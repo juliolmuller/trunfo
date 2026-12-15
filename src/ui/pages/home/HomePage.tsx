@@ -1,0 +1,271 @@
+import Add from '@mui/icons-material/Add';
+import ArrowForward from '@mui/icons-material/ArrowForward';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardActionArea from '@mui/material/CardActionArea';
+import Grid from '@mui/material/Grid';
+import IconButton from '@mui/material/IconButton';
+import InputAdornment from '@mui/material/InputAdornment';
+import Skeleton from '@mui/material/Skeleton';
+import Stack from '@mui/material/Stack';
+import { useTheme } from '@mui/material/styles';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { type FormEvent, type ReactNode, useState } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router';
+
+import { useAuth, useMyMatches } from '~/data/hooks';
+import { activePlayers } from '~/domain/players';
+import { type Match } from '~/domain/types';
+
+import { CardFan } from '../../cards/CardFan';
+import { EmptyState } from '../../components/EmptyState';
+import { StatusChip } from '../../components/StatusChip';
+import { formatDate } from '../../i18n/format';
+import { t, tp } from '../../i18n/t';
+import { useSignIn } from '../../layout/AccountMenu';
+import { parseMatchLink } from './matchLink';
+
+const heroCards = [
+  { value: 7, suit: 'blue' as const },
+  { value: 11, suit: 'red' as const },
+  { value: 3, suit: 'green' as const },
+  { value: 20, suit: 'orange' as const },
+];
+
+function Hero({ children }: { children: ReactNode }): ReactNode {
+  const theme = useTheme();
+  const wideHero = useMediaQuery(theme.breakpoints.up('md'));
+
+  return (
+    <Grid container spacing={{ xs: 3, md: 6 }} sx={{ alignItems: 'center', py: { xs: 1, md: 4 } }}>
+      <Grid size={{ xs: 12, md: 6 }} sx={{ order: { xs: 2, md: 1 } }}>
+        <Stack spacing={2.5}>{children}</Stack>
+      </Grid>
+      <Grid size={{ xs: 12, md: 6 }} sx={{ order: { xs: 1, md: 2 } }}>
+        <Box
+          sx={{
+            position: 'relative',
+            borderRadius: '28px',
+            py: { xs: 3, md: 6 },
+            bgcolor: 'felt.main',
+            backgroundImage:
+              'radial-gradient(ellipse at 50% 30%, rgb(255 255 255 / 0.10), transparent 60%), radial-gradient(circle at 1px 1px, rgb(0 0 0 / 0.18) 1px, transparent 0)',
+            backgroundSize: 'auto, 6px 6px',
+            boxShadow: 'inset 0 0 60px rgb(0 0 0 / 0.35)',
+            overflow: 'hidden',
+          }}
+        >
+          <CardFan
+            cards={heroCards}
+            cardWidth={wideHero ? 120 : 92}
+            spread={10}
+            floating
+            dealt
+            sx={{ height: { xs: 170, md: 260 } }}
+          />
+        </Box>
+      </Grid>
+    </Grid>
+  );
+}
+
+function OpenByLink(): ReactNode {
+  const navigate = useNavigate();
+  const [value, setValue] = useState('');
+  const [invalid, setInvalid] = useState(false);
+
+  const submit = (event: FormEvent): void => {
+    event.preventDefault();
+
+    const id = parseMatchLink(value);
+
+    if (id) {
+      navigate(`/matches/${id}`);
+    } else {
+      setInvalid(true);
+    }
+  };
+
+  return (
+    <Box component="form" onSubmit={submit} noValidate>
+      <TextField
+        label={t('home.open.label')}
+        placeholder={t('home.open.placeholder')}
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setInvalid(false);
+        }}
+        error={invalid}
+        helperText={invalid ? t('home.open.invalid') : ' '}
+        size="small"
+        slotProps={{
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <IconButton type="submit" edge="end" aria-label={t('home.open.submit')}>
+                  <ArrowForward />
+                </IconButton>
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+    </Box>
+  );
+}
+
+function MatchCard({ match, userId }: { match: Match; userId: string }): ReactNode {
+  const players = activePlayers(match.players);
+
+  return (
+    <Card sx={{ height: '100%' }}>
+      <CardActionArea
+        component={RouterLink}
+        to={`/matches/${match.id}`}
+        sx={{ p: 2, height: '100%' }}
+      >
+        <Stack spacing={1.25}>
+          <Stack
+            direction="row"
+            spacing={1}
+            sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+          >
+            <StatusChip status={match.status} />
+            {match.owner === userId && (
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                {t('home.youOwn')}
+              </Typography>
+            )}
+          </Stack>
+          <Typography variant="h4" component="h3">
+            {match.name}
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {tp('home.players', players.length)} · {formatDate(match.createdAt)}
+          </Typography>
+        </Stack>
+      </CardActionArea>
+    </Card>
+  );
+}
+
+function MyMatches({ userId }: { userId: string }): ReactNode {
+  const { matches, error } = useMyMatches(userId);
+
+  if (error) {
+    return <Alert severity="error">{t('home.loadError')}</Alert>;
+  }
+
+  if (!matches) {
+    return (
+      <Grid container spacing={2}>
+        {[0, 1, 2].map((key) => (
+          <Grid key={key} size={{ xs: 12, sm: 6, lg: 4 }}>
+            <Skeleton variant="rounded" height={120} />
+          </Grid>
+        ))}
+      </Grid>
+    );
+  }
+
+  if (matches.length === 0) {
+    return (
+      <Card>
+        <EmptyState
+          title={t('home.empty.title')}
+          body={t('home.empty.body')}
+          action={
+            <Button
+              component={RouterLink}
+              to="/matches/new"
+              variant="contained"
+              startIcon={<Add />}
+            >
+              {t('home.newMatch')}
+            </Button>
+          }
+        />
+      </Card>
+    );
+  }
+
+  return (
+    <Grid container spacing={2}>
+      {matches.map((match) => (
+        <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+          <MatchCard match={match} userId={userId} />
+        </Grid>
+      ))}
+    </Grid>
+  );
+}
+
+export function HomePage(): ReactNode {
+  const { user } = useAuth();
+  const signIn = useSignIn();
+
+  if (user === undefined) {
+    return null;
+  }
+
+  if (!user) {
+    return (
+      <Hero>
+        <Typography variant="overline" sx={{ color: 'secondary.main' }}>
+          {t('app.tagline')}
+        </Typography>
+        <Typography variant="h1">{t('home.hero.title')}</Typography>
+        <Typography sx={{ color: 'text.secondary', fontSize: '1.05rem' }}>
+          {t('home.hero.body')}
+        </Typography>
+        <Box>
+          <Button variant="contained" size="large" onClick={() => signIn()}>
+            {t('auth.signIn')}
+          </Button>
+        </Box>
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {t('home.watchHint')}
+        </Typography>
+        <OpenByLink />
+      </Hero>
+    );
+  }
+
+  return (
+    <Stack spacing={4}>
+      <Hero>
+        <Typography variant="overline" sx={{ color: 'secondary.main' }}>
+          {t('app.tagline')}
+        </Typography>
+        <Typography variant="h1">
+          {t('home.greeting', { name: user.name.split(' ')[0] ?? user.name })}
+        </Typography>
+        <Box>
+          <Button
+            component={RouterLink}
+            to="/matches/new"
+            variant="contained"
+            size="large"
+            startIcon={<Add />}
+          >
+            {t('home.newMatch')}
+          </Button>
+        </Box>
+        <OpenByLink />
+      </Hero>
+      <Stack component="section" spacing={2} aria-labelledby="my-matches">
+        <Typography id="my-matches" variant="h3" component="h2">
+          {t('home.myMatches')}
+        </Typography>
+        <MyMatches userId={user.id} />
+      </Stack>
+    </Stack>
+  );
+}
+
+export default HomePage;

@@ -1,0 +1,335 @@
+import ArrowDownward from '@mui/icons-material/ArrowDownward';
+import ArrowUpward from '@mui/icons-material/ArrowUpward';
+import ExpandMore from '@mui/icons-material/ExpandMore';
+import MoreHoriz from '@mui/icons-material/MoreHoriz';
+import PersonAddAlt1Outlined from '@mui/icons-material/PersonAddAlt1Outlined';
+import Accordion from '@mui/material/Accordion';
+import AccordionDetails from '@mui/material/AccordionDetails';
+import AccordionSummary from '@mui/material/AccordionSummary';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { type FormEvent, type ReactNode, useState } from 'react';
+
+import { addGuest, rejoinPlayer, removePlayer, renamePlayer, saveSeats } from '~/data/matches';
+import { activePlayers, isLateJoin, movePlayer } from '~/domain/players';
+import { MAX_NAME_LENGTH, MAX_PLAYERS } from '~/domain/settings';
+import { type MatchPlayer } from '~/domain/types';
+
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { PlayerBadge } from '../../components/PlayerBadge';
+import { useAction } from '../../components/useAction';
+import { formatScore } from '../../i18n/format';
+import { t } from '../../i18n/t';
+import { type MatchView } from './types';
+
+function AddGuestForm({ view }: { view: MatchView }): ReactNode {
+  const { pending, run } = useAction();
+  const [name, setName] = useState('');
+  const late = isLateJoin(view.hands.length);
+  const startingScore = late ? view.match.settings.lateJoinStartingScore : 0;
+  const full = activePlayers(view.match.players).length >= MAX_PLAYERS;
+
+  const submit = async (event: FormEvent): Promise<void> => {
+    event.preventDefault();
+
+    if (!name.trim()) {
+      return;
+    }
+
+    const guestName = name;
+
+    // Clear right away, so the next name can be typed while this one is saved.
+    setName('');
+
+    if (!(await run(() => addGuest(view.match, guestName, startingScore)))) {
+      setName(guestName);
+    }
+  };
+
+  if (full) {
+    return (
+      <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+        {t('players.full', { max: MAX_PLAYERS })}
+      </Typography>
+    );
+  }
+
+  return (
+    <Box component="form" onSubmit={(event: FormEvent) => submit(event)}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
+        <TextField
+          size="small"
+          label={t('players.addGuest.label')}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          helperText={
+            late
+              ? t('players.addGuest.lateHint', { score: formatScore(startingScore) })
+              : t('players.addGuest.hint')
+          }
+          slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
+        />
+        <Button
+          type="submit"
+          variant="outlined"
+          loading={pending}
+          disabled={!name.trim()}
+          startIcon={<PersonAddAlt1Outlined />}
+          sx={{ flexShrink: 0 }}
+        >
+          {t('players.addGuest.submit')}
+        </Button>
+      </Stack>
+    </Box>
+  );
+}
+
+function PlayerActions({
+  view,
+  player,
+  index,
+  count,
+}: {
+  count: number;
+  index: number;
+  player: MatchPlayer;
+  view: MatchView;
+}): ReactNode {
+  const { pending, run } = useAction();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [name, setName] = useState(player.name);
+  const wasDealtIn = view.hands.some((hand) => hand.players.includes(player.id));
+
+  const move = (offset: -1 | 1): void => {
+    run(() =>
+      saveSeats(view.match.id, movePlayer(activePlayers(view.match.players), player.id, offset)),
+    );
+  };
+
+  return (
+    <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
+      {player.active && (
+        <>
+          <IconButton
+            size="small"
+            disabled={index === 0 || pending}
+            onClick={() => move(-1)}
+            aria-label={t('players.moveUp', { name: player.name })}
+          >
+            <ArrowUpward fontSize="small" />
+          </IconButton>
+          <IconButton
+            size="small"
+            disabled={index === count - 1 || pending}
+            onClick={() => move(1)}
+            aria-label={t('players.moveDown', { name: player.name })}
+          >
+            <ArrowDownward fontSize="small" />
+          </IconButton>
+        </>
+      )}
+      <IconButton
+        size="small"
+        aria-label={`${t('common.more')}: ${player.name}`}
+        onClick={(event) => setAnchor(event.currentTarget)}
+      >
+        <MoreHoriz fontSize="small" />
+      </IconButton>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+        <MenuItem
+          onClick={() => {
+            setAnchor(null);
+            setRenaming(true);
+          }}
+        >
+          {t('players.rename')}
+        </MenuItem>
+        {player.active ? (
+          <MenuItem
+            sx={{ color: 'error.main' }}
+            onClick={() => {
+              setAnchor(null);
+              setRemoving(true);
+            }}
+          >
+            {t('players.remove')}
+          </MenuItem>
+        ) : (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              run(() => rejoinPlayer(view.match.id, player.id));
+            }}
+          >
+            {t('players.rejoin')}
+          </MenuItem>
+        )}
+      </Menu>
+
+      <Dialog open={renaming} onClose={() => setRenaming(false)} fullWidth maxWidth="xs">
+        <DialogTitle>{t('players.rename.title')}</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            label={t('players.addGuest.label')}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
+            sx={{ mt: 1 }}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setRenaming(false)}>{t('common.cancel')}</Button>
+          <Button
+            variant="contained"
+            disabled={!name.trim()}
+            loading={pending}
+            onClick={() =>
+              run(() => renamePlayer(view.match.id, player.id, name)).then(
+                (ok) => ok && setRenaming(false),
+              )
+            }
+          >
+            {t('common.save')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <ConfirmDialog
+        open={removing}
+        title={t('players.remove.title', { name: player.name })}
+        body={
+          wasDealtIn
+            ? t('players.remove.bodyPlayed', { name: player.name })
+            : t('players.remove.bodyNew', { name: player.name })
+        }
+        confirmLabel={t('players.remove')}
+        destructive
+        pending={pending}
+        onClose={() => setRemoving(false)}
+        onConfirm={() =>
+          run(() => removePlayer(view.match, player, wasDealtIn)).then(
+            (ok) => ok && setRemoving(false),
+          )
+        }
+      />
+    </Stack>
+  );
+}
+
+function PlayersList({ view }: { view: MatchView }): ReactNode {
+  const active = activePlayers(view.match.players);
+  const left = view.match.players.filter((player) => !player.active);
+
+  if (view.match.players.length === 0) {
+    return (
+      <Typography variant="body2" sx={{ color: 'text.secondary', py: 2 }}>
+        {t('players.empty')}
+      </Typography>
+    );
+  }
+
+  return (
+    <List disablePadding aria-label={t('players.title')}>
+      {[...active, ...left].map((player, index) => (
+        <ListItem
+          key={player.id}
+          disableGutters
+          divider
+          secondaryAction={
+            view.canManage ? (
+              <PlayerActions view={view} player={player} index={index} count={active.length} />
+            ) : undefined
+          }
+          sx={{ pr: view.canManage ? 16 : 0, py: 1, animation: 'none' }}
+        >
+          <PlayerBadge
+            player={player}
+            isMe={player.id === view.me?.id}
+            caption={player.kind === 'user' ? t('players.kind.user') : t('players.kind.guest')}
+          />
+        </ListItem>
+      ))}
+    </List>
+  );
+}
+
+/**
+ * The players at the table. Everyone sees the list; the owner also reorders,
+ * renames, removes and adds players. Outside the joining phase it is folded.
+ */
+export function PlayersSection({
+  view,
+  collapsible = false,
+}: {
+  collapsible?: boolean;
+  view: MatchView;
+}): ReactNode {
+  const count = activePlayers(view.match.players).length;
+  const content = (
+    <Stack spacing={2}>
+      {view.canManage && (
+        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+          {t('players.tableOrderHint')}
+        </Typography>
+      )}
+      <PlayersList view={view} />
+      {view.canManage && <AddGuestForm view={view} />}
+    </Stack>
+  );
+
+  if (collapsible) {
+    return (
+      <Accordion
+        disableGutters
+        variant="outlined"
+        sx={{ 'borderRadius': 5, '&::before': { display: 'none' } }}
+      >
+        <AccordionSummary expandIcon={<ExpandMore />}>
+          <Typography variant="h5" component="h2">
+            {t('players.manage')}{' '}
+            <Typography component="span" sx={{ color: 'text.secondary' }}>
+              ({t('players.count', { count, max: MAX_PLAYERS })})
+            </Typography>
+          </Typography>
+        </AccordionSummary>
+        <AccordionDetails>{content}</AccordionDetails>
+      </Accordion>
+    );
+  }
+
+  return (
+    <Card>
+      <CardContent>
+        <Stack
+          direction="row"
+          sx={{ justifyContent: 'space-between', alignItems: 'baseline', mb: 1 }}
+        >
+          <Typography variant="h4" component="h2">
+            {t('players.title')}
+          </Typography>
+          <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+            {t('players.count', { count, max: MAX_PLAYERS })}
+          </Typography>
+        </Stack>
+        {content}
+      </CardContent>
+    </Card>
+  );
+}

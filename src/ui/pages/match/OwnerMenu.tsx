@@ -1,0 +1,238 @@
+import FlagOutlined from '@mui/icons-material/FlagOutlined';
+import MoreVert from '@mui/icons-material/MoreVert';
+import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
+import SyncAltOutlined from '@mui/icons-material/SyncAltOutlined';
+import TuneOutlined from '@mui/icons-material/TuneOutlined';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
+import { useTheme } from '@mui/material/styles';
+import TextField from '@mui/material/TextField';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { type ReactNode, useState } from 'react';
+
+import { setStatus, transferOwnership, updateMatchDetails } from '~/data/matches';
+import { MAX_NAME_LENGTH } from '~/domain/settings';
+import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
+
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { draftFromSettings, settingsFromDraft } from '../../components/settingsDraft';
+import { SettingsFields } from '../../components/SettingsFields';
+import { useAction } from '../../components/useAction';
+import { t } from '../../i18n/t';
+import { type MatchView } from './types';
+
+type DialogKey = 'close' | 'settings' | 'status' | 'transfer' | null;
+
+function StatusDialog({ view, onClose }: { onClose: () => void; view: MatchView }): ReactNode {
+  const { pending, run } = useAction();
+  const [status, setValue] = useState<MatchStatus>(view.match.status);
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>{t('owner.changeStatus.title')}</DialogTitle>
+      <DialogContent>
+        <DialogContentText sx={{ mb: 2 }}>{t('owner.changeStatus.hint')}</DialogContentText>
+        <TextField
+          select
+          label={t('owner.changeStatus')}
+          value={status}
+          onChange={(event) => setValue(event.target.value as MatchStatus)}
+        >
+          {MATCH_STATUSES.map((value) => (
+            <MenuItem key={value} value={value}>
+              {t(`status.${value}`)}
+            </MenuItem>
+          ))}
+        </TextField>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button
+          variant="contained"
+          loading={pending}
+          onClick={() => run(() => setStatus(view.match.id, status)).then((ok) => ok && onClose())}
+        >
+          {t('common.save')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function SettingsDialog({ view, onClose }: { onClose: () => void; view: MatchView }): ReactNode {
+  const theme = useTheme();
+  const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
+  const { pending, run } = useAction();
+  const [name, setName] = useState(view.match.name);
+  const [draft, setDraft] = useState(() => draftFromSettings(view.match.settings));
+  const settings = settingsFromDraft(draft);
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
+      <DialogTitle>{t('settings.title')}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={3} sx={{ pt: 1 }}>
+          <TextField
+            label={t('newMatch.name')}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            error={!name.trim()}
+            slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
+          />
+          <SettingsFields value={draft} onChange={setDraft} sequenceError={!settings} />
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button
+          variant="contained"
+          loading={pending}
+          disabled={!settings || !name.trim()}
+          onClick={() =>
+            settings
+            && run(() => updateMatchDetails(view.match.id, { name: name.trim(), settings })).then(
+              (ok) => ok && onClose(),
+            )
+          }
+        >
+          {t('settings.save')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+function TransferDialog({ view, onClose }: { onClose: () => void; view: MatchView }): ReactNode {
+  const { pending, run } = useAction();
+  const candidates = view.match.players.filter(
+    (player) => player.kind === 'user' && player.userId !== view.match.owner,
+  );
+  const [target, setTarget] = useState(candidates[0]?.userId ?? '');
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>{t('owner.transfer.title')}</DialogTitle>
+      <DialogContent>
+        <DialogContentText sx={{ mb: 2 }}>
+          {candidates.length ? t('owner.transfer.body') : t('owner.transfer.empty')}
+        </DialogContentText>
+        {candidates.length > 0 && (
+          <TextField
+            select
+            label={t('owner.transfer.label')}
+            value={target}
+            onChange={(event) => setTarget(event.target.value)}
+          >
+            {candidates.map((player) => (
+              <MenuItem key={player.id} value={player.userId ?? ''}>
+                {player.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button
+          variant="contained"
+          loading={pending}
+          disabled={!target}
+          onClick={() =>
+            run(() => transferOwnership(view.match.id, target)).then((ok) => ok && onClose())
+          }
+        >
+          {t('owner.transfer.submit')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/**
+ * The owner's less frequent actions: status by hand, settings, ownership and
+ * closing.
+ */
+export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [dialog, setDialog] = useState<DialogKey>(null);
+  const { pending, run } = useAction();
+  const closed = view.match.status === MatchStatus.CLOSED;
+
+  const open = (key: DialogKey): void => {
+    setAnchor(null);
+    setDialog(key);
+  };
+
+  return (
+    <>
+      <IconButton
+        aria-label={t('owner.menu')}
+        aria-haspopup="menu"
+        aria-expanded={anchor ? 'true' : undefined}
+        onClick={(event) => setAnchor(event.currentTarget)}
+        sx={{ border: 1, borderColor: 'divider' }}
+      >
+        <MoreVert />
+      </IconButton>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+        {!closed && (
+          <MenuItem onClick={() => open('settings')}>
+            <ListItemIcon>
+              <TuneOutlined fontSize="small" />
+            </ListItemIcon>
+            {t('owner.editSettings')}
+          </MenuItem>
+        )}
+        {!closed && (
+          <MenuItem onClick={() => open('status')}>
+            <ListItemIcon>
+              <SyncAltOutlined fontSize="small" />
+            </ListItemIcon>
+            {t('owner.changeStatus')}
+          </MenuItem>
+        )}
+        <MenuItem onClick={() => open('transfer')}>
+          <ListItemIcon>
+            <SwapHorizOutlined fontSize="small" />
+          </ListItemIcon>
+          {t('owner.transfer')}
+        </MenuItem>
+        {!closed && (
+          <MenuItem onClick={() => open('close')} sx={{ color: 'error.main' }}>
+            <ListItemIcon sx={{ color: 'inherit' }}>
+              <FlagOutlined fontSize="small" />
+            </ListItemIcon>
+            {t('owner.close')}
+          </MenuItem>
+        )}
+      </Menu>
+
+      {dialog === 'status' && <StatusDialog view={view} onClose={() => setDialog(null)} />}
+      {dialog === 'settings' && <SettingsDialog view={view} onClose={() => setDialog(null)} />}
+      {dialog === 'transfer' && <TransferDialog view={view} onClose={() => setDialog(null)} />}
+      <ConfirmDialog
+        open={dialog === 'close'}
+        title={t('owner.close.title')}
+        body={t('owner.close.body')}
+        confirmLabel={t('owner.close.submit')}
+        destructive
+        pending={pending}
+        onClose={() => setDialog(null)}
+        onConfirm={() =>
+          run(() => setStatus(view.match.id, MatchStatus.CLOSED)).then(
+            (ok) => ok && setDialog(null),
+          )
+        }
+      />
+    </>
+  );
+}
