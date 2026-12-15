@@ -69,13 +69,16 @@ describe('PlayerHandLog', () => {
       const user = userEvent.setup();
       const { onChange, player, log, incrementButton } = renderLog({
         status: 'scoring',
-        log: buildHandLog({ bid: 0 }),
+        log: buildHandLog({ bid: 2, tricksWon: 0 }),
       });
+
+      expect(screen.getByText('0')).toBeInTheDocument();
+      expect(screen.queryByText('2')).not.toBeInTheDocument();
 
       await user.click(incrementButton);
 
       expect(onChange).toHaveBeenCalledWith({
-        log: { ...log, tricksWon: 1 },
+        log: { ...log, bid: 2, tricksWon: 1 },
         player,
       });
     });

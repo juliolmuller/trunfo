@@ -9,7 +9,7 @@ export interface QRCodeProps {
 export function QRCode({ matchKey }: QRCodeProps): ReactNode {
   const [isCopying, setIsCopying] = useState(false);
   const matchURL = `${window.location.href}#${matchKey}`;
-  const qrCode = `https://api.qrserver.com/v1/create-qr-code?size=400x400&data=${matchURL}`;
+  const qrCode = `https://api.qrserver.com/v1/create-qr-code?size=400x400&data=${encodeURIComponent(matchURL)}`;
 
   useEffect(() => {
     if (!isCopying) {

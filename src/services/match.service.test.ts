@@ -29,6 +29,7 @@ const firebaseMock = vi.hoisted(() => {
     updated: [] as Array<{ path: string; value: unknown }>,
     removed: [] as string[],
     off: [] as string[],
+    queries: [] as Array<{ method: string; value: string }>,
   };
 
   function makeRef(path: string): FakeRef {
@@ -41,9 +42,17 @@ const firebaseMock = vi.hoisted(() => {
       },
       off: (event) => state.off.push(event),
       once: async () => ({ val: () => state.snapshot }),
-      orderByChild: () => ({
-        equalTo: () => ({ once: async () => ({ val: () => state.snapshot }) }),
-      }),
+      orderByChild: (key) => {
+        state.queries.push({ method: 'orderByChild', value: key });
+
+        return {
+          equalTo: (value) => {
+            state.queries.push({ method: 'equalTo', value });
+
+            return { once: async () => ({ val: () => state.snapshot }) };
+          },
+        };
+      },
       push: async (value) => {
         state.pushed.push({ path, value });
 
@@ -72,6 +81,7 @@ const firebaseMock = vi.hoisted(() => {
     state.updated.length = 0;
     state.removed.length = 0;
     state.off.length = 0;
+    state.queries.length = 0;
   }
 
   return { auth, database, reset, state };
@@ -202,6 +212,10 @@ describe('matchService', () => {
         };
 
         await expect(matchService.findMatchByKey('ABC123')).resolves.toBe('match2');
+        expect(firebaseMock.state.queries).toEqual([
+          { method: 'orderByChild', value: 'key' },
+          { method: 'equalTo', value: 'ABC123' },
+        ]);
       });
     });
 

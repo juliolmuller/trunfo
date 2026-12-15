@@ -10,10 +10,11 @@ describe('QRCode', () => {
       render(<QRCode matchKey="ABC123" />);
 
       expect(screen.getByText('ABC123')).toBeInTheDocument();
-      expect(screen.getByRole('img', { name: 'código QR' })).toHaveAttribute(
-        'src',
-        expect.stringContaining(`${window.location.href}#ABC123`),
-      );
+
+      const qrImage = screen.getByRole('img', { name: 'código QR' });
+      const qrUrl = new URL(qrImage.getAttribute('src') ?? '');
+
+      expect(qrUrl.searchParams.get('data')).toBe(`${window.location.href}#ABC123`);
     });
   });
 
