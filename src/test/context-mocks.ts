@@ -34,6 +34,7 @@ export function buildMatchValue(overrides: Partial<MatchContextProps> = {}): Mat
     removePlayer: vi.fn(),
     reorderPlayers: vi.fn(),
     startMatch: vi.fn(),
+    reopenPlayersJoining: vi.fn(),
     endMatch: vi.fn(),
     createHand: vi.fn(),
     updateHand: vi.fn(),

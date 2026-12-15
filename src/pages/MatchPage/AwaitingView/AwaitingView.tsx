@@ -1,4 +1,8 @@
-import { AddCircleOutlined as AddIcon, CancelPresentation as EndIcon } from '@mui/icons-material';
+import {
+  AddCircleOutlined as AddIcon,
+  GroupAdd as ChangePlayersIcon,
+  CancelPresentation as EndIcon,
+} from '@mui/icons-material';
 import { Box, Button, Divider, Stack } from '@mui/material';
 import { type ReactNode, useState } from 'react';
 
@@ -15,11 +19,15 @@ export interface AwaitingViewProps {
 export function AwaitingView({ match }: AwaitingViewProps): ReactNode {
   const [isPreparingHand, setIsPreparingHand] = useState(false);
   const { user } = useAuth();
-  const { endMatch } = useMatch();
+  const { endMatch, reopenPlayersJoining } = useMatch();
   const isMatchOwner = user?.id === match.createdBy;
 
   function handleEndMatch(): void {
     endMatch();
+  }
+
+  function handleChangePlayers(): void {
+    reopenPlayersJoining();
   }
 
   function handlePrepareHand(): void {
@@ -57,6 +65,19 @@ export function AwaitingView({ match }: AwaitingViewProps): ReactNode {
                 onClick={handlePrepareHand}
               >
                 Nova Partida
+              </Button>
+
+              <Button
+                sx={(theme) => ({
+                  [theme.breakpoints.down('sm')]: {
+                    width: '100%',
+                  },
+                })}
+                startIcon={<ChangePlayersIcon />}
+                variant="outlined"
+                onClick={handleChangePlayers}
+              >
+                Alterar Jogadores
               </Button>
 
               <Button
