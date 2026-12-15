@@ -38,6 +38,7 @@ export interface MatchContextProps {
   isLoading: boolean;
   recentMatches: Match[];
   removePlayer: (playerId: Player['id']) => Promise<void>;
+  reopenPlayersJoining: () => Promise<void>;
   reorderPlayers: (playersIds: Array<Player['id']>) => Promise<void>;
   startHand: () => Promise<void>;
   startMatch: () => Promise<void>;
@@ -163,6 +164,10 @@ export function MatchProvider({ children }: MatchProviderProps): ReactNode {
     await updateMatch({ status: MatchStatus.AWAITING });
   }, [updateMatch]);
 
+  const reopenPlayersJoining = useCallback(async () => {
+    await updateMatch({ status: MatchStatus.PLAYERS_JOINING });
+  }, [updateMatch]);
+
   const endMatch = useCallback(async () => {
     if (window.confirm(`Você realmente deseja encerrar o jogo "${activeMatch?.name}"?`)) {
       await updateMatch({ status: MatchStatus.CLOSED });
@@ -263,6 +268,7 @@ export function MatchProvider({ children }: MatchProviderProps): ReactNode {
       removePlayer,
       reorderPlayers,
       startMatch,
+      reopenPlayersJoining,
       endMatch,
       createHand,
       updateHand,
@@ -287,6 +293,7 @@ export function MatchProvider({ children }: MatchProviderProps): ReactNode {
     removePlayer,
     reorderPlayers,
     startMatch,
+    reopenPlayersJoining,
     endMatch,
     createHand,
     updateHand,

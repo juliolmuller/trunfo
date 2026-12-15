@@ -84,6 +84,18 @@ describe('AwaitingView', () => {
       expect(matchContext.endMatch).toHaveBeenCalledOnce();
     });
 
+    it('reopens the match to players when the owner asks to change them', async () => {
+      const user = userEvent.setup();
+      const matchContext = renderAwaitingView({
+        match: buildMatchWithPlayers(),
+        user: owner,
+      });
+
+      await user.click(screen.getByRole('button', { name: 'Alterar Jogadores' }));
+
+      expect(matchContext.reopenPlayersJoining).toHaveBeenCalledOnce();
+    });
+
     it('opens the hand setup when the owner prepares a new hand', async () => {
       const user = userEvent.setup();
 
@@ -101,6 +113,7 @@ describe('AwaitingView', () => {
 
       expect(screen.queryByRole('button', { name: 'Nova Partida' })).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Encerrar Jogo' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Alterar Jogadores' })).not.toBeInTheDocument();
     });
   });
 

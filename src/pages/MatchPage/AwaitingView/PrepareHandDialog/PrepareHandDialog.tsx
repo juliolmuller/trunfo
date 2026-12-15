@@ -98,6 +98,7 @@ export function PrepareHandDialog({ open, onClose }: PrepareHandDialogProps): Re
 
             <Counter
               id="cardsPerHand"
+              label="cartas por jogador"
               max={maxCardsPerPlayer}
               min={minCardsPerPlayer}
               value={cardsPerHand}

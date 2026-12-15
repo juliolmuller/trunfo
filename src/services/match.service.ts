@@ -41,9 +41,11 @@ function normalizeLogs(snapshotVal: RawData, hand: Hand, players: Player[]): Han
   const playersToShift = playersClone.splice(0, leadPlayerIndex);
   const orderedPlayers = [...playersClone, ...playersToShift];
 
-  return orderedPlayers.map((player) => {
-    return logs.find((log) => log.player === player.id)!;
-  });
+  // Players can change between hands, so a player who joined later has no log in
+  // earlier hands, and a removed player's logs have no player to show them for.
+  return orderedPlayers
+    .map((player) => logs.find((log) => log.player === player.id))
+    .filter((log): log is HandLog => Boolean(log));
 }
 
 function normalizeHands(snapshotVal: RawData, players: Player[]): Hand[] {

@@ -26,10 +26,13 @@ export function ActionControls(): ReactNode {
   const { user } = useAuth();
   const theme = useTheme();
   const isDisplaySm = useMediaQuery(theme.breakpoints.down('sm'));
-  const { activeMatchPlayers, addCurrentUser, addOfflinePlayer, startMatch } = useMatch();
+  const { activeMatchHands, activeMatchPlayers, addCurrentUser, addOfflinePlayer, startMatch } =
+    useMatch();
   const [isAddingPlayer, setIsAddingPlayer] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [newUserName, setNewUserName] = useState('');
+  // The owner can come back here between hands to change the players, and then resumes the match.
+  const startLabel = activeMatchHands.length > 0 ? 'Retomar jogo' : 'Iniciar jogo';
   const isMatchOwnerParticipating = activeMatchPlayers.some((player) => {
     return player.userId && player.userId === user?.id;
   });
@@ -148,10 +151,10 @@ export function ActionControls(): ReactNode {
               startIcon={<PlayIcon />}
               onClick={handlePlay}
             >
-              Iniciar jogo
+              {startLabel}
             </Button>
           ) : (
-            <Tooltip placement="right" title="Iniciar jogo">
+            <Tooltip placement="right" title={startLabel}>
               <IconButton
                 sx={{
                   bgcolor: 'secondary.main',

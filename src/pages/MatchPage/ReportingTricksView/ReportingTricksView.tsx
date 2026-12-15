@@ -4,15 +4,15 @@ import { type ChangeEvent, type DoneEvent, HandScoreBoard, Section } from '~/com
 import { useMatch } from '~/helpers';
 
 export function ReportingTricksView(): ReactNode {
-  const { activeMatch, activeHand, updateHand } = useMatch();
+  const { activeMatch, activeHand, updateLog } = useMatch();
   const cardsPerHand = activeHand?.cardsPerHand ?? 0;
   const logs = activeHand?.logs ?? [];
   const players = activeMatch?.players ?? [];
 
-  function handleChange({ log, player }: ChangeEvent): void {
-    // TODO: remove logging after proper implementation
-    console.info('change', { log, player });
-    updateHand({ logs });
+  function handleChange({ log }: ChangeEvent): void {
+    // Write only the changed record: the hand's logs list only current players, so writing it
+    // back as a whole would delete the stored records of players removed after the hand.
+    updateLog(log.id, { tricksWon: log.tricksWon });
   }
 
   function handleDone({ log, player, nextPlayer }: DoneEvent): void {

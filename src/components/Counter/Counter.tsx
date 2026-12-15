@@ -6,6 +6,11 @@ import { CircleButton } from './CircleButton';
 
 export interface CounterProps {
   id?: string;
+  /**
+   * What the counter counts, added to its buttons' accessible names, such as a
+   * player's name.
+   */
+  label?: string;
   max?: number;
   min?: number;
   name?: string;
@@ -17,6 +22,7 @@ export interface CounterProps {
 
 export function Counter({
   id,
+  label,
   max = 40,
   min = 0,
   name,
@@ -29,6 +35,8 @@ export function Counter({
   const actualValue = Math.max(min, Math.min(max, value));
   const canDecrement = actualValue - 1 >= min;
   const canIncrement = actualValue + 1 <= max;
+  const decrementLabel = label ? `Diminuir ${label}` : 'Diminuir';
+  const incrementLabel = label ? `Aumentar ${label}` : 'Aumentar';
 
   function handleFocus(): void {
     inputRef.current?.focus();
@@ -108,7 +116,7 @@ export function Counter({
         onKeyUp={handleKeyUp}
       />
 
-      <CircleButton color="error" size={size} onClick={handleDecrement}>
+      <CircleButton color="error" label={decrementLabel} size={size} onClick={handleDecrement}>
         <MinusIcon fontSize="inherit" />
       </CircleButton>
 
@@ -138,7 +146,7 @@ export function Counter({
         </Typography>
       </Paper>
 
-      <CircleButton color="success" size={size} onClick={handleIncrement}>
+      <CircleButton color="success" label={incrementLabel} size={size} onClick={handleIncrement}>
         <PlusIcon fontSize="inherit" />
       </CircleButton>
     </Box>

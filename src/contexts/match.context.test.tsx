@@ -266,6 +266,18 @@ describe('MatchProvider commands', () => {
       });
     });
 
+    it('moves the match back to players joining when the owner reopens it', async () => {
+      const { result, connect } = renderMatchContext();
+
+      connect(buildMatch({ id: 'match-1', status: MatchStatus.AWAITING }));
+
+      await runCommand(() => result.current.reopenPlayersJoining());
+
+      expect(matchServiceMock.updateMatch).toHaveBeenCalledWith('match-1', {
+        status: MatchStatus.PLAYERS_JOINING,
+      });
+    });
+
     describe('when the owner confirms ending the match', () => {
       it('closes the match', async () => {
         const { result, connect } = renderMatchContext();
