@@ -17,27 +17,29 @@ if ! bun -e "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8'))
   exit 2
 fi
 
-# Exit codes: 0 = script exists, 1 = script confirmed absent, anything else = discovery failed.
-has_script() {
-  bun -e "process.exit(JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).scripts?.['$1'] ? 0 : 1)"
+# Prints "present" or "absent". Any non-zero exit, or any other output, means discovery failed.
+script_status() {
+  bun -e "const s = JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).scripts; console.log(s && Object.hasOwn(s, process.argv[1]) && s[process.argv[1]] ? 'present' : 'absent')" "$1"
 }
 
 run_gate() {
   label="$1"
   shift
   for script in "$@"; do
-    status=0
-    has_script "$script" || status=$?
-    case "$status" in
-      0)
+    if ! result=$(script_status "$script"); then
+      echo "✖ Could not check for the '$script' script." >&2
+      exit 2
+    fi
+    case "$result" in
+      present)
         echo "▶ $label (bun run $script)"
         bun run "$script"
         return
         ;;
-      1) ;;
+      absent) ;;
       *)
-        echo "✖ Could not check for the '$script' script (exit $status)." >&2
-        exit "$status"
+        echo "✖ Unexpected result while checking for the '$script' script: $result" >&2
+        exit 2
         ;;
     esac
   done
