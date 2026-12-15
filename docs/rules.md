@@ -6,7 +6,7 @@ This document describes how Trunfo is played, as agreed by the players. It is th
 
 ## Structure
 
-```
+```text
 Match (jogo)
 └── Hand (partida)  × p
     ├── Bidding           – every player places a bid
@@ -32,7 +32,7 @@ A **hand** is one deal of cards, played to the end. Every hand has:
 
 ### Trick
 
-In each **trick**, every player plays exactly one card. The player holding the highest *qualifying* card on the table wins the trick. What makes a card "qualifying" is not relevant to the app and is out of scope here.
+In each **trick**, every player plays exactly one card. The player holding the highest _qualifying_ card on the table wins the trick. What makes a card "qualifying" is not relevant to the app and is out of scope here.
 
 Since every player plays one card per trick, the number of tricks in a hand always equals the number of cards in each player's hand: `tricks = r`.
 
@@ -47,11 +47,11 @@ Since every player plays one card per trick, the number of tricks in a hand alwa
 
 At the end of each hand, each player has a bid `a` and a number of tricks won `g`. Their **hand score** is:
 
-| Situation | Hand score | Example |
-|---|---|---|
-| Hit the bid (`a = g`) | `g × 10` | bid 3, won 3 → `+30` |
-| Hit a bid of zero (`a = g = 0`) | `0` (see [Zero bid scores](#zero-bid-scores)) | bid 0, won 0 → `0` |
-| Missed the bid (`a ≠ g`) | `−10 × \|a − g\|` | bid 3, won 1 → `−20` |
+| Situation                       | Hand score                                    | Example              |
+| ------------------------------- | --------------------------------------------- | -------------------- |
+| Hit the bid (`a = g`)           | `g × 10`                                      | bid 3, won 3 → `+30` |
+| Hit a bid of zero (`a = g = 0`) | `0` (see [Zero bid scores](#zero-bid-scores)) | bid 0, won 0 → `0`   |
+| Missed the bid (`a ≠ g`)        | `−10 × \|a − g\|`                             | bid 3, won 1 → `−20` |
 
 In code terms:
 
@@ -71,12 +71,12 @@ A player's **total score** is the sum of their hand scores over the match (plus 
 
 The players agree on these options when the match is created. They are stored in `MatchSettings`.
 
-| Setting | Default | Options |
-|---|---|---|
-| `zeroBidScores` | `false` | `true` / `false` |
-| `cardsSequence` | `1, 2, 3, …, ⌊80 / j⌋` | any custom sequence |
-| `bidSumRule` | `free` | `free` / `mustEqual` / `mustNotEqual` |
-| `lateJoinStartingScore` | `0` | any number |
+| Setting                 | Default                | Options                               |
+| ----------------------- | ---------------------- | ------------------------------------- |
+| `zeroBidScores`         | `false`                | `true` / `false`                      |
+| `cardsSequence`         | `1, 2, 3, …, ⌊80 / j⌋` | any custom sequence                   |
+| `bidSumRule`            | `free`                 | `free` / `mustEqual` / `mustNotEqual` |
+| `lateJoinStartingScore` | `0`                    | any number                            |
 
 ### Zero bid scores
 

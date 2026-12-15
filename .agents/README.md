@@ -2,7 +2,7 @@
 
 Agent-agnostic configuration for this repository. The root [`AGENTS.md`](../AGENTS.md) is the entry point; this folder holds everything it points to.
 
-```
+```text
 .agents/
 ├── rules/    Guidelines, one topic per file. Read on demand from AGENTS.md.
 ├── skills/   Repeatable procedures in the Agent Skills format (SKILL.md).

@@ -4,13 +4,13 @@
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org), enforced by commitlint on every commit.
 
-```
+```text
 <type>(<optional scope>): <summary in the imperative, lower case, no period>
 ```
 
 - Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `style`, `build`, `ci`, `chore`, `revert`.
 - Scopes are short and in English, such as `deps`, `lint`, `match`, `auth`, `pwa`.
-- Write the summary in English, and in the body explain *why* when it isn't obvious.
+- Write the summary in English, and in the body explain _why_ when it isn't obvious.
 - One logical change per commit. A dependency upgrade, a refactor and a feature go in separate commits.
 
 ## Branches
@@ -31,15 +31,15 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org), enfo
 
 A change is done only when every gate passes. Gates are deterministic: they pass or fail, with no judgment involved.
 
-| Gate | Command | Runs on |
-|---|---|---|
-| Commit message format | commitlint | every commit (Git hook) |
-| Lint of staged files | ESLint via lint-staged | every commit (Git hook) |
-| Type check | `tsc` | every push (Git hook) |
-| Lint | `bun run lint:check` (or `bun run lint`) | `verify.sh`, CI |
-| Unit tests | `bun run test` | `verify.sh`, CI |
-| End-to-end tests | `bun run test:e2e` | `verify.sh`, CI |
-| Production build | `bun run build` | `verify.sh`, CI |
+| Gate                  | Command                                  | Runs on                 |
+| --------------------- | ---------------------------------------- | ----------------------- |
+| Commit message format | commitlint                               | every commit (Git hook) |
+| Lint of staged files  | ESLint via lint-staged                   | every commit (Git hook) |
+| Type check            | `tsc`                                    | every push (Git hook)   |
+| Lint                  | `bun run lint:check` (or `bun run lint`) | `verify.sh`, CI         |
+| Unit tests            | `bun run test`                           | `verify.sh`, CI         |
+| End-to-end tests      | `bun run test:e2e`                       | `verify.sh`, CI         |
+| Production build      | `bun run build`                          | `verify.sh`, CI         |
 
 [`.agents/gates/verify.sh`](../gates/verify.sh) runs all the repository-wide gates in order and stops at the first failure. It runs each package script only if it exists, so it keeps working while the test setup is being added. Run it before opening or updating a pull request.
 
