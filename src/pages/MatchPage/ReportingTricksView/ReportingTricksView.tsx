@@ -4,15 +4,14 @@ import { type ChangeEvent, type DoneEvent, HandScoreBoard, Section } from '~/com
 import { useMatch } from '~/helpers';
 
 export function ReportingTricksView(): ReactNode {
-  const { activeMatch, activeHand, updateHand } = useMatch();
+  const { activeMatch, activeHand, updateLog } = useMatch();
   const cardsPerHand = activeHand?.cardsPerHand ?? 0;
   const logs = activeHand?.logs ?? [];
   const players = activeMatch?.players ?? [];
+  const bidSum = logs.reduce((total, log) => total + log.bid, 0);
 
-  function handleChange({ log, player }: ChangeEvent): void {
-    // TODO: remove logging after proper implementation
-    console.info('change', { log, player });
-    updateHand({ logs });
+  function handleChange({ log }: ChangeEvent): void {
+    updateLog(log.id, log);
   }
 
   function handleDone({ log, player, nextPlayer }: DoneEvent): void {
@@ -23,7 +22,7 @@ export function ReportingTricksView(): ReactNode {
   return (
     <Section fullWidth maxWidth="md">
       <HandScoreBoard
-        bidSum={0} // FIXME: update prop for this context
+        bidSum={bidSum}
         logs={logs}
         players={players}
         cardsPerHand={cardsPerHand}
