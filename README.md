@@ -79,6 +79,7 @@ interface Match {
 
 ## Documentation
 
+- [AGENTS.md](./AGENTS.md): how the project is structured and how to work on it, for people and AI agents. Detailed guidelines live in [`.agents/rules/`](./.agents/rules/).
 - [Game rules](./docs/rules.md): how Trunfo is played, how scores are computed and which settings a match can have.
 - [Glossary](./docs/glossary.md): Portuguese table terms mapped to the English names used in the code.
 - [Decision log](./docs/decisions.md): domain and project decisions, with their reasoning.
