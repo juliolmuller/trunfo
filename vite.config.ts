@@ -8,14 +8,14 @@ export default defineConfig({
   plugins: [reactPlugin()],
   resolve: {
     alias: {
-      '~': path.resolve(__dirname, 'src'),
+      '~': path.resolve(import.meta.dirname, 'src'),
     },
   },
   server: {
     port: 8080,
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       plugins: [
         analyzerPlugin({
           summaryOnly: true,
