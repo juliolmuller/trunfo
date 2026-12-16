@@ -55,6 +55,11 @@ export interface MatchPlayer {
 }
 
 export interface Match {
+  /**
+   * How many players are at the table (`active`). Kept by the data layer so the
+   * security rules can enforce `MAX_PLAYERS`.
+   */
+  activePlayerCount: number;
   createdAt: Date;
   createdBy: string;
   currentHandId: null | string;
@@ -64,6 +69,11 @@ export interface Match {
    */
   handsPlayed: number;
   id: string;
+  /**
+   * The highest seat ever given. The next player to join takes the seat after
+   * it, so two players never share a seat.
+   */
+  lastSeat: number;
   /**
    * The user ids of the owner and of every `user` player.
    */

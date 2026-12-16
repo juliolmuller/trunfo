@@ -56,7 +56,7 @@ service cloud.firestore {
       }
 
       function validMatchShape(data) {
-        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed'])
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerCount', 'lastSeat'])
           && validName(data.name)
           && isStatus(data.status)
           && validSettings(data.settings)
@@ -66,7 +66,22 @@ service cloud.firestore {
           && data.owner in data.memberIds
           && (data.currentHandId == null || data.currentHandId is string)
           && data.handsPlayed is int
-          && data.handsPlayed >= 0;
+          && data.handsPlayed >= 0
+          && data.activePlayerCount is int
+          && data.activePlayerCount >= 0
+          && data.activePlayerCount <= 20
+          && data.lastSeat is int
+          && data.lastSeat >= 0;
+      }
+
+      // A player joins in the seat after `lastSeat` and adds one to
+      // `activePlayerCount`, which can't pass 20 (docs/rules.md).
+      function takesNextSeat(player) {
+        return player.active == true
+          && player.seat == resource.data.lastSeat + 1
+          && request.resource.data.lastSeat == player.seat
+          && request.resource.data.activePlayerCount == resource.data.activePlayerCount + 1
+          && request.resource.data.activePlayerCount <= 20;
       }
 
       // A signed-in user adds themselves as a `user` player while players are joining.
@@ -77,14 +92,14 @@ service cloud.firestore {
         let player = request.resource.data.players[uid()];
         return signedIn()
           && resource.data.status == 'players joining'
-          && changedKeys().hasOnly(['players', 'memberIds'])
+          && changedKeys().hasOnly(['players', 'memberIds', 'activePlayerCount', 'lastSeat'])
           && players.addedKeys() == [uid()].toSet()
           && players.changedKeys().size() == 0
           && players.removedKeys().size() == 0
           && request.resource.data.players.size() <= 40
           && validPlayer(uid(), player)
           && player.kind == 'user'
-          && player.active == true
+          && takesNextSeat(player)
           && player.startingScore == (resource.data.handsPlayed > 0 ? resource.data.settings.lateJoinStartingScore : 0)
           && player.joinedAt == request.time
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
@@ -106,7 +121,12 @@ service cloud.firestore {
         && request.resource.data.handsPlayed == 0
         && request.resource.data.memberIds.toSet() == [uid()].toSet()
         && request.resource.data.players.keys().hasOnly([uid()])
-        && (request.resource.data.players.size() == 0 || validPlayer(uid(), request.resource.data.players[uid()]));
+        && request.resource.data.activePlayerCount == request.resource.data.players.size()
+        && request.resource.data.lastSeat == request.resource.data.players.size()
+        && (request.resource.data.players.size() == 0
+          || (validPlayer(uid(), request.resource.data.players[uid()])
+            && request.resource.data.players[uid()].seat == 1
+            && request.resource.data.players[uid()].active == true));
 
       // The owner adds players one at a time, and each new record must be valid
       // (a whole-number starting score, for one). The rules can't loop over the
@@ -114,7 +134,9 @@ service cloud.firestore {
       function addsAtMostOneValidPlayer() {
         let added = request.resource.data.players.keys().removeAll(resource.data.players.keys());
         return added.size() == 0
-          || (added.size() == 1 && validPlayer(added[0], request.resource.data.players[added[0]]));
+          || (added.size() == 1
+            && validPlayer(added[0], request.resource.data.players[added[0]])
+            && takesNextSeat(request.resource.data.players[added[0]]));
       }
 
       // The owner runs an open match. `createdBy` and `createdAt` never change.

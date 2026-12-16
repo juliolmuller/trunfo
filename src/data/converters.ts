@@ -16,10 +16,10 @@ import {
  * Converts between Firestore documents and domain entities.
  *
  * Matches/{matchId}: name, owner, createdBy, createdAt, status, settings,
- * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed
- * matches/{matchId}/hands/{handId}: index, cardsPerHand, leadPlayer,
- * playerTurn, players, entries: { [playerId]: { bid, tricksWon } }, createdAt,
- * closedAt.
+ * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed,
+ * activePlayerCount, lastSeat matches/{matchId}/hands/{handId}: index,
+ * cardsPerHand, leadPlayer, playerTurn, players, entries: { [playerId]: { bid,
+ * tricksWon } }, createdAt, closedAt.
  */
 
 function toDate(value: unknown): Date | null {
@@ -68,10 +68,17 @@ function toPlayer(id: string, value: DocumentData): MatchPlayer {
   };
 }
 
+function wholeNumberOr(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : fallback;
+}
+
 export function matchFromDoc(id: string, data: DocumentData): Match {
   const players = Object.entries((data.players ?? {}) as Record<string, DocumentData>)
     .map(([playerId, player]) => toPlayer(playerId, player))
     .sort((first, second) => first.seat - second.seat);
+
+  const activeCount = players.filter((player) => player.active).length;
+  const highestSeat = players.reduce((highest, player) => Math.max(highest, player.seat), 0);
 
   return {
     id,
@@ -92,6 +99,8 @@ export function matchFromDoc(id: string, data: DocumentData): Match {
       && data.handsPlayed > 0
         ? data.handsPlayed
         : 0,
+    activePlayerCount: wholeNumberOr(data.activePlayerCount, activeCount),
+    lastSeat: wholeNumberOr(data.lastSeat, highestSeat),
   };
 }
 

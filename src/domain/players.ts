@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from './settings';
 import { type Hand, type Match, type MatchPlayer } from './types';
 
 /**
@@ -7,6 +8,14 @@ export function activePlayers(players: readonly MatchPlayer[]): MatchPlayer[] {
   return players
     .filter((player) => player.active)
     .sort((first, second) => first.seat - second.seat);
+}
+
+/**
+ * Whether one more player can sit at the table: at most `MAX_PLAYERS` are
+ * active. Players who left don't count.
+ */
+export function hasRoomForPlayer(match: Pick<Match, 'players'>): boolean {
+  return activePlayers(match.players).length < MAX_PLAYERS;
 }
 
 export function nextSeat(players: readonly MatchPlayer[]): number {

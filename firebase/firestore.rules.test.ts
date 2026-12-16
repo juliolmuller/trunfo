@@ -72,6 +72,8 @@ function newMatch(owner = OWNER) {
     memberIds: [owner],
     currentHandId: null,
     handsPlayed: 0,
+    activePlayerCount: 0,
+    lastSeat: 0,
   };
 }
 
@@ -90,6 +92,8 @@ async function seed(status: string, hand: Record<string, unknown> = {}) {
       players: { [ALICE]: userPlayer(ALICE, 1), g2: guestPlayer(2) },
       memberIds: [OWNER, ALICE],
       currentHandId: 'h0',
+      activePlayerCount: 2,
+      lastSeat: 2,
     });
 
     await setDoc(doc(db, 'matches/m1/hands/h0'), {
@@ -168,6 +172,17 @@ describe('matches', () => {
         setDoc(doc(db(OWNER), 'matches/new'), {
           ...newMatch(),
           players: { [OWNER]: userPlayer(OWNER, 1) },
+          activePlayerCount: 1,
+          lastSeat: 1,
+        }),
+      );
+    });
+
+    it('does not let the creator join without counting themselves', async () => {
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          players: { [OWNER]: userPlayer(OWNER, 1) },
         }),
       );
     });
@@ -200,6 +215,8 @@ describe('matches', () => {
       return {
         [`players.${BOB}`]: { ...userPlayer(BOB, 3), joinedAt: serverTimestamp(), ...overrides },
         memberIds: [OWNER, ALICE, BOB],
+        activePlayerCount: 3,
+        lastSeat: 3,
       };
     }
 
@@ -239,6 +256,39 @@ describe('matches', () => {
         });
       });
       await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: -10 })));
+    });
+
+    it('does not let a user take a seat already in use', async () => {
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining({ seat: 1 }), lastSeat: 1 }),
+      );
+    });
+
+    it('does not let a user join without counting themselves', async () => {
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerCount: 2 }),
+      );
+    });
+
+    it('does not let a user join a table of 20 players', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await updateDoc(doc(context.firestore(), 'matches/m1'), { activePlayerCount: 20 });
+      });
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerCount: 21 }),
+      );
+    });
+
+    it('lets a user join when players who left free up room', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await updateDoc(doc(context.firestore(), 'matches/m1'), {
+          activePlayerCount: 19,
+          lastSeat: 2,
+        });
+      });
+      await assertSucceeds(
+        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerCount: 20 }),
+      );
     });
 
     it('does not let a user choose their own starting score', async () => {
@@ -297,7 +347,36 @@ describe('matches', () => {
 
     it('lets the owner add a guest', async () => {
       await assertSucceeds(
-        updateDoc(doc(db(OWNER), 'matches/m1'), { 'players.g3': guestPlayer(3) }),
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          'players.g3': guestPlayer(3),
+          'activePlayerCount': 3,
+          'lastSeat': 3,
+        }),
+      );
+    });
+
+    it('does not let the owner add a 21st player', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await updateDoc(doc(context.firestore(), 'matches/m1'), {
+          activePlayerCount: 20,
+          lastSeat: 20,
+        });
+      });
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          'players.g21': guestPlayer(21),
+          'activePlayerCount': 21,
+          'lastSeat': 21,
+        }),
+      );
+    });
+
+    it('does not let the owner add a player without counting them', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          'players.g3': guestPlayer(3),
+          'lastSeat': 3,
+        }),
       );
     });
 
@@ -305,6 +384,8 @@ describe('matches', () => {
       await assertFails(
         updateDoc(doc(db(OWNER), 'matches/m1'), {
           'players.g3': { ...guestPlayer(3), startingScore: 2.5 },
+          'activePlayerCount': 3,
+          'lastSeat': 3,
         }),
       );
     });
@@ -314,6 +395,8 @@ describe('matches', () => {
         updateDoc(doc(db(OWNER), 'matches/m1'), {
           'players.g3': guestPlayer(3),
           'players.g4': guestPlayer(4),
+          'activePlayerCount': 4,
+          'lastSeat': 4,
         }),
       );
     });

@@ -95,6 +95,7 @@ The owner can set any status by hand. The rules below say what the app checks wh
 ### Joining
 
 - Users can join a match by themselves only while it is `PLAYERS_JOINING`.
+- At most 20 players can be at the table; players who left don't count. Joining, adding a player or bringing one back is refused while 20 are at the table, and the security rules enforce this.
 - The owner can add players, of either kind, in any status before `CLOSED`. A player added after the first hand is a late joiner and starts with `lateJoinStartingScore`.
 - Between hands, the owner can move the match back to `PLAYERS_JOINING` to change the players: users can join by themselves again, and the owner can add, remove and reorder players. When the players are set, the owner resumes the match, which goes back to `AWAITING`.
 - Hands already played keep their records. Each hand lists only the current players who took part in it: a player who joined later is not in earlier hands, and a removed player is no longer listed.

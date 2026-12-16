@@ -20,8 +20,9 @@ import {
 } from 'firebase/firestore';
 
 import { nextPlayerTurn } from '~/domain/bidding';
-import { joiningScore, nextSeat } from '~/domain/players';
+import { hasRoomForPlayer, joiningScore } from '~/domain/players';
 import { scoringProblem } from '~/domain/reporting';
+import { MAX_PLAYERS } from '~/domain/settings';
 import {
   type Hand,
   type HandEntry,
@@ -149,14 +150,26 @@ export async function createMatch(
     memberIds: [owner.id],
     currentHandId: null,
     handsPlayed: 0,
+    activePlayerCount: ownerPlays ? 1 : 0,
+    lastSeat: ownerPlays ? 1 : 0,
   });
 
   return ref.id;
 }
 
 /**
- * The next free seat, read from the server, so two players added at once never
- * share a seat.
+ * Thrown when a player would be the 21st at the table.
+ */
+export class MatchFullError extends Error {
+  public constructor() {
+    super(`A match has at most ${MAX_PLAYERS} players.`);
+    this.name = 'MatchFullError';
+  }
+}
+
+/**
+ * Adds a player in the next free seat, read from the server, so two players
+ * added at once never share a seat and the table never passes `MAX_PLAYERS`.
  */
 async function addPlayerInTransaction(
   matchId: string,
@@ -167,8 +180,16 @@ async function addPlayerInTransaction(
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(matchId));
     const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
+
+    if (!hasRoomForPlayer(match)) {
+      throw new MatchFullError();
+    }
+
+    const seat = match.lastSeat + 1;
     const changes: DocumentData = {
-      [`players.${playerId}`]: build(nextSeat(match.players), match),
+      [`players.${playerId}`]: build(seat, match),
+      activePlayerCount: increment(1),
+      lastSeat: seat,
     };
 
     if (memberId) {
@@ -227,13 +248,18 @@ export async function removePlayer(
   player: MatchPlayer,
   wasDealtIn: boolean,
 ): Promise<void> {
+  const leavesTable = player.active ? { activePlayerCount: increment(-1) } : {};
+
   if (wasDealtIn) {
-    await updateDoc(matchRef(match.id), { [`players.${player.id}.active`]: false });
+    await updateDoc(matchRef(match.id), {
+      [`players.${player.id}.active`]: false,
+      ...leavesTable,
+    });
 
     return;
   }
 
-  const changes: DocumentData = { [`players.${player.id}`]: deleteField() };
+  const changes: DocumentData = { [`players.${player.id}`]: deleteField(), ...leavesTable };
 
   if (player.userId && player.userId !== match.owner) {
     changes.memberIds = arrayRemove(player.userId);
@@ -242,8 +268,28 @@ export async function removePlayer(
   await updateDoc(matchRef(match.id), changes);
 }
 
+/**
+ * Brings back a player who left, if the table has room for them.
+ */
 export async function rejoinPlayer(matchId: string, playerId: string): Promise<void> {
-  await updateDoc(matchRef(matchId), { [`players.${playerId}.active`]: true });
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(matchRef(matchId));
+    const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
+    const player = match.players.find((candidate) => candidate.id === playerId);
+
+    if (!player || player.active) {
+      return;
+    }
+
+    if (!hasRoomForPlayer(match)) {
+      throw new MatchFullError();
+    }
+
+    transaction.update(matchRef(matchId), {
+      [`players.${playerId}.active`]: true,
+      activePlayerCount: increment(1),
+    });
+  });
 }
 
 /**
