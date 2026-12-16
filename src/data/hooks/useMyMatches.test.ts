@@ -99,4 +99,32 @@ describe('useMyMatches', () => {
       expect(result.current).toEqual({ matches: undefined, error });
     });
   });
+
+  describe('when the same user signs out and back in', () => {
+    it('does not show the error from the earlier session', () => {
+      const { result, rerender } = renderHook(
+        ({ userId }: { userId: null | string }) => useMyMatches(userId),
+        { initialProps: { userId: 'ana' as null | string } },
+      );
+
+      act(() => emit('ana').onError(firestoreError('offline')));
+      rerender({ userId: null });
+      rerender({ userId: 'ana' });
+
+      expect(result.current).toEqual({ matches: undefined, error: null });
+    });
+
+    it('does not show the matches from the earlier session', () => {
+      const { result, rerender } = renderHook(
+        ({ userId }: { userId: null | string }) => useMyMatches(userId),
+        { initialProps: { userId: 'ana' as null | string } },
+      );
+
+      act(() => emit('ana').onMatches([buildMatch({ id: 'm1' })]));
+      rerender({ userId: null });
+      rerender({ userId: 'ana' });
+
+      expect(result.current).toEqual({ matches: undefined, error: null });
+    });
+  });
 });

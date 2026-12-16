@@ -17,7 +17,8 @@ const EMPTY: MyMatchesState = { matches: undefined, error: null };
 
 /**
  * The signed-in user's matches, live. The state is tied to the user it was read
- * for, so a change of user never shows the previous user's matches or error.
+ * for and cleared when its subscription ends, so a change of user, or signing
+ * out and back in, never shows matches or an error from an earlier session.
  */
 export function useMyMatches(userId: null | string | undefined): MyMatchesState {
   const [state, setState] = useState<StoredState>({ ...EMPTY, userId: null });
@@ -27,7 +28,7 @@ export function useMyMatches(userId: null | string | undefined): MyMatchesState 
       return undefined;
     }
 
-    return subscribeMyMatches(
+    const unsubscribe = subscribeMyMatches(
       userId,
       (matches) => setState({ matches, error: null, userId }),
       (error) =>
@@ -35,6 +36,11 @@ export function useMyMatches(userId: null | string | undefined): MyMatchesState 
           current.userId === userId ? { ...current, error } : { matches: undefined, error, userId },
         ),
     );
+
+    return () => {
+      unsubscribe();
+      setState({ ...EMPTY, userId: null });
+    };
   }, [userId]);
 
   if (!userId || state.userId !== userId) {
