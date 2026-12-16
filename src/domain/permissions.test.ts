@@ -25,6 +25,14 @@ describe('canManage', () => {
     expect(canManage(buildMatch({ status: 'bidding' }), 'owner-uid')).toBe(true);
   });
 
+  it('does not let another user manage an open match', () => {
+    expect(canManage(buildMatch({ status: 'bidding' }), 'u1')).toBe(false);
+  });
+
+  it('does not let a signed-out visitor manage an open match', () => {
+    expect(canManage(buildMatch({ status: 'bidding' }), null)).toBe(false);
+  });
+
   describe('when the match is closed', () => {
     it('lets no one manage it', () => {
       expect(canManage(buildMatch({ status: 'closed' }), 'owner-uid')).toBe(false);

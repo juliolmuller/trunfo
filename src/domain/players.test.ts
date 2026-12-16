@@ -79,6 +79,18 @@ describe('movePlayer', () => {
   it('keeps the order when moving past the end', () => {
     expect(movePlayer(players, 'p3', 1).map((player) => player.id)).toEqual(['p1', 'p2', 'p3']);
   });
+
+  it('keeps the order when moving past the start', () => {
+    expect(movePlayer(players, 'p1', -1).map((player) => player.id)).toEqual(['p1', 'p2', 'p3']);
+  });
+
+  describe('with an unknown player', () => {
+    it('keeps the order and the seats', () => {
+      expect(
+        movePlayer(players, 'nobody', 1).map((player) => `${player.id}@${player.seat}`),
+      ).toEqual(['p1@1', 'p2@2', 'p3@3']);
+    });
+  });
 });
 
 describe('nextLeadPlayer', () => {
@@ -104,6 +116,16 @@ describe('nextLeadPlayer', () => {
     );
 
     expect(nextLeadPlayer(withLeaver, buildHand({ leadPlayer: 'p2' }))).toBe('p4');
+  });
+
+  describe('when the previous lead left', () => {
+    it('passes the lead to the next active seat after theirs', () => {
+      const withLeaver = players.map((player) =>
+        player.id === 'p2' ? { ...player, active: false } : player,
+      );
+
+      expect(nextLeadPlayer(withLeaver, buildHand({ leadPlayer: 'p2' }))).toBe('p3');
+    });
   });
 
   describe('without active players', () => {
