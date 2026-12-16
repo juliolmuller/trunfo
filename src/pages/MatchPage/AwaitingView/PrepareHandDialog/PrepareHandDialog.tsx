@@ -20,8 +20,10 @@ interface PrepareHandDialogProps {
   open: boolean;
 }
 
+const DEFAULT_CARDS_PER_HAND = 1;
+
 export function PrepareHandDialog({ open, onClose }: PrepareHandDialogProps): ReactNode {
-  const [cardsPerHand, setCardsPerHand] = useState(1);
+  const [cardsPerHand, setCardsPerHand] = useState(DEFAULT_CARDS_PER_HAND);
   const [selectedLeadPlayer, setSelectedLeadPlayer] = useState<Player['id']>();
   const { activeMatchHands, activeMatchPlayers, createHand } = useMatch();
   const suggestedLeadPlayer = useMemo(() => {
@@ -51,7 +53,13 @@ export function PrepareHandDialog({ open, onClose }: PrepareHandDialogProps): Re
   const hasErrors =
     !leadPlayer || cardsPerHand < minCardsPerPlayer || cardsPerHand > maxCardsPerPlayer;
 
+  function resetForm(): void {
+    setCardsPerHand(DEFAULT_CARDS_PER_HAND);
+    setSelectedLeadPlayer(undefined);
+  }
+
   function handleClose(): void {
+    resetForm();
     onClose();
   }
 
@@ -59,8 +67,17 @@ export function PrepareHandDialog({ open, onClose }: PrepareHandDialogProps): Re
     setSelectedLeadPlayer(event.target.value);
   }
 
-  function handleStartBids(): void {
-    createHand({ leadPlayer, cardsPerHand });
+  async function handleStartBids(): Promise<void> {
+    if (hasErrors) {
+      return;
+    }
+
+    try {
+      await createHand({ leadPlayer, cardsPerHand });
+      resetForm();
+    } catch {
+      // Keep the chosen values so the owner can retry.
+    }
   }
 
   return (
