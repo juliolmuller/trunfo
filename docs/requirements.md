@@ -26,6 +26,8 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 
 The scoreboard is public so that anyone at the table can audit the match, even without an account.
 
+A match is reached only by its link. The app lists only the matches the user owns or takes part in, and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but no one can list matches other than their own.
+
 ## Match owner
 
 - The user who creates a match becomes its **owner** (`owner`).

@@ -5,12 +5,16 @@ import {
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
 import {
+  collection,
   doc,
   getDoc,
+  getDocs,
+  query,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { readFileSync } from 'node:fs';
@@ -128,6 +132,28 @@ describe('matches', () => {
       await seed('bidding');
       await assertSucceeds(getDoc(doc(db(), 'matches/m1')));
       await assertSucceeds(getDoc(doc(db(), 'matches/m1/hands/h0')));
+    });
+
+    it('lets a member list their own matches', async () => {
+      await seed('bidding');
+      await assertSucceeds(
+        getDocs(
+          query(collection(db(ALICE), 'matches'), where('memberIds', 'array-contains', ALICE)),
+        ),
+      );
+    });
+
+    it('does not let a user list matches they are not part of', async () => {
+      await seed('bidding');
+      await assertFails(
+        getDocs(query(collection(db(BOB), 'matches'), where('memberIds', 'array-contains', ALICE))),
+      );
+    });
+
+    it('does not let anyone list every match', async () => {
+      await seed('bidding');
+      await assertFails(getDocs(collection(db(ALICE), 'matches')));
+      await assertFails(getDocs(collection(db(), 'matches')));
     });
   });
 

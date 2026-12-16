@@ -88,7 +88,11 @@ service cloud.firestore {
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
       }
 
-      allow read: if true;
+      // Anyone with a match's link can open it (docs/requirements.md#access), but
+      // a list only returns the matches the user owns or takes part in: the
+      // query must filter on the user's own id in `memberIds`.
+      allow get: if true;
+      allow list: if signedIn() && uid() in resource.data.memberIds;
 
       allow create: if signedIn()
         && validMatchShape(request.resource.data)
