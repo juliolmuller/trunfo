@@ -103,7 +103,7 @@ function OwnBid({
         fullWidth
         disabled={bid === null}
         loading={pending}
-        onClick={() => bid !== null && run(() => placeBid(view.match.id, hand, player.id, bid))}
+        onClick={() => bid !== null && run(() => placeBid(view.match.id, hand.id, player.id, bid))}
       >
         {t('bidding.submit')}
       </Button>
@@ -198,7 +198,7 @@ function BidRow({
               pending={pending}
               onClose={() => setRecording(false)}
               onSave={(value) =>
-                run(() => placeBid(view.match.id, hand, player.id, value)).then(
+                run(() => placeBid(view.match.id, hand.id, player.id, value)).then(
                   (ok) => ok && setRecording(false),
                 )
               }

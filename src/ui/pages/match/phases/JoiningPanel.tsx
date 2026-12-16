@@ -82,7 +82,9 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
                   size="large"
                   loading={pending}
                   onClick={() =>
-                    run(() => joinMatch(match, user), { error: t('players.joinError') })
+                    run(() => joinMatch(match, user, view.hands.length), {
+                      error: t('players.joinError'),
+                    })
                   }
                   sx={{ alignSelf: 'flex-start' }}
                 >
