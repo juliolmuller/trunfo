@@ -36,6 +36,12 @@ export function defaultSettings(playerCount = MIN_PLAYERS): MatchSettings {
 }
 
 /**
+ * The most hands a cards sequence can list. The security rules enforce the same
+ * limit.
+ */
+export const MAX_SEQUENCE_LENGTH = 200;
+
+/**
  * Parses a cards sequence typed by a person, such as `1, 2, 3` or `1-5, 5-1`.
  * Returns `null` when the text is not a valid sequence.
  */
@@ -49,6 +55,9 @@ export function parseCardsSequence(text: string): null | number[] {
     return null;
   }
 
+  const maxForTwoPlayers = maxCardsPerHand(MIN_PLAYERS);
+  const isCardCount = (value: number) =>
+    Number.isInteger(value) && value >= 1 && value <= maxForTwoPlayers;
   const sequence: number[] = [];
 
   for (const part of parts) {
@@ -57,22 +66,26 @@ export function parseCardsSequence(text: string): null | number[] {
     if (range) {
       const from = Number(range[1]);
       const to = Number(range[2]);
+
+      // Check the ends first, so a range like `1-1000000000` is never expanded.
+      if (!isCardCount(from) || !isCardCount(to)) {
+        return null;
+      }
+
       const step = from <= to ? 1 : -1;
 
       for (let value = from; value !== to + step; value += step) {
         sequence.push(value);
       }
-    } else if (/^\d+$/.test(part)) {
+    } else if (/^\d+$/.test(part) && isCardCount(Number(part))) {
       sequence.push(Number(part));
     } else {
       return null;
     }
-  }
 
-  const maxForTwoPlayers = maxCardsPerHand(MIN_PLAYERS);
-
-  if (sequence.some((value) => value < 1 || value > maxForTwoPlayers)) {
-    return null;
+    if (sequence.length > MAX_SEQUENCE_LENGTH) {
+      return null;
+    }
   }
 
   return sequence;

@@ -4,6 +4,7 @@ import {
   defaultCardsSequence,
   defaultSettings,
   formatCardsSequence,
+  MAX_SEQUENCE_LENGTH,
   maxCardsPerHand,
   parseCardsSequence,
 } from './settings';
@@ -74,6 +75,32 @@ describe('parseCardsSequence', () => {
 
     it('returns null above the 40 cards two players can get', () => {
       expect(parseCardsSequence('41')).toBeNull();
+    });
+
+    it('returns null for a range that ends above 40 cards', () => {
+      expect(parseCardsSequence('1-1000000000')).toBeNull();
+    });
+
+    it('returns null for a range that starts above 40 cards', () => {
+      expect(parseCardsSequence('18014398509481984-1')).toBeNull();
+    });
+
+    it('returns null for a range that starts at zero', () => {
+      expect(parseCardsSequence('0-3')).toBeNull();
+    });
+
+    it('returns null for a malformed range', () => {
+      expect(parseCardsSequence('1-2-3')).toBeNull();
+    });
+  });
+
+  describe('with the length limit', () => {
+    it('accepts a sequence of exactly 200 hands', () => {
+      expect(parseCardsSequence('1-40, 40-1, 1-40, 40-1, 1-40')).toHaveLength(MAX_SEQUENCE_LENGTH);
+    });
+
+    it('returns null for a sequence longer than 200 hands', () => {
+      expect(parseCardsSequence('1-40, 40-1, 1-40, 40-1, 1-40, 1')).toBeNull();
     });
   });
 });
