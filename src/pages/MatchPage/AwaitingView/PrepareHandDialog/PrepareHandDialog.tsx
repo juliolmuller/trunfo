@@ -67,13 +67,17 @@ export function PrepareHandDialog({ open, onClose }: PrepareHandDialogProps): Re
     setSelectedLeadPlayer(event.target.value);
   }
 
-  function handleStartBids(): void {
+  async function handleStartBids(): Promise<void> {
     if (hasErrors) {
       return;
     }
 
-    createHand({ leadPlayer, cardsPerHand });
-    resetForm();
+    try {
+      await createHand({ leadPlayer, cardsPerHand });
+      resetForm();
+    } catch {
+      // Keep the chosen values so the owner can retry.
+    }
   }
 
   return (

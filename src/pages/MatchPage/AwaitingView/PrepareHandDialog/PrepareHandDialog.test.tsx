@@ -52,8 +52,7 @@ function DialogLauncher(): ReactNode {
   );
 }
 
-function renderLauncher() {
-  const createHand = vi.fn();
+function renderLauncher(createHand = vi.fn()) {
   const context = {
     activeMatchHands: [],
     activeMatchPlayers: players,
@@ -109,6 +108,32 @@ describe('PrepareHandDialog', () => {
   });
 
   describe('when registering the bids', () => {
+    it('does not create a hand when Enter is pressed on an invalid form', async () => {
+      const user = userEvent.setup();
+      const { createHand } = renderDialog([], []);
+
+      await user.type(screen.getByRole('textbox'), '{Enter}');
+
+      expect(createHand).not.toHaveBeenCalled();
+    });
+
+    it('keeps the chosen values when creating the hand fails', async () => {
+      const user = userEvent.setup();
+      const createHand = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValue(undefined);
+
+      renderLauncher(createHand);
+      await user.click(screen.getByRole('button', { name: 'Nova Partida' }));
+      await changeFormValues(user);
+      await user.click(screen.getByRole('button', { name: 'Registrar Apostas' }));
+      await user.click(screen.getByRole('button', { name: 'Registrar Apostas' }));
+
+      expect(createHand).toHaveBeenCalledTimes(2);
+      expect(createHand).toHaveBeenLastCalledWith({ leadPlayer: 'player-3', cardsPerHand: 3 });
+    });
+
     it('creates a hand with the suggested lead player and card count', async () => {
       const user = userEvent.setup();
       const { createHand } = renderDialog();
