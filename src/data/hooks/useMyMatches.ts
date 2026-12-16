@@ -9,22 +9,37 @@ export interface MyMatchesState {
   matches: Match[] | undefined;
 }
 
+interface StoredState extends MyMatchesState {
+  userId: null | string;
+}
+
+const EMPTY: MyMatchesState = { matches: undefined, error: null };
+
+/**
+ * The signed-in user's matches, live. The state is tied to the user it was read
+ * for, so a change of user never shows the previous user's matches or error.
+ */
 export function useMyMatches(userId: null | string | undefined): MyMatchesState {
-  const [state, setState] = useState<MyMatchesState>({ matches: undefined, error: null });
+  const [state, setState] = useState<StoredState>({ ...EMPTY, userId: null });
 
   useEffect(() => {
     if (!userId) {
-      setState({ matches: undefined, error: null });
-
       return undefined;
     }
 
     return subscribeMyMatches(
       userId,
-      (matches) => setState({ matches, error: null }),
-      (error) => setState((current) => ({ ...current, error })),
+      (matches) => setState({ matches, error: null, userId }),
+      (error) =>
+        setState((current) =>
+          current.userId === userId ? { ...current, error } : { matches: undefined, error, userId },
+        ),
     );
   }, [userId]);
 
-  return state;
+  if (!userId || state.userId !== userId) {
+    return EMPTY;
+  }
+
+  return { matches: state.matches, error: state.error };
 }
