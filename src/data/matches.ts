@@ -13,13 +13,14 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  type Transaction,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 
 import { nextPlayerTurn } from '~/domain/bidding';
-import { nextSeat } from '~/domain/players';
+import { isLateJoin, nextSeat } from '~/domain/players';
+import { scoringProblem } from '~/domain/reporting';
 import {
   type Hand,
   type HandEntry,
@@ -35,7 +36,8 @@ import { db } from './firebase';
 
 /**
  * Reads and writes matches. Writes touch only the fields that change, and a
- * transition that changes several fields is written in one batch.
+ * transition that changes several fields is written in one transaction, which
+ * also checks that it still applies to the current hand.
  */
 
 type Unsubscribe = () => void;
@@ -173,8 +175,19 @@ async function addPlayerInTransaction(
   });
 }
 
-export async function joinMatch(match: Match, user: User): Promise<void> {
-  await addPlayerInTransaction(match.id, (seat) => userPlayerDoc(user, seat, 0), user.id, user.id);
+/**
+ * Adds the signed-in user as a player. After the first hand (`handsDealt > 0`)
+ * they are a late joiner and start with `lateJoinStartingScore`.
+ */
+export async function joinMatch(match: Match, user: User, handsDealt: number): Promise<void> {
+  const startingScore = isLateJoin(handsDealt) ? match.settings.lateJoinStartingScore : 0;
+
+  await addPlayerInTransaction(
+    match.id,
+    (seat) => userPlayerDoc(user, seat, startingScore),
+    user.id,
+    user.id,
+  );
 }
 
 export async function addGuest(match: Match, name: string, startingScore: number): Promise<void> {
@@ -270,7 +283,45 @@ export interface NewHand {
 }
 
 /**
- * Deals a hand and opens its bidding, with the lead player's turn.
+ * Thrown when a write is based on a hand that is no longer the match's current
+ * one, or on records that changed meanwhile.
+ */
+export class StaleHandError extends Error {
+  public constructor(message = 'The hand changed in the meantime.') {
+    super(message);
+    this.name = 'StaleHandError';
+  }
+}
+
+async function currentMatchIn(transaction: Transaction, matchId: string): Promise<Match> {
+  const snapshot = await transaction.get(matchRef(matchId));
+
+  return matchFromDoc(snapshot.id, snapshot.data() ?? {});
+}
+
+async function currentHandIn(
+  transaction: Transaction,
+  matchId: string,
+  handId: string,
+): Promise<Hand> {
+  const match = await currentMatchIn(transaction, matchId);
+
+  if (match.currentHandId !== handId) {
+    throw new StaleHandError();
+  }
+
+  const snapshot = await transaction.get(handRef(matchId, handId));
+
+  if (!snapshot.exists()) {
+    throw new StaleHandError();
+  }
+
+  return handFromDoc(snapshot.id, snapshot.data());
+}
+
+/**
+ * Deals a hand and opens its bidding, with the lead player's turn. Fails when a
+ * hand is already in progress, so two devices can't deal at once.
  */
 export async function startHand(matchId: string, hand: NewHand): Promise<void> {
   const ref = doc(handsRef(matchId));
@@ -280,21 +331,25 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
     entries[playerId] = { bid: null, tricksWon: null };
   }
 
-  const batch = writeBatch(db);
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
 
-  batch.set(ref, {
-    index: hand.index,
-    cardsPerHand: hand.cardsPerHand,
-    leadPlayer: hand.leadPlayer,
-    playerTurn: hand.leadPlayer,
-    players: hand.players,
-    entries,
-    createdAt: serverTimestamp(),
-    closedAt: null,
+    if (match.currentHandId !== null) {
+      throw new StaleHandError('A hand is already in progress.');
+    }
+
+    transaction.set(ref, {
+      index: hand.index,
+      cardsPerHand: hand.cardsPerHand,
+      leadPlayer: hand.leadPlayer,
+      playerTurn: hand.leadPlayer,
+      players: hand.players,
+      entries,
+      createdAt: serverTimestamp(),
+      closedAt: null,
+    });
+    transaction.update(matchRef(matchId), { status: MatchStatus.BIDDING, currentHandId: ref.id });
   });
-  batch.update(matchRef(matchId), { status: MatchStatus.BIDDING, currentHandId: ref.id });
-
-  await batch.commit();
 }
 
 /**
@@ -304,19 +359,26 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
  */
 export async function placeBid(
   matchId: string,
-  hand: Hand,
+  handId: string,
   playerId: string,
   bid: number,
 ): Promise<void> {
-  const changes: DocumentData = { [`entries.${playerId}.bid`]: bid };
+  await runTransaction(db, async (transaction) => {
+    const hand = await currentHandIn(transaction, matchId, handId);
+    const changes: DocumentData = { [`entries.${playerId}.bid`]: bid };
 
-  if (hand.playerTurn === playerId || hand.playerTurn === null) {
-    const updated = { ...hand, entries: { ...hand.entries, [playerId]: { bid, tricksWon: null } } };
+    if (hand.playerTurn === playerId || hand.playerTurn === null) {
+      const entry = hand.entries[playerId];
+      const updated = {
+        ...hand,
+        entries: { ...hand.entries, [playerId]: { bid, tricksWon: entry?.tricksWon ?? null } },
+      };
 
-    changes.playerTurn = nextPlayerTurn(updated, playerId);
-  }
+      changes.playerTurn = nextPlayerTurn(updated, playerId);
+    }
 
-  await updateDoc(handRef(matchId, hand.id), changes);
+    transaction.update(handRef(matchId, handId), changes);
+  });
 }
 
 /**
@@ -334,12 +396,11 @@ export async function givePlayerTurn(
 }
 
 export async function startPlaying(matchId: string, handId: string): Promise<void> {
-  const batch = writeBatch(db);
-
-  batch.update(handRef(matchId, handId), { playerTurn: null });
-  batch.update(matchRef(matchId), { status: MatchStatus.PLAYING });
-
-  await batch.commit();
+  await runTransaction(db, async (transaction) => {
+    await currentHandIn(transaction, matchId, handId);
+    transaction.update(handRef(matchId, handId), { playerTurn: null });
+    transaction.update(matchRef(matchId), { status: MatchStatus.PLAYING });
+  });
 }
 
 export async function reportTricks(
@@ -369,31 +430,39 @@ export async function correctEntries(
 }
 
 /**
- * Closes the hand, so it counts on the scoreboard, and moves the match on.
+ * Closes the current hand, so it counts on the scoreboard, and moves the match
+ * on. The records are checked again as stored, so a correction made meanwhile
+ * can't close the hand with incomplete or inconsistent results.
  */
 export async function closeHand(
   matchId: string,
   handId: string,
   nextStatus: MatchStatus,
 ): Promise<void> {
-  const batch = writeBatch(db);
+  await runTransaction(db, async (transaction) => {
+    const hand = await currentHandIn(transaction, matchId, handId);
 
-  batch.update(handRef(matchId, handId), { closedAt: serverTimestamp(), playerTurn: null });
-  batch.update(matchRef(matchId), { status: nextStatus, currentHandId: null });
+    if (scoringProblem(hand) !== null) {
+      throw new StaleHandError('The hand results changed in the meantime.');
+    }
 
-  await batch.commit();
+    transaction.update(handRef(matchId, handId), {
+      closedAt: serverTimestamp(),
+      playerTurn: null,
+    });
+    transaction.update(matchRef(matchId), { status: nextStatus, currentHandId: null });
+  });
 }
 
 /**
  * Discards the hand in progress, for a hand dealt by mistake.
  */
 export async function cancelHand(matchId: string, handId: string): Promise<void> {
-  const batch = writeBatch(db);
-
-  batch.delete(handRef(matchId, handId));
-  batch.update(matchRef(matchId), { status: MatchStatus.AWAITING, currentHandId: null });
-
-  await batch.commit();
+  await runTransaction(db, async (transaction) => {
+    await currentHandIn(transaction, matchId, handId);
+    transaction.delete(handRef(matchId, handId));
+    transaction.update(matchRef(matchId), { status: MatchStatus.AWAITING, currentHandId: null });
+  });
 }
 
 /**
