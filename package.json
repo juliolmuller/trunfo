@@ -14,7 +14,7 @@
     "production": "vite preview",
     "prod": "bun run production",
     "lint": "eslint --fix src/ eslint.config.mjs vite.config.ts",
-    "test": "vitest run",
+    "test": "vitest run --passWithNoTests",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage"
   },
