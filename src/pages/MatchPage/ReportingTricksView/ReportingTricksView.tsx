@@ -8,6 +8,7 @@ export function ReportingTricksView(): ReactNode {
   const cardsPerHand = activeHand?.cardsPerHand ?? 0;
   const logs = activeHand?.logs ?? [];
   const players = activeMatch?.players ?? [];
+  const bidSum = logs.reduce((total, log) => total + log.bid, 0);
 
   function handleChange({ log }: ChangeEvent): void {
     // Write only the changed record: the hand's logs list only current players, so writing it
@@ -23,7 +24,7 @@ export function ReportingTricksView(): ReactNode {
   return (
     <Section fullWidth maxWidth="md">
       <HandScoreBoard
-        bidSum={0} // FIXME: update prop for this context
+        bidSum={bidSum}
         logs={logs}
         players={players}
         cardsPerHand={cardsPerHand}

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { useMatch } from '~/helpers';
-import { MatchStatus } from '~/models';
+import { type HandLog, MatchStatus } from '~/models';
 import { buildMatchValue } from '~/test/context-mocks';
 import { buildHand, buildHandLog, buildMatch, buildPlayer } from '~/test/factories';
 
@@ -24,14 +24,22 @@ vi.mock('~/services/firebase', () => ({
   firebase: {},
 }));
 
-function renderReportingTricksView() {
+const defaultLogs = [
+  buildHandLog({ id: 'log-1', player: 'player-1', bid: 2, tricksWon: 0 }),
+  buildHandLog({ id: 'log-2', player: 'player-2', bid: 1, tricksWon: 0 }),
+];
+
+function renderReportingTricksView(logs: HandLog[] = defaultLogs) {
   const match = buildMatch({
     status: MatchStatus.REPORTING_TRICKS,
-    players: [buildPlayer({ id: 'player-1', name: 'Ana' })],
+    players: [
+      buildPlayer({ id: 'player-1', name: 'Ana' }),
+      buildPlayer({ id: 'player-2', name: 'Bia', avatar: 'bia.svg', order: 2 }),
+    ],
   });
   const hand = buildHand({
     cardsPerHand: 3,
-    logs: [buildHandLog({ id: 'log-1', player: 'player-1', bid: 2, tricksWon: 0 })],
+    logs,
   });
   const matchContext = buildMatchValue({
     activeMatch: match,
@@ -42,12 +50,37 @@ function renderReportingTricksView() {
 
   vi.mocked(useMatch).mockReturnValue(matchContext);
 
-  render(<ReportingTricksView />);
+  const { container } = render(<ReportingTricksView />);
 
-  return matchContext;
+  return { ...matchContext, container };
 }
 
 describe('ReportingTricksView', () => {
+  describe('when it is rendered', () => {
+    it('shows each player bid and the sum of the bids', () => {
+      const { container } = renderReportingTricksView();
+
+      expect(screen.getByText('Palpite: 2')).toBeInTheDocument();
+      expect(screen.getByText('Palpite: 1')).toBeInTheDocument();
+      expect(container).toHaveTextContent('Total de apostas: 3');
+    });
+
+    it('shows a bid sum of zero when every player bid zero', () => {
+      const { container } = renderReportingTricksView([
+        buildHandLog({ id: 'log-1', player: 'player-1', bid: 0, tricksWon: 0 }),
+        buildHandLog({ id: 'log-2', player: 'player-2', bid: 0, tricksWon: 0 }),
+      ]);
+
+      expect(container).toHaveTextContent('Total de apostas: 0');
+    });
+
+    it('shows a bid sum of zero when the hand has no records', () => {
+      const { container } = renderReportingTricksView([]);
+
+      expect(container).toHaveTextContent('Total de apostas: 0');
+    });
+  });
+
   describe('when a player changes their tricks won', () => {
     it('stores only the changed record, leaving the rest of the hand untouched', async () => {
       const user = userEvent.setup();

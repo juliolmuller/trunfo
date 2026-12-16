@@ -82,6 +82,7 @@ export function PlayerHandLog({
 
       <Grid
         sx={{
+          flex: 1,
           alignItems: 'center',
           gap: [0.5, 1, 2],
         }}
@@ -98,6 +99,17 @@ export function PlayerHandLog({
           }}
           size="grow"
         />
+
+        {status === 'scoring' && (
+          <Grid size={false}>
+            <Chip
+              color="info"
+              label={`Palpite: ${log.bid}`}
+              size="small"
+              sx={{ color: 'common.white' }}
+            />
+          </Grid>
+        )}
 
         <Grid size={false}>
           {status === 'observing' ? (

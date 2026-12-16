@@ -65,6 +65,16 @@ describe('PlayerHandLog', () => {
   });
 
   describe('when the status is scoring', () => {
+    it.each([0, 2, 5])('shows a bid of %i next to the tricks won counter', (bid) => {
+      renderLog({
+        status: 'scoring',
+        log: buildHandLog({ bid, tricksWon: 0 }),
+        maxBidAndTricksWon: 5,
+      });
+
+      expect(screen.getByText(`Palpite: ${bid}`)).toBeInTheDocument();
+    });
+
     it('reports the new tricks won when the counter changes', async () => {
       const user = userEvent.setup();
       const { onChange, player, log, incrementButton } = renderLog({
@@ -89,6 +99,7 @@ describe('PlayerHandLog', () => {
       renderLog({ status: 'observing' });
 
       expect(screen.getByText('2')).toBeInTheDocument();
+      expect(screen.queryByText('Palpite: 2')).not.toBeInTheDocument();
       expect(screen.queryAllByRole('button')).toHaveLength(0);
     });
   });
