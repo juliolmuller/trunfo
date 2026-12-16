@@ -8,9 +8,9 @@
   "scripts": {
     "prepare": "husky",
     "commit": "commit",
-    "dev": "firebase emulators:exec --project demo-trunfo --ui --import .emulator-data --export-on-exit \"vite\"",
+    "dev": "firebase emulators:exec --project demo-trunfo --ui --import .emulator-data --export-on-exit=.emulator-data \"vite\"",
     "dev:prod": "vite --mode production",
-    "emulators": "firebase emulators:start --project demo-trunfo --import .emulator-data --export-on-exit",
+    "emulators": "firebase emulators:start --project demo-trunfo --import .emulator-data --export-on-exit=.emulator-data",
     "build": "tsc -b && vite build",
     "build:emulator": "tsc -b && vite build --mode emulator",
     "preview": "vite preview",
