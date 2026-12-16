@@ -65,10 +65,14 @@ describe('PlayerHandLog', () => {
   });
 
   describe('when the status is scoring', () => {
-    it('shows the bid next to the tricks won counter', () => {
-      renderLog({ status: 'scoring', log: buildHandLog({ bid: 2, tricksWon: 0 }) });
+    it.each([0, 2, 5])('shows a bid of %i next to the tricks won counter', (bid) => {
+      renderLog({
+        status: 'scoring',
+        log: buildHandLog({ bid, tricksWon: 0 }),
+        maxBidAndTricksWon: 5,
+      });
 
-      expect(screen.getByLabelText('Palpite de Ana: 2')).toHaveTextContent('Palpite: 2');
+      expect(screen.getByText(`Palpite: ${bid}`)).toBeInTheDocument();
     });
 
     it('reports the new tricks won when the counter changes', async () => {

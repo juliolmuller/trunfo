@@ -103,7 +103,6 @@ export function PlayerHandLog({
         {status === 'scoring' && (
           <Grid size={false}>
             <Chip
-              aria-label={`Palpite de ${player.name}: ${log.bid}`}
               color="info"
               label={`Palpite: ${log.bid}`}
               size="small"
