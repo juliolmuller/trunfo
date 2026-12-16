@@ -9,12 +9,25 @@ import {
   bidsProblem,
   bidSum,
   isLastToBid,
+  isValidBid,
   nextPlayerTurn,
 } from './bidding';
 
 const free = { bidSumRule: 'free' } as const;
 const mustEqual = { bidSumRule: 'mustEqual' } as const;
 const mustNotEqual = { bidSumRule: 'mustNotEqual' } as const;
+
+describe('isValidBid', () => {
+  const hand = buildHand({ cardsPerHand: 3 });
+
+  it('accepts whole numbers from 0 to the cards per hand', () => {
+    expect([0, 1, 2, 3].every((bid) => isValidBid(hand, bid))).toBe(true);
+  });
+
+  it('rejects negative, fractional and too high bids', () => {
+    expect([-1, 1.5, 4].some((bid) => isValidBid(hand, bid))).toBe(false);
+  });
+});
 
 describe('biddingOrder', () => {
   it('starts at the lead player and goes clockwise', () => {

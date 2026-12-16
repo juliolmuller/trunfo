@@ -25,6 +25,14 @@ export function bidSum(hand: Pick<Hand, 'entries'>, exceptPlayerId?: string): nu
   );
 }
 
+/**
+ * Whether `bid` is a bid anyone could place in the hand: a whole number from 0
+ * to the cards per hand.
+ */
+export function isValidBid(hand: Pick<Hand, 'cardsPerHand'>, bid: number): boolean {
+  return Number.isInteger(bid) && bid >= 0 && bid <= hand.cardsPerHand;
+}
+
 export function hasBid(hand: Pick<Hand, 'entries'>, playerId: string): boolean {
   const bid = hand.entries[playerId]?.bid;
 

@@ -10,7 +10,6 @@ import {
   joiningScore,
   movePlayer,
   nextLeadPlayer,
-  nextSeat,
   playerOfUser,
   suggestedCardsPerHand,
 } from './players';
@@ -24,18 +23,6 @@ describe('activePlayers', () => {
     ];
 
     expect(activePlayers(players).map((player) => player.seat)).toEqual([2, 3]);
-  });
-});
-
-describe('nextSeat', () => {
-  it('returns one after the highest seat', () => {
-    expect(nextSeat(buildPlayers(3))).toBe(4);
-  });
-
-  describe('without players', () => {
-    it('returns the first seat', () => {
-      expect(nextSeat([])).toBe(1);
-    });
   });
 });
 
@@ -82,6 +69,10 @@ describe('hasRoomForPlayer', () => {
     );
 
     expect(hasRoomForPlayer(buildMatch({ players }))).toBe(true);
+  });
+
+  it('goes by the stored count of active players', () => {
+    expect(hasRoomForPlayer(buildMatch({ playerCount: 3, activePlayerCount: 20 }))).toBe(false);
   });
 });
 

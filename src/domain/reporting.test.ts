@@ -2,7 +2,25 @@ import { describe, expect, it } from 'vitest';
 
 import { buildHand } from '~/test/factories';
 
-import { allTricksReported, hasReported, scoringProblem, tricksWonSum } from './reporting';
+import {
+  allTricksReported,
+  hasReported,
+  isValidTricks,
+  scoringProblem,
+  tricksWonSum,
+} from './reporting';
+
+describe('isValidTricks', () => {
+  const hand = buildHand({ cardsPerHand: 3 });
+
+  it('accepts whole numbers from 0 to the cards per hand', () => {
+    expect([0, 1, 2, 3].every((tricksWon) => isValidTricks(hand, tricksWon))).toBe(true);
+  });
+
+  it('rejects negative, fractional and too high results', () => {
+    expect([-1, 0.5, 4].some((tricksWon) => isValidTricks(hand, tricksWon))).toBe(false);
+  });
+});
 
 describe('tricksWonSum', () => {
   it('adds the reported tricks', () => {

@@ -56,6 +56,7 @@ export function canReportOwnTricks(
 
   return (
     !!player
+    && player.active
     && match.status === MatchStatus.SCORING
     && match.currentHandId === hand.id
     && hand.players.includes(player.id)
