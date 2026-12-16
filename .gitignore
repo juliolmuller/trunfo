@@ -1,16 +1,24 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
-.DS_Store/
+.DS_Store
 .vscode/
 node_modules/
 
-.next/
 .vercel/
 build/
 dist/
+dev-dist/
 coverage/
+playwright-report/
+test-results/
+
+# Local Firebase emulator data (`bun run dev` imports and exports it).
+.emulator-data/
+*-debug.log
+.firebase/
 
 .env*
 !.env.example
+!.env.emulator
 .eslintcache
 *.log

@@ -38,12 +38,18 @@ The project uses [Bun](https://bun.sh). The Node.js version is pinned in [`.nvmr
 | Command | What it does |
 |---|---|
 | `bun install` | Installs dependencies and the Git hooks. |
-| `bun run dev` | Starts the development server. |
+| `bun run dev` | Starts the Firebase Emulator Suite (with its UI) and the development server against it. Emulator data is kept in `.emulator-data/`. |
+| `bun run emulators` | Starts only the emulators. |
+| `bun run dev:prod` | Starts the development server against the real Firebase project. |
 | `bun run build` | Type-checks and builds for production. |
-| `bun run lint` | Lints and auto-fixes the code. |
-| `.agents/gates/verify.sh` | Runs every quality gate whose package script exists, the same way CI should. Gates without a script yet (type check, unit and end-to-end tests) are skipped with a warning; for now `build` also type-checks. |
+| `bun run lint` / `bun run lint:check` | Lints the code, with or without auto-fixing. |
+| `bun run typecheck` | Type-checks the code. |
+| `bun run test` | Runs the unit tests. |
+| `bun run test:rules` | Runs the Firestore security rules tests against the emulator. |
+| `bun run test:e2e` | Builds for the emulators and runs the end-to-end tests against them. |
+| `.agents/gates/verify.sh` | Runs every quality gate whose package script exists, the same way CI does. |
 
-Local development needs a Firebase project. Copy [`.env.example`](./.env.example) to `.env.local` and fill in its values.
+Local development uses the Firebase Emulator Suite under the demo project `demo-trunfo`, which needs no credentials; the emulators need Java. Only `dev:prod` and production builds need a real project: copy [`.env.example`](./.env.example) to `.env.local` and fill in its values.
 
 ## Keeping this harness up to date
 

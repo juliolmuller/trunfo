@@ -1,0 +1,357 @@
+rules_version = '2';
+
+// Permissions follow the access table in docs/requirements.md#access.
+// The UI hides what a user can't do; these rules are what stop them.
+// Tests: firebase/firestore.rules.test.ts (`bun run test:rules`).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function uid() {
+      return request.auth.uid;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function isStatus(value) {
+      return value in ['players joining', 'awaiting', 'bidding', 'playing', 'scoring', 'closed'];
+    }
+
+    function validSettings(settings) {
+      return settings.keys().hasOnly(['zeroBidScores', 'cardsSequence', 'bidSumRule', 'lateJoinStartingScore'])
+        && settings.zeroBidScores is bool
+        && settings.cardsSequence is list
+        && settings.cardsSequence.size() >= 1
+        && settings.cardsSequence.size() <= 200
+        && settings.bidSumRule in ['free', 'mustEqual', 'mustNotEqual']
+        && settings.lateJoinStartingScore is int;
+    }
+
+    function validName(name) {
+      return name is string && name.size() >= 1 && name.size() <= 40;
+    }
+
+    // A player record in `players`, keyed by its id. Whether they are at the
+    // table is kept apart, in the match's `activePlayerIds`.
+    function validPlayer(id, player) {
+      return player.keys().hasOnly(['kind', 'name', 'userId', 'photoURL', 'seat', 'startingScore', 'joinedAt'])
+        && player.kind in ['user', 'guest']
+        && validName(player.name)
+        && (player.kind == 'user' ? player.userId == id : player.userId == null)
+        && (player.photoURL == null
+          || (player.photoURL is string && player.photoURL.size() <= 2048 && player.photoURL.matches('https://.+')))
+        && player.seat is int && player.seat >= 1
+        && player.startingScore is int
+        && player.joinedAt is timestamp;
+    }
+
+    match /matches/{matchId} {
+      function isOwner() {
+        return signedIn() && resource.data.owner == uid();
+      }
+
+      function validMatchShape(data) {
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat'])
+          && validName(data.name)
+          && isStatus(data.status)
+          && validSettings(data.settings)
+          && data.players is map
+          && data.memberIds is list
+          && data.owner in data.memberIds
+          && (data.currentHandId == null || data.currentHandId is string)
+          && data.handsPlayed is int
+          && data.handsPlayed >= 0
+          && data.activePlayerIds is list
+          && data.activePlayerIds.size() <= 20
+          && data.players.keys().hasAll(data.activePlayerIds)
+          && data.lastSeat is int
+          && data.lastSeat >= 0;
+      }
+
+      // A player joins in the seat after `lastSeat` and is added to
+      // `activePlayerIds`, the players at the table. That list holds at most 20
+      // (validMatchShape), so no write, a join or bringing someone back, can
+      // seat a 21st player (docs/rules.md).
+      function takesNextSeat(id, player) {
+        return player.seat == resource.data.lastSeat + 1
+          && request.resource.data.lastSeat == player.seat
+          && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([id].toSet());
+      }
+
+      // A signed-in user adds themselves as a `user` player while players are joining.
+      // They start with 0 points, or with `lateJoinStartingScore` once a hand was
+      // played (`handsPlayed`, which only the owner's closing of a hand raises).
+      function isSelfJoin() {
+        let players = request.resource.data.players.diff(resource.data.players);
+        let player = request.resource.data.players[uid()];
+        return signedIn()
+          && resource.data.status == 'players joining'
+          && changedKeys().hasOnly(['players', 'memberIds', 'activePlayerIds', 'lastSeat'])
+          && players.addedKeys() == [uid()].toSet()
+          && players.changedKeys().size() == 0
+          && players.removedKeys().size() == 0
+          && validPlayer(uid(), player)
+          && player.kind == 'user'
+          && takesNextSeat(uid(), player)
+          && request.resource.data.activePlayerIds.size() <= 20
+          && player.startingScore == (resource.data.handsPlayed > 0 ? resource.data.settings.lateJoinStartingScore : 0)
+          && player.joinedAt == request.time
+          && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
+      }
+
+      // Anyone with a match's link can open it (docs/requirements.md#access), but
+      // a list only returns the matches the user owns or takes part in: the
+      // query must filter on the user's own id in `memberIds`.
+      allow get: if true;
+      allow list: if signedIn() && uid() in resource.data.memberIds;
+
+      allow create: if signedIn()
+        && validMatchShape(request.resource.data)
+        && request.resource.data.owner == uid()
+        && request.resource.data.createdBy == uid()
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'players joining'
+        && request.resource.data.currentHandId == null
+        && request.resource.data.handsPlayed == 0
+        && request.resource.data.memberIds.toSet() == [uid()].toSet()
+        && request.resource.data.players.keys().hasOnly([uid()])
+        && request.resource.data.activePlayerIds.toSet() == request.resource.data.players.keys().toSet()
+        && request.resource.data.lastSeat == request.resource.data.players.size()
+        && (request.resource.data.players.size() == 0
+          || (validPlayer(uid(), request.resource.data.players[uid()])
+            && request.resource.data.players[uid()].kind == 'user'
+            && request.resource.data.players[uid()].seat == 1
+            && request.resource.data.players[uid()].joinedAt == request.time));
+
+      // The owner adds players one at a time, and each new record must be valid
+      // (a whole-number starting score, for one). The rules can't loop over the
+      // map, so later edits to existing records are trusted to the owner.
+      function addsAtMostOneValidPlayer() {
+        let added = request.resource.data.players.keys().removeAll(resource.data.players.keys());
+        return added.size() == 0
+          || (added.size() == 1
+            && validPlayer(added[0], request.resource.data.players[added[0]])
+            && takesNextSeat(added[0], request.resource.data.players[added[0]]));
+      }
+
+      // `memberIds` only gains the user player added in the same write, so the
+      // owner can't put a match in a stranger's list.
+      function addsOnlyNewPlayersAsMembers() {
+        let added = request.resource.data.players.keys().removeAll(resource.data.players.keys());
+        return request.resource.data.memberIds.toSet()
+          .difference(resource.data.memberIds.toSet())
+          .hasOnly(added);
+      }
+
+      function handPath(handId) {
+        return /databases/$(database)/documents/matches/$(matchId)/hands/$(handId);
+      }
+
+      // `currentHandId` points at the open hand, if any. It is set only while
+      // dealing a new hand in the same write, and cleared only while that hand
+      // is closed or discarded in the same write, so a stale write can't leave
+      // an open hand that the match no longer points at.
+      function keepsCurrentHandPointer() {
+        let before = resource.data.currentHandId;
+        let after = request.resource.data.currentHandId;
+        return after == before
+          || (before == null && !exists(handPath(after)) && existsAfter(handPath(after)))
+          || (before != null && after == null
+            && (!existsAfter(handPath(before)) || getAfter(handPath(before)).data.closedAt != null));
+      }
+
+      // The owner runs an open match. `createdBy` and `createdAt` never change.
+      // A new owner must already be a member (the owner or a `user` player).
+      allow update: if isOwner()
+        && resource.data.status != 'closed'
+        && validMatchShape(request.resource.data)
+        && !changedKeys().hasAny(['createdBy', 'createdAt'])
+        && request.resource.data.handsPlayed >= resource.data.handsPlayed
+        && (request.resource.data.owner == resource.data.owner
+          || request.resource.data.owner in resource.data.memberIds)
+        && addsAtMostOneValidPlayer()
+        && addsOnlyNewPlayersAsMembers()
+        && keepsCurrentHandPointer();
+
+      // A closed match only accepts an ownership transfer, which may take the
+      // former owner off `memberIds` when they don't play.
+      allow update: if isOwner()
+        && resource.data.status == 'closed'
+        && changedKeys().hasOnly(['owner', 'memberIds'])
+        && request.resource.data.owner != resource.data.owner
+        && request.resource.data.owner in resource.data.memberIds
+        && (request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet()
+          || (!(resource.data.owner in resource.data.players)
+            && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([resource.data.owner].toSet())));
+
+      allow update: if isSelfJoin();
+
+      allow delete: if false;
+
+      match /hands/{handId} {
+        function parentMatch() {
+          return get(/databases/$(database)/documents/matches/$(matchId)).data;
+        }
+
+        function isMatchOwner() {
+          return signedIn() && parentMatch().owner == uid();
+        }
+
+        function matchOpen() {
+          return parentMatch().status != 'closed';
+        }
+
+        function isCurrentHand() {
+          return parentMatch().currentHandId == handId;
+        }
+
+        // The match's `currentHandId` once this write is done.
+        function currentHandAfter() {
+          return getAfter(/databases/$(database)/documents/matches/$(matchId)).data.currentHandId;
+        }
+
+        function isActiveUserPlayer() {
+          let players = parentMatch().players;
+          return uid() in players && players[uid()].kind == 'user' && uid() in parentMatch().activePlayerIds;
+        }
+
+        function validHandShape(data) {
+          return data.keys().hasOnly(['index', 'cardsPerHand', 'leadPlayer', 'playerTurn', 'players', 'entries', 'bidSum', 'createdAt', 'closedAt'])
+            && data.index is int && data.index >= 0
+            && data.cardsPerHand is int && data.cardsPerHand >= 1 && data.cardsPerHand <= 40
+            && data.leadPlayer in data.players
+            && (data.playerTurn == null || data.playerTurn in data.players)
+            && data.players is list
+            && data.players.size() >= 1
+            && data.players.size() <= 20
+            && data.entries is map
+            && data.bidSum is int
+            && data.bidSum >= 0;
+        }
+
+        // The position of `id` among the `n` players of a hand, or -1. Unrolled:
+        // the rules language has no loops, and a hand has at most 20 players.
+        function seatOf(players, n, id) {
+          return n > 0 && players[0] == id ? 0 : n > 1 && players[1] == id ? 1 : n > 2 && players[2] == id ? 2 : n > 3 && players[3] == id ? 3 : n > 4 && players[4] == id ? 4 : n > 5 && players[5] == id ? 5 : n > 6 && players[6] == id ? 6 : n > 7 && players[7] == id ? 7 : n > 8 && players[8] == id ? 8 : n > 9 && players[9] == id ? 9 : n > 10 && players[10] == id ? 10 : n > 11 && players[11] == id ? 11 : n > 12 && players[12] == id ? 12 : n > 13 && players[13] == id ? 13 : n > 14 && players[14] == id ? 14 : n > 15 && players[15] == id ? 15 : n > 16 && players[16] == id ? 16 : n > 17 && players[17] == id ? 17 : n > 18 && players[18] == id ? 18 : n > 19 && players[19] == id ? 19 : -1;
+        }
+
+        // Whose turn comes after the player at `from`: the next one round the table
+        // who has not bid yet, or null once everyone has (docs/requirements.md).
+        function nextToBid(players, entries, n, from) {
+          return entries[players[(from + 1) % n]].bid == null ? players[(from + 1) % n]
+            : entries[players[(from + 2) % n]].bid == null ? players[(from + 2) % n]
+            : entries[players[(from + 3) % n]].bid == null ? players[(from + 3) % n]
+            : entries[players[(from + 4) % n]].bid == null ? players[(from + 4) % n]
+            : entries[players[(from + 5) % n]].bid == null ? players[(from + 5) % n]
+            : entries[players[(from + 6) % n]].bid == null ? players[(from + 6) % n]
+            : entries[players[(from + 7) % n]].bid == null ? players[(from + 7) % n]
+            : entries[players[(from + 8) % n]].bid == null ? players[(from + 8) % n]
+            : entries[players[(from + 9) % n]].bid == null ? players[(from + 9) % n]
+            : entries[players[(from + 10) % n]].bid == null ? players[(from + 10) % n]
+            : entries[players[(from + 11) % n]].bid == null ? players[(from + 11) % n]
+            : entries[players[(from + 12) % n]].bid == null ? players[(from + 12) % n]
+            : entries[players[(from + 13) % n]].bid == null ? players[(from + 13) % n]
+            : entries[players[(from + 14) % n]].bid == null ? players[(from + 14) % n]
+            : entries[players[(from + 15) % n]].bid == null ? players[(from + 15) % n]
+            : entries[players[(from + 16) % n]].bid == null ? players[(from + 16) % n]
+            : entries[players[(from + 17) % n]].bid == null ? players[(from + 17) % n]
+            : entries[players[(from + 18) % n]].bid == null ? players[(from + 18) % n]
+            : entries[players[(from + 19) % n]].bid == null ? players[(from + 19) % n]
+            : null;
+        }
+
+        // The bids respect the match's bid sum rule (docs/rules.md). `bidSum` is
+        // kept on the hand because the rules can't add up the entries: under
+        // `mustEqual` the bids never pass the tricks and end equal to them; under
+        // `mustNotEqual` they don't end equal to them. `complete` says whether this
+        // was the last bid.
+        function bidSumRuleHolds(data, rule, complete) {
+          return rule == 'free'
+            || (rule == 'mustEqual'
+              && (data.bidSum == data.cardsPerHand || (data.bidSum < data.cardsPerHand && !complete)))
+            || (rule == 'mustNotEqual' && (!complete || data.bidSum != data.cardsPerHand));
+        }
+
+        // Only this player's entry changed, and only the given field of it.
+        function onlyOwnEntryField(field, other) {
+          let before = resource.data.entries[uid()];
+          let after = request.resource.data.entries[uid()];
+          return request.resource.data.entries.diff(resource.data.entries).affectedKeys().hasOnly([uid()])
+            && after.keys().hasOnly(['bid', 'tricksWon'])
+            && after[other] == before[other]
+            && before[field] == null
+            && after[field] is int
+            && after[field] >= 0
+            && after[field] <= resource.data.cardsPerHand;
+        }
+
+        // A user player places their own bid on their turn, adds it to `bidSum`, and
+        // passes the turn to the next player round the table who has not bid yet, or
+        // to nobody once every player has bid.
+        function isOwnBid() {
+          let next = request.resource.data.playerTurn;
+          let players = resource.data.players;
+          return signedIn()
+            && parentMatch().status == 'bidding'
+            && isCurrentHand()
+            && isActiveUserPlayer()
+            && resource.data.playerTurn == uid()
+            && changedKeys().hasOnly(['entries', 'playerTurn', 'bidSum'])
+            && onlyOwnEntryField('bid', 'tricksWon')
+            && request.resource.data.bidSum == resource.data.bidSum + request.resource.data.entries[uid()].bid
+            && next == nextToBid(players, request.resource.data.entries, players.size(), seatOf(players, players.size(), uid()))
+            && bidSumRuleHolds(request.resource.data, parentMatch().settings.bidSumRule, next == null);
+        }
+
+        // A user player reports their own tricks won while the hand is being scored.
+        function isOwnReport() {
+          return signedIn()
+            && parentMatch().status == 'scoring'
+            && isCurrentHand()
+            && isActiveUserPlayer()
+            && uid() in resource.data.players
+            && changedKeys().hasOnly(['entries'])
+            && onlyOwnEntryField('tricksWon', 'bid');
+        }
+
+        allow read: if true;
+
+        // A hand is dealt only when none is open, and becomes the current one in
+        // the same write.
+        allow create: if isMatchOwner()
+          && matchOpen()
+          && parentMatch().currentHandId == null
+          && currentHandAfter() == handId
+          && request.resource.data.index == parentMatch().handsPlayed
+          && validHandShape(request.resource.data)
+          && request.resource.data.closedAt == null
+          && request.resource.data.bidSum == 0
+          && request.resource.data.createdAt == request.time;
+
+        // The owner corrects any hand of an open match. Only the current hand is
+        // closed, clearing the match's `currentHandId` in the same write, and a
+        // closed hand stays closed.
+        allow update: if isMatchOwner() && matchOpen() && validHandShape(request.resource.data)
+          && !changedKeys().hasAny(['createdAt', 'index'])
+          && (request.resource.data.closedAt == resource.data.closedAt
+            || (resource.data.closedAt == null
+              && request.resource.data.closedAt == request.time
+              && isCurrentHand()
+              && currentHandAfter() == null));
+
+        allow update: if isOwnBid() || isOwnReport();
+
+        // An open hand dealt by mistake is discarded; when it is the current one,
+        // the match stops pointing at it in the same write.
+        allow delete: if isMatchOwner() && matchOpen() && resource.data.closedAt == null
+          && (!isCurrentHand() || currentHandAfter() == null);
+      }
+    }
+  }
+}

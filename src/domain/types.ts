@@ -1,0 +1,117 @@
+/**
+ * Domain entities, named after the glossary (docs/glossary.md). Pure data: no
+ * Firebase types, no React.
+ */
+
+export const MatchStatus = {
+  PLAYERS_JOINING: 'players joining',
+  AWAITING: 'awaiting',
+  BIDDING: 'bidding',
+  PLAYING: 'playing',
+  SCORING: 'scoring',
+  CLOSED: 'closed',
+} as const;
+
+export type MatchStatus = (typeof MatchStatus)[keyof typeof MatchStatus];
+
+export const MATCH_STATUSES: readonly MatchStatus[] = Object.values(MatchStatus);
+
+export const BidSumRule = {
+  FREE: 'free',
+  MUST_EQUAL: 'mustEqual',
+  MUST_NOT_EQUAL: 'mustNotEqual',
+} as const;
+
+export type BidSumRule = (typeof BidSumRule)[keyof typeof BidSumRule];
+
+export type PlayerKind = 'guest' | 'user';
+
+export interface MatchSettings {
+  bidSumRule: BidSumRule;
+  cardsSequence: number[];
+  lateJoinStartingScore: number;
+  zeroBidScores: boolean;
+}
+
+export interface MatchPlayer {
+  /**
+   * `false` once the player left the match. Their past hands still count.
+   */
+  active: boolean;
+  id: string;
+  joinedAt: Date;
+  kind: PlayerKind;
+  name: string;
+  photoURL: null | string;
+  /**
+   * Position at the table, from 1. Bidding goes clockwise in seat order.
+   */
+  seat: number;
+  startingScore: number;
+  /**
+   * Set for `user` players only. For them, `id === userId`.
+   */
+  userId: null | string;
+}
+
+export interface Match {
+  createdAt: Date;
+  createdBy: string;
+  currentHandId: null | string;
+  /**
+   * How many hands were closed. A player who joins once it is above 0 is a late
+   * joiner.
+   */
+  handsPlayed: number;
+  id: string;
+  /**
+   * The highest seat ever given. The next player to join takes the seat after
+   * it, so two players never share a seat.
+   */
+  lastSeat: number;
+  /**
+   * The user ids of the owner and of every `user` player.
+   */
+  memberIds: string[];
+  name: string;
+  owner: string;
+  /**
+   * Every player who ever took part, sorted by seat.
+   */
+  players: MatchPlayer[];
+  settings: MatchSettings;
+  status: MatchStatus;
+}
+
+/**
+ * One player's record in a hand: `a` and `g` in the rules. `null` until
+ * submitted.
+ */
+export interface HandEntry {
+  bid: null | number;
+  tricksWon: null | number;
+}
+
+export interface Hand {
+  cardsPerHand: number;
+  closedAt: Date | null;
+  createdAt: Date;
+  entries: Record<string, HandEntry>;
+  id: string;
+  /**
+   * 0 for the first hand of the match.
+   */
+  index: number;
+  leadPlayer: string;
+  /**
+   * The ids of the players dealt into this hand, in seat order.
+   */
+  players: string[];
+  playerTurn: null | string;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  photoURL: null | string;
+}

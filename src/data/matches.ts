@@ -1,0 +1,679 @@
+import {
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteField,
+  doc,
+  type DocumentData,
+  type FirestoreError,
+  getDocs,
+  increment,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  type Transaction,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+
+import {
+  allBidsPlaced,
+  allowedBids,
+  bidsProblem,
+  bidSum,
+  isValidBid,
+  nextPlayerTurn,
+} from '~/domain/bidding';
+import { activePlayers, hasRoomForPlayer, joiningScore } from '~/domain/players';
+import { isValidTricks, scoringProblem } from '~/domain/reporting';
+import { MAX_NAME_LENGTH, MAX_PLAYERS } from '~/domain/settings';
+import {
+  type Hand,
+  type HandEntry,
+  type Match,
+  type MatchPlayer,
+  type MatchSettings,
+  MatchStatus,
+  type User,
+} from '~/domain/types';
+
+import { handFromDoc, matchFromDoc, playerToDoc } from './converters';
+import { db } from './firebase';
+
+/**
+ * Reads and writes matches. Writes touch only the fields that change, and a
+ * transition that changes several fields is written in one transaction, which
+ * also checks that it still applies to the current hand.
+ */
+
+type Unsubscribe = () => void;
+
+const matchesRef = () => collection(db, 'matches');
+const matchRef = (matchId: string) => doc(db, 'matches', matchId);
+const handsRef = (matchId: string) => collection(db, 'matches', matchId, 'hands');
+const handRef = (matchId: string, handId: string) => doc(db, 'matches', matchId, 'hands', handId);
+
+export interface Snapshot<T> {
+  data: T;
+  /**
+   * True while the data comes from the device cache, not yet confirmed by the
+   * server.
+   */
+  fromCache: boolean;
+}
+
+export function subscribeMatch(
+  matchId: string,
+  onNext: (snapshot: Snapshot<Match | null>) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    matchRef(matchId),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      onNext({
+        data: snapshot.exists() ? matchFromDoc(snapshot.id, snapshot.data()) : null,
+        fromCache: snapshot.metadata.fromCache,
+      });
+    },
+    onError,
+  );
+}
+
+export function subscribeHands(
+  matchId: string,
+  onNext: (hands: Hand[]) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(handsRef(matchId), orderBy('index')),
+    (snapshot) => onNext(snapshot.docs.map((handDoc) => handFromDoc(handDoc.id, handDoc.data()))),
+    onError,
+  );
+}
+
+/**
+ * The matches a user owns or plays in, newest first.
+ */
+export function subscribeMyMatches(
+  userId: string,
+  onNext: (matches: Match[]) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(
+      matchesRef(),
+      where('memberIds', 'array-contains', userId),
+      orderBy('createdAt', 'desc'),
+      limit(50),
+    ),
+    (snapshot) =>
+      onNext(snapshot.docs.map((matchDoc) => matchFromDoc(matchDoc.id, matchDoc.data()))),
+    onError,
+  );
+}
+
+/**
+ * A user's player record. Their account name is cut to `MAX_NAME_LENGTH`, the
+ * longest name the security rules accept.
+ */
+function userPlayerDoc(user: User, seat: number, startingScore: number): DocumentData {
+  return playerToDoc(
+    {
+      kind: 'user',
+      name: user.name.trim().slice(0, MAX_NAME_LENGTH).trim(),
+      userId: user.id,
+      photoURL: user.photoURL,
+      seat,
+      startingScore,
+    },
+    serverTimestamp(),
+  );
+}
+
+export interface NewMatch {
+  name: string;
+  /**
+   * Whether the owner also plays, taking the first seat.
+   */
+  ownerPlays: boolean;
+  settings: MatchSettings;
+}
+
+export async function createMatch(
+  owner: User,
+  { name, settings, ownerPlays }: NewMatch,
+): Promise<string> {
+  const ref = doc(matchesRef());
+
+  await setDoc(ref, {
+    name: name.trim(),
+    owner: owner.id,
+    createdBy: owner.id,
+    createdAt: serverTimestamp(),
+    status: MatchStatus.PLAYERS_JOINING,
+    settings,
+    players: ownerPlays ? { [owner.id]: userPlayerDoc(owner, 1, 0) } : {},
+    memberIds: [owner.id],
+    currentHandId: null,
+    handsPlayed: 0,
+    activePlayerIds: ownerPlays ? [owner.id] : [],
+    lastSeat: ownerPlays ? 1 : 0,
+  });
+
+  return ref.id;
+}
+
+/**
+ * Thrown when a player would be the 21st at the table.
+ */
+export class MatchFullError extends Error {
+  public constructor() {
+    super(`A match has at most ${MAX_PLAYERS} players.`);
+    this.name = 'MatchFullError';
+  }
+}
+
+/**
+ * Adds a player in the next free seat, read from the server, so two players
+ * added at once never share a seat and the table never passes `MAX_PLAYERS`.
+ * Adding a player who is already in the match changes nothing.
+ */
+async function addPlayerInTransaction(
+  matchId: string,
+  build: (seat: number, match: Match) => DocumentData,
+  playerId: string,
+  memberId?: string,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(matchRef(matchId));
+    const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
+
+    if (match.players.some((player) => player.id === playerId)) {
+      return;
+    }
+
+    if (!hasRoomForPlayer(match)) {
+      throw new MatchFullError();
+    }
+
+    const seat = match.lastSeat + 1;
+    const changes: DocumentData = {
+      [`players.${playerId}`]: build(seat, match),
+      activePlayerIds: arrayUnion(playerId),
+      lastSeat: seat,
+    };
+
+    if (memberId) {
+      changes.memberIds = arrayUnion(memberId);
+    }
+
+    transaction.update(matchRef(matchId), changes);
+  });
+}
+
+/**
+ * Adds the signed-in user as a player, with the starting score the security
+ * rules require, read from the match as it is now.
+ */
+export async function joinMatch(match: Match, user: User): Promise<void> {
+  await addPlayerInTransaction(
+    match.id,
+    (seat, current) => userPlayerDoc(user, seat, joiningScore(current)),
+    user.id,
+    user.id,
+  );
+}
+
+export async function addGuest(match: Match, name: string, startingScore: number): Promise<void> {
+  const id = doc(collection(db, 'ids')).id;
+
+  await addPlayerInTransaction(
+    match.id,
+    (seat) =>
+      playerToDoc(
+        {
+          kind: 'guest',
+          name: name.trim(),
+          userId: null,
+          photoURL: null,
+          seat,
+          startingScore,
+        },
+        serverTimestamp(),
+      ),
+    id,
+  );
+}
+
+export async function renamePlayer(matchId: string, playerId: string, name: string): Promise<void> {
+  await updateDoc(matchRef(matchId), { [`players.${playerId}.name`]: name.trim() });
+}
+
+/**
+ * Whether a player was dealt into any hand of the match.
+ */
+async function wasDealtIn(matchId: string, playerId: string): Promise<boolean> {
+  const hands = await getDocs(
+    query(handsRef(matchId), where('players', 'array-contains', playerId), limit(1)),
+  );
+
+  return !hands.empty;
+}
+
+/**
+ * Removes a player. One who was dealt into a hand, as the hands stored say,
+ * stays on the scoreboard, marked as having left, so past hands still add up.
+ * The match is read again in a transaction, so two removals at once count the
+ * player only once; a hand dealt since the hands were read keeps the record.
+ */
+export async function removePlayer(match: Match, player: MatchPlayer): Promise<void> {
+  const dealtIn = await wasDealtIn(match.id, player.id);
+
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(matchRef(match.id));
+    const current = matchFromDoc(snapshot.id, snapshot.data() ?? {});
+    const stored = current.players.find((candidate) => candidate.id === player.id);
+    const keepRecord =
+      dealtIn || current.currentHandId !== null || current.handsPlayed !== match.handsPlayed;
+
+    if (!stored || (keepRecord && !stored.active)) {
+      return;
+    }
+
+    const changes: DocumentData = { activePlayerIds: arrayRemove(stored.id) };
+
+    if (!keepRecord) {
+      changes[`players.${stored.id}`] = deleteField();
+    }
+
+    if (!keepRecord && stored.userId && stored.userId !== current.owner) {
+      changes.memberIds = arrayRemove(stored.userId);
+    }
+
+    transaction.update(matchRef(match.id), changes);
+  });
+}
+
+/**
+ * Brings back a player who left, if the table has room for them.
+ */
+export async function rejoinPlayer(matchId: string, playerId: string): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(matchRef(matchId));
+    const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
+    const player = match.players.find((candidate) => candidate.id === playerId);
+
+    if (!player || player.active) {
+      return;
+    }
+
+    if (!hasRoomForPlayer(match)) {
+      throw new MatchFullError();
+    }
+
+    transaction.update(matchRef(matchId), { activePlayerIds: arrayUnion(playerId) });
+  });
+}
+
+/**
+ * Saves the seats of every player, after the owner reorders the table.
+ */
+export async function saveSeats(matchId: string, players: readonly MatchPlayer[]): Promise<void> {
+  const changes: DocumentData = {};
+
+  for (const player of players) {
+    changes[`players.${player.id}.seat`] = player.seat;
+  }
+
+  await updateDoc(matchRef(matchId), changes);
+}
+
+export async function updateMatchDetails(
+  matchId: string,
+  details: Partial<{ name: string; settings: MatchSettings }>,
+): Promise<void> {
+  await updateDoc(matchRef(matchId), details);
+}
+
+export async function setStatus(matchId: string, status: MatchStatus): Promise<void> {
+  await updateDoc(matchRef(matchId), { status });
+}
+
+/**
+ * Hands the match to another member. A former owner who doesn't play leaves
+ * `memberIds`, so the match leaves their list.
+ */
+export async function transferOwnership(matchId: string, newOwnerId: string): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+    const changes: DocumentData = { owner: newOwnerId };
+    const formerOwnerPlays = match.players.some(
+      (player) => player.kind === 'user' && player.userId === match.owner,
+    );
+
+    if (match.owner !== newOwnerId && !formerOwnerPlays) {
+      changes.memberIds = arrayRemove(match.owner);
+    }
+
+    transaction.update(matchRef(matchId), changes);
+  });
+}
+
+export interface NewHand {
+  cardsPerHand: number;
+  index: number;
+  leadPlayer: string;
+  /**
+   * The ids of the players dealt in, in seat order.
+   */
+  players: string[];
+}
+
+/**
+ * Thrown when a bid or result is out of range, or breaks the bid sum rule.
+ */
+export class InvalidRecordError extends Error {
+  public constructor(message = 'The record is not valid for this hand.') {
+    super(message);
+    this.name = 'InvalidRecordError';
+  }
+}
+
+/**
+ * Thrown when a write is based on a hand that is no longer the match's current
+ * one, or on records that changed meanwhile.
+ */
+export class StaleHandError extends Error {
+  public constructor(message = 'The hand changed in the meantime.') {
+    super(message);
+    this.name = 'StaleHandError';
+  }
+}
+
+async function currentMatchIn(transaction: Transaction, matchId: string): Promise<Match> {
+  const snapshot = await transaction.get(matchRef(matchId));
+
+  return matchFromDoc(snapshot.id, snapshot.data() ?? {});
+}
+
+async function handIn(transaction: Transaction, matchId: string, handId: string): Promise<Hand> {
+  const snapshot = await transaction.get(handRef(matchId, handId));
+
+  if (!snapshot.exists()) {
+    throw new StaleHandError();
+  }
+
+  return handFromDoc(snapshot.id, snapshot.data());
+}
+
+/**
+ * The match and its hand `handId`, read in the transaction, which must still be
+ * the match's current hand.
+ */
+async function currentHandIn(
+  transaction: Transaction,
+  matchId: string,
+  handId: string,
+): Promise<{ hand: Hand; match: Match }> {
+  const match = await currentMatchIn(transaction, matchId);
+
+  if (match.currentHandId !== handId) {
+    throw new StaleHandError();
+  }
+
+  return { match, hand: await handIn(transaction, matchId, handId) };
+}
+
+/**
+ * Deals a hand and opens its bidding, with the lead player's turn. Fails when a
+ * hand is already in progress, or when the deal was prepared from an older view
+ * of the match: another hand was closed since (`index`), or the players at the
+ * table changed. Two devices can't deal at once, and a late deal can't repeat a
+ * hand or deal in someone who left.
+ */
+export async function startHand(matchId: string, hand: NewHand): Promise<void> {
+  const ref = doc(handsRef(matchId));
+  const entries: Record<string, HandEntry> = {};
+
+  for (const playerId of hand.players) {
+    entries[playerId] = { bid: null, tricksWon: null };
+  }
+
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+
+    if (match.currentHandId !== null) {
+      throw new StaleHandError('A hand is already in progress.');
+    }
+
+    const table = activePlayers(match.players).map((player) => player.id);
+
+    if (
+      hand.index !== match.handsPlayed
+      || table.length !== hand.players.length
+      || table.some((playerId, seat) => hand.players[seat] !== playerId)
+    ) {
+      throw new StaleHandError('The match changed in the meantime.');
+    }
+
+    transaction.set(ref, {
+      index: hand.index,
+      cardsPerHand: hand.cardsPerHand,
+      leadPlayer: hand.leadPlayer,
+      playerTurn: hand.leadPlayer,
+      players: hand.players,
+      entries,
+      bidSum: 0,
+      createdAt: serverTimestamp(),
+      closedAt: null,
+    });
+    transaction.update(matchRef(matchId), { status: MatchStatus.BIDDING, currentHandId: ref.id });
+  });
+}
+
+/**
+ * Records a bid. When it is the bid of the player whose turn it is, it must
+ * follow the bid sum rule and the turn passes on in the same write; otherwise
+ * (the owner recording out of turn) the turn stays where it is. The hand's
+ * `bidSum`, which the security rules check, is updated with it.
+ */
+export async function placeBid(
+  matchId: string,
+  handId: string,
+  playerId: string,
+  bid: number,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const { match, hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (match.status !== MatchStatus.BIDDING) {
+      throw new StaleHandError('The bidding is over.');
+    }
+
+    const inTurn = hand.playerTurn === playerId || hand.playerTurn === null;
+
+    if (
+      !hand.players.includes(playerId)
+      || !isValidBid(hand, bid)
+      || (inTurn && !allowedBids(hand, match.settings, playerId).includes(bid))
+    ) {
+      throw new InvalidRecordError();
+    }
+
+    const entry = hand.entries[playerId];
+    const updated = {
+      ...hand,
+      entries: { ...hand.entries, [playerId]: { bid, tricksWon: entry?.tricksWon ?? null } },
+    };
+    const changes: DocumentData = {
+      [`entries.${playerId}.bid`]: bid,
+      bidSum: bidSum(updated),
+    };
+
+    if (inTurn) {
+      changes.playerTurn = nextPlayerTurn(updated, playerId);
+    }
+
+    transaction.update(handRef(matchId, handId), changes);
+  });
+}
+
+/**
+ * Gives a player the turn while the hand is in bidding. Their bid, if any, is
+ * cleared so they can bid again.
+ */
+export async function givePlayerTurn(
+  matchId: string,
+  handId: string,
+  playerId: string,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const { match, hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (match.status !== MatchStatus.BIDDING) {
+      throw new StaleHandError('The bidding is over.');
+    }
+
+    transaction.update(handRef(matchId, handId), {
+      playerTurn: playerId,
+      [`entries.${playerId}.bid`]: null,
+      bidSum: bidSum(hand, playerId),
+    });
+  });
+}
+
+/**
+ * Ends the bidding. The bids are checked again as stored, so a bid cleared or
+ * corrected meanwhile can't start the play with missing bids or bids that break
+ * the bid sum rule.
+ */
+export async function startPlaying(matchId: string, handId: string): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const { match, hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (match.status !== MatchStatus.BIDDING || bidsProblem(hand, match.settings) !== null) {
+      throw new StaleHandError('The bids changed in the meantime.');
+    }
+
+    transaction.update(handRef(matchId, handId), { playerTurn: null });
+    transaction.update(matchRef(matchId), { status: MatchStatus.PLAYING });
+  });
+}
+
+/**
+ * Records a player's tricks won in the current hand, or clears them with
+ * `null`.
+ */
+export async function reportTricks(
+  matchId: string,
+  handId: string,
+  playerId: string,
+  tricksWon: null | number,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const { hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (
+      !hand.players.includes(playerId)
+      || (tricksWon !== null && !isValidTricks(hand, tricksWon))
+    ) {
+      throw new InvalidRecordError();
+    }
+
+    transaction.update(handRef(matchId, handId), { [`entries.${playerId}.tricksWon`]: tricksWon });
+  });
+}
+
+/**
+ * The owner's correction of records in a hand, current or past, in one write.
+ * The hand is read again in a transaction and checked as it will be stored:
+ * every record in range and, for a closed hand, every bid and result present
+ * and the tricks adding up, so the scoreboard never counts a broken hand.
+ */
+export async function correctEntries(
+  matchId: string,
+  handId: string,
+  entries: Record<string, HandEntry>,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const hand = await handIn(transaction, matchId, handId);
+    const corrected = { ...hand, entries: { ...hand.entries } };
+    const changes: DocumentData = {};
+
+    for (const [playerId, entry] of Object.entries(entries)) {
+      if (
+        !hand.players.includes(playerId)
+        || (entry.bid !== null && !isValidBid(hand, entry.bid))
+        || (entry.tricksWon !== null && !isValidTricks(hand, entry.tricksWon))
+      ) {
+        throw new InvalidRecordError();
+      }
+
+      corrected.entries[playerId] = { bid: entry.bid, tricksWon: entry.tricksWon };
+      changes[`entries.${playerId}`] = { bid: entry.bid, tricksWon: entry.tricksWon };
+    }
+
+    if (
+      hand.closedAt !== null
+      && (!allBidsPlaced(corrected) || scoringProblem(corrected) !== null)
+    ) {
+      throw new InvalidRecordError('A closed hand needs every bid and result, adding up.');
+    }
+
+    changes.bidSum = bidSum(corrected);
+    transaction.update(handRef(matchId, handId), changes);
+  });
+}
+
+/**
+ * Closes the current hand, so it counts on the scoreboard, and moves the match
+ * on. The records are checked again as stored, so a correction made meanwhile
+ * can't close the hand with incomplete or inconsistent results.
+ */
+export async function closeHand(
+  matchId: string,
+  handId: string,
+  nextStatus: MatchStatus,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const { hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (!allBidsPlaced(hand) || scoringProblem(hand) !== null) {
+      throw new StaleHandError('The hand results changed in the meantime.');
+    }
+
+    transaction.update(handRef(matchId, handId), {
+      closedAt: serverTimestamp(),
+      playerTurn: null,
+    });
+    transaction.update(matchRef(matchId), {
+      status: nextStatus,
+      currentHandId: null,
+      handsPlayed: increment(1),
+    });
+  });
+}
+
+/**
+ * Discards the hand in progress, for a hand dealt by mistake.
+ */
+export async function cancelHand(matchId: string, handId: string): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    await currentHandIn(transaction, matchId, handId);
+    transaction.delete(handRef(matchId, handId));
+    transaction.update(matchRef(matchId), { status: MatchStatus.AWAITING, currentHandId: null });
+  });
+}
+
+/**
+ * Closes the joining phase: the match is in progress and the automatic cards
+ * sequence is fixed.
+ */
+export async function startMatch(matchId: string, settings: MatchSettings): Promise<void> {
+  await updateDoc(matchRef(matchId), { status: MatchStatus.AWAITING, settings });
+}
