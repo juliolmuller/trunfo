@@ -6,6 +6,7 @@ import {
   doc,
   type DocumentData,
   type FirestoreError,
+  getDocs,
   increment,
   limit,
   onSnapshot,
@@ -19,9 +20,16 @@ import {
   where,
 } from 'firebase/firestore';
 
-import { nextPlayerTurn } from '~/domain/bidding';
+import {
+  allBidsPlaced,
+  allowedBids,
+  bidsProblem,
+  bidSum,
+  isValidBid,
+  nextPlayerTurn,
+} from '~/domain/bidding';
 import { hasRoomForPlayer, joiningScore } from '~/domain/players';
-import { scoringProblem } from '~/domain/reporting';
+import { isValidTricks, scoringProblem } from '~/domain/reporting';
 import { MAX_PLAYERS } from '~/domain/settings';
 import {
   type Hand,
@@ -170,6 +178,7 @@ export class MatchFullError extends Error {
 /**
  * Adds a player in the next free seat, read from the server, so two players
  * added at once never share a seat and the table never passes `MAX_PLAYERS`.
+ * Adding a player who is already in the match changes nothing.
  */
 async function addPlayerInTransaction(
   matchId: string,
@@ -180,6 +189,10 @@ async function addPlayerInTransaction(
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(matchId));
     const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
+
+    if (match.players.some((player) => player.id === playerId)) {
+      return;
+    }
 
     if (!hasRoomForPlayer(match)) {
       throw new MatchFullError();
@@ -240,25 +253,37 @@ export async function renamePlayer(matchId: string, playerId: string, name: stri
 }
 
 /**
- * Removes a player. One who was already dealt into a hand stays on the
- * scoreboard, marked as having left, so past hands still add up. The player is
- * read again in a transaction, so two removals at once count them only once.
+ * Whether a player was dealt into any hand of the match.
  */
-export async function removePlayer(
-  match: Match,
-  player: MatchPlayer,
-  wasDealtIn: boolean,
-): Promise<void> {
+async function wasDealtIn(matchId: string, playerId: string): Promise<boolean> {
+  const hands = await getDocs(
+    query(handsRef(matchId), where('players', 'array-contains', playerId), limit(1)),
+  );
+
+  return !hands.empty;
+}
+
+/**
+ * Removes a player. One who was dealt into a hand, as the hands stored say,
+ * stays on the scoreboard, marked as having left, so past hands still add up.
+ * The match is read again in a transaction, so two removals at once count the
+ * player only once; a hand dealt since the hands were read keeps the record.
+ */
+export async function removePlayer(match: Match, player: MatchPlayer): Promise<void> {
+  const dealtIn = await wasDealtIn(match.id, player.id);
+
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(match.id));
     const current = matchFromDoc(snapshot.id, snapshot.data() ?? {});
     const stored = current.players.find((candidate) => candidate.id === player.id);
+    const keepRecord =
+      dealtIn || current.currentHandId !== null || current.handsPlayed !== match.handsPlayed;
 
-    if (!stored || (wasDealtIn && !stored.active)) {
+    if (!stored || (keepRecord && !stored.active)) {
       return;
     }
 
-    const changes: DocumentData = wasDealtIn
+    const changes: DocumentData = keepRecord
       ? { [`players.${stored.id}.active`]: false }
       : { [`players.${stored.id}`]: deleteField() };
 
@@ -266,7 +291,7 @@ export async function removePlayer(
       changes.activePlayerCount = increment(-1);
     }
 
-    if (!wasDealtIn && stored.userId && stored.userId !== current.owner) {
+    if (!keepRecord && stored.userId && stored.userId !== current.owner) {
       changes.memberIds = arrayRemove(stored.userId);
     }
 
@@ -322,8 +347,24 @@ export async function setStatus(matchId: string, status: MatchStatus): Promise<v
   await updateDoc(matchRef(matchId), { status });
 }
 
+/**
+ * Hands the match to another member. A former owner who doesn't play leaves
+ * `memberIds`, so the match leaves their list.
+ */
 export async function transferOwnership(matchId: string, newOwnerId: string): Promise<void> {
-  await updateDoc(matchRef(matchId), { owner: newOwnerId });
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+    const changes: DocumentData = { owner: newOwnerId };
+    const formerOwnerPlays = match.players.some(
+      (player) => player.kind === 'user' && player.userId === match.owner,
+    );
+
+    if (match.owner !== newOwnerId && !formerOwnerPlays) {
+      changes.memberIds = arrayRemove(match.owner);
+    }
+
+    transaction.update(matchRef(matchId), changes);
+  });
 }
 
 export interface NewHand {
@@ -334,6 +375,16 @@ export interface NewHand {
    * The ids of the players dealt in, in seat order.
    */
   players: string[];
+}
+
+/**
+ * Thrown when a bid or result is out of range, or breaks the bid sum rule.
+ */
+export class InvalidRecordError extends Error {
+  public constructor(message = 'The record is not valid for this hand.') {
+    super(message);
+    this.name = 'InvalidRecordError';
+  }
 }
 
 /**
@@ -353,17 +404,7 @@ async function currentMatchIn(transaction: Transaction, matchId: string): Promis
   return matchFromDoc(snapshot.id, snapshot.data() ?? {});
 }
 
-async function currentHandIn(
-  transaction: Transaction,
-  matchId: string,
-  handId: string,
-): Promise<Hand> {
-  const match = await currentMatchIn(transaction, matchId);
-
-  if (match.currentHandId !== handId) {
-    throw new StaleHandError();
-  }
-
+async function handIn(transaction: Transaction, matchId: string, handId: string): Promise<Hand> {
   const snapshot = await transaction.get(handRef(matchId, handId));
 
   if (!snapshot.exists()) {
@@ -371,6 +412,24 @@ async function currentHandIn(
   }
 
   return handFromDoc(snapshot.id, snapshot.data());
+}
+
+/**
+ * The match and its hand `handId`, read in the transaction, which must still be
+ * the match's current hand.
+ */
+async function currentHandIn(
+  transaction: Transaction,
+  matchId: string,
+  handId: string,
+): Promise<{ hand: Hand; match: Match }> {
+  const match = await currentMatchIn(transaction, matchId);
+
+  if (match.currentHandId !== handId) {
+    throw new StaleHandError();
+  }
+
+  return { match, hand: await handIn(transaction, matchId, handId) };
 }
 
 /**
@@ -399,6 +458,7 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
       playerTurn: hand.leadPlayer,
       players: hand.players,
       entries,
+      bidSum: 0,
       createdAt: serverTimestamp(),
       closedAt: null,
     });
@@ -407,9 +467,10 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
 }
 
 /**
- * Records a bid. When it is the bid of the player whose turn it is, the turn
- * passes on in the same write; otherwise (the owner recording out of turn) the
- * turn stays where it is.
+ * Records a bid. When it is the bid of the player whose turn it is, it must
+ * follow the bid sum rule and the turn passes on in the same write; otherwise
+ * (the owner recording out of turn) the turn stays where it is. The hand's
+ * `bidSum`, which the security rules check, is updated with it.
  */
 export async function placeBid(
   matchId: string,
@@ -418,16 +479,28 @@ export async function placeBid(
   bid: number,
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
-    const hand = await currentHandIn(transaction, matchId, handId);
-    const changes: DocumentData = { [`entries.${playerId}.bid`]: bid };
+    const { match, hand } = await currentHandIn(transaction, matchId, handId);
+    const inTurn = hand.playerTurn === playerId || hand.playerTurn === null;
 
-    if (hand.playerTurn === playerId || hand.playerTurn === null) {
-      const entry = hand.entries[playerId];
-      const updated = {
-        ...hand,
-        entries: { ...hand.entries, [playerId]: { bid, tricksWon: entry?.tricksWon ?? null } },
-      };
+    if (
+      !hand.players.includes(playerId)
+      || !isValidBid(hand, bid)
+      || (inTurn && !allowedBids(hand, match.settings, playerId).includes(bid))
+    ) {
+      throw new InvalidRecordError();
+    }
 
+    const entry = hand.entries[playerId];
+    const updated = {
+      ...hand,
+      entries: { ...hand.entries, [playerId]: { bid, tricksWon: entry?.tricksWon ?? null } },
+    };
+    const changes: DocumentData = {
+      [`entries.${playerId}.bid`]: bid,
+      bidSum: bidSum(updated),
+    };
+
+    if (inTurn) {
       changes.playerTurn = nextPlayerTurn(updated, playerId);
     }
 
@@ -443,44 +516,98 @@ export async function givePlayerTurn(
   handId: string,
   playerId: string,
 ): Promise<void> {
-  await updateDoc(handRef(matchId, handId), {
-    playerTurn: playerId,
-    [`entries.${playerId}.bid`]: null,
+  await runTransaction(db, async (transaction) => {
+    const { hand } = await currentHandIn(transaction, matchId, handId);
+
+    transaction.update(handRef(matchId, handId), {
+      playerTurn: playerId,
+      [`entries.${playerId}.bid`]: null,
+      bidSum: bidSum(hand, playerId),
+    });
   });
 }
 
+/**
+ * Ends the bidding. The bids are checked again as stored, so a bid cleared or
+ * corrected meanwhile can't start the play with missing bids or bids that break
+ * the bid sum rule.
+ */
 export async function startPlaying(matchId: string, handId: string): Promise<void> {
   await runTransaction(db, async (transaction) => {
-    await currentHandIn(transaction, matchId, handId);
+    const { match, hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (bidsProblem(hand, match.settings) !== null) {
+      throw new StaleHandError('The bids changed in the meantime.');
+    }
+
     transaction.update(handRef(matchId, handId), { playerTurn: null });
     transaction.update(matchRef(matchId), { status: MatchStatus.PLAYING });
   });
 }
 
+/**
+ * Records a player's tricks won in the current hand, or clears them with
+ * `null`.
+ */
 export async function reportTricks(
   matchId: string,
   handId: string,
   playerId: string,
   tricksWon: null | number,
 ): Promise<void> {
-  await updateDoc(handRef(matchId, handId), { [`entries.${playerId}.tricksWon`]: tricksWon });
+  await runTransaction(db, async (transaction) => {
+    const { hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (
+      !hand.players.includes(playerId)
+      || (tricksWon !== null && !isValidTricks(hand, tricksWon))
+    ) {
+      throw new InvalidRecordError();
+    }
+
+    transaction.update(handRef(matchId, handId), { [`entries.${playerId}.tricksWon`]: tricksWon });
+  });
 }
 
 /**
  * The owner's correction of records in a hand, current or past, in one write.
+ * The hand is read again in a transaction and checked as it will be stored:
+ * every record in range and, for a closed hand, every bid and result present
+ * and the tricks adding up, so the scoreboard never counts a broken hand.
  */
 export async function correctEntries(
   matchId: string,
   handId: string,
   entries: Record<string, HandEntry>,
 ): Promise<void> {
-  const changes: DocumentData = {};
+  await runTransaction(db, async (transaction) => {
+    const hand = await handIn(transaction, matchId, handId);
+    const corrected = { ...hand, entries: { ...hand.entries } };
+    const changes: DocumentData = {};
 
-  for (const [playerId, entry] of Object.entries(entries)) {
-    changes[`entries.${playerId}`] = { bid: entry.bid, tricksWon: entry.tricksWon };
-  }
+    for (const [playerId, entry] of Object.entries(entries)) {
+      if (
+        !hand.players.includes(playerId)
+        || (entry.bid !== null && !isValidBid(hand, entry.bid))
+        || (entry.tricksWon !== null && !isValidTricks(hand, entry.tricksWon))
+      ) {
+        throw new InvalidRecordError();
+      }
 
-  await updateDoc(handRef(matchId, handId), changes);
+      corrected.entries[playerId] = { bid: entry.bid, tricksWon: entry.tricksWon };
+      changes[`entries.${playerId}`] = { bid: entry.bid, tricksWon: entry.tricksWon };
+    }
+
+    if (
+      hand.closedAt !== null
+      && (!allBidsPlaced(corrected) || scoringProblem(corrected) !== null)
+    ) {
+      throw new InvalidRecordError('A closed hand needs every bid and result, adding up.');
+    }
+
+    changes.bidSum = bidSum(corrected);
+    transaction.update(handRef(matchId, handId), changes);
+  });
 }
 
 /**
@@ -494,9 +621,9 @@ export async function closeHand(
   nextStatus: MatchStatus,
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
-    const hand = await currentHandIn(transaction, matchId, handId);
+    const { hand } = await currentHandIn(transaction, matchId, handId);
 
-    if (scoringProblem(hand) !== null) {
+    if (!allBidsPlaced(hand) || scoringProblem(hand) !== null) {
       throw new StaleHandError('The hand results changed in the meantime.');
     }
 

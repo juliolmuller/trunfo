@@ -19,7 +19,8 @@ import {
  * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed,
  * activePlayerCount, lastSeat matches/{matchId}/hands/{handId}: index,
  * cardsPerHand, leadPlayer, playerTurn, players, entries: { [playerId]: { bid,
- * tricksWon } }, createdAt, closedAt.
+ * tricksWon } }, bidSum, createdAt, closedAt. `bidSum` is kept for the security
+ * rules only; the app adds up the bids from `entries`.
  */
 
 function toDate(value: unknown): Date | null {
