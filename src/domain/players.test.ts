@@ -6,6 +6,7 @@ import {
   activePlayers,
   isLastHandOfSequence,
   isLateJoin,
+  joiningScore,
   movePlayer,
   nextLeadPlayer,
   nextSeat,
@@ -60,8 +61,20 @@ describe('isLateJoin', () => {
     expect(isLateJoin(0)).toBe(false);
   });
 
-  it('is true once a hand was dealt', () => {
+  it('is true once a hand was played', () => {
     expect(isLateJoin(1)).toBe(true);
+  });
+});
+
+describe('joiningScore', () => {
+  const settings = { ...buildMatch().settings, lateJoinStartingScore: -10 };
+
+  it('is 0 before the first hand', () => {
+    expect(joiningScore(buildMatch({ handsPlayed: 0, settings }))).toBe(0);
+  });
+
+  it('is the late join starting score once a hand was played', () => {
+    expect(joiningScore(buildMatch({ handsPlayed: 2, settings }))).toBe(-10);
   });
 });
 

@@ -36,6 +36,14 @@ export function isLateJoin(handsPlayed: number): boolean {
 }
 
 /**
+ * The score a player joining now starts with: 0, or `lateJoinStartingScore`
+ * once a hand was played.
+ */
+export function joiningScore(match: Pick<Match, 'handsPlayed' | 'settings'>): number {
+  return isLateJoin(match.handsPlayed) ? match.settings.lateJoinStartingScore : 0;
+}
+
+/**
  * Moves a player one seat up (`-1`) or down (`+1`) and returns the players with
  * renumbered seats, from 1, in the new order.
  */

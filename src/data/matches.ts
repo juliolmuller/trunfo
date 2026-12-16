@@ -20,7 +20,7 @@ import {
 } from 'firebase/firestore';
 
 import { nextPlayerTurn } from '~/domain/bidding';
-import { isLateJoin, nextSeat } from '~/domain/players';
+import { joiningScore, nextSeat } from '~/domain/players';
 import { scoringProblem } from '~/domain/reporting';
 import {
   type Hand,
@@ -160,14 +160,16 @@ export async function createMatch(
  */
 async function addPlayerInTransaction(
   matchId: string,
-  build: (seat: number) => DocumentData,
+  build: (seat: number, match: Match) => DocumentData,
   playerId: string,
   memberId?: string,
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(matchId));
     const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
-    const changes: DocumentData = { [`players.${playerId}`]: build(nextSeat(match.players)) };
+    const changes: DocumentData = {
+      [`players.${playerId}`]: build(nextSeat(match.players), match),
+    };
 
     if (memberId) {
       changes.memberIds = arrayUnion(memberId);
@@ -178,16 +180,13 @@ async function addPlayerInTransaction(
 }
 
 /**
- * Adds the signed-in user as a player. Once a hand was played they are a late
- * joiner and start with `lateJoinStartingScore`, as the security rules
- * require.
+ * Adds the signed-in user as a player, with the starting score the security
+ * rules require, read from the match as it is now.
  */
 export async function joinMatch(match: Match, user: User): Promise<void> {
-  const startingScore = isLateJoin(match.handsPlayed) ? match.settings.lateJoinStartingScore : 0;
-
   await addPlayerInTransaction(
     match.id,
-    (seat) => userPlayerDoc(user, seat, startingScore),
+    (seat, current) => userPlayerDoc(user, seat, joiningScore(current)),
     user.id,
     user.id,
   );
