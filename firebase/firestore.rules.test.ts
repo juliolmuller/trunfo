@@ -457,7 +457,7 @@ describe('matches', () => {
       const table = await seatGuests(21, 20);
 
       await assertFails(
-        updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: [...table, 'g21'] }),
+        updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: [...table, 'g1'] }),
       );
     });
 
@@ -465,7 +465,7 @@ describe('matches', () => {
       const table = await seatGuests(21, 19);
 
       await assertSucceeds(
-        updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: [...table, 'g20'] }),
+        updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: [...table, 'g1'] }),
       );
     });
 
