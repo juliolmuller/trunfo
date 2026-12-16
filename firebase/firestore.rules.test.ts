@@ -6,6 +6,7 @@ import {
 } from '@firebase/rules-unit-testing';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -78,6 +79,16 @@ function newMatch(owner = OWNER) {
 }
 
 /**
+ * The sum of the bids placed in `entries`, as the hand's `bidSum` keeps it.
+ */
+function bidSumOf(entries: unknown) {
+  return Object.values((entries ?? {}) as Record<string, { bid: null | number }>).reduce(
+    (sum, entry) => sum + (entry.bid ?? 0),
+    0,
+  );
+}
+
+/**
  * Seeds a match in `status` with Alice (user) and a guest, and an open hand
  * `h0`.
  */
@@ -105,8 +116,18 @@ async function seed(status: string, hand: Record<string, unknown> = {}) {
       entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
       createdAt: joinedAt,
       closedAt: null,
+      bidSum: bidSumOf(hand.entries),
       ...hand,
     });
+  });
+}
+
+/**
+ * Changes the match `m1` directly, as a setup step the rules don't judge.
+ */
+async function updateMatch(changes: Record<string, unknown>) {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await updateDoc(doc(context.firestore(), 'matches/m1'), changes);
   });
 }
 
@@ -171,7 +192,7 @@ describe('matches', () => {
       await assertSucceeds(
         setDoc(doc(db(OWNER), 'matches/new'), {
           ...newMatch(),
-          players: { [OWNER]: userPlayer(OWNER, 1) },
+          players: { [OWNER]: { ...userPlayer(OWNER, 1), joinedAt: serverTimestamp() } },
           activePlayerCount: 1,
           lastSeat: 1,
         }),
@@ -182,7 +203,7 @@ describe('matches', () => {
       await assertFails(
         setDoc(doc(db(OWNER), 'matches/new'), {
           ...newMatch(),
-          players: { [OWNER]: userPlayer(OWNER, 1) },
+          players: { [OWNER]: { ...userPlayer(OWNER, 1), joinedAt: serverTimestamp() } },
         }),
       );
     });
@@ -193,6 +214,28 @@ describe('matches', () => {
 
     it('does not let a user create a match owned by someone else', async () => {
       await assertFails(setDoc(doc(db(ALICE), 'matches/new'), newMatch()));
+    });
+
+    it('does not let the creator join as a guest', async () => {
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          players: { [OWNER]: { ...userPlayer(OWNER, 1), kind: 'guest', userId: null } },
+          activePlayerCount: 1,
+          lastSeat: 1,
+        }),
+      );
+    });
+
+    it('does not let the creator backdate when they joined', async () => {
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          players: { [OWNER]: { ...userPlayer(OWNER, 1), joinedAt } },
+          activePlayerCount: 1,
+          lastSeat: 1,
+        }),
+      );
     });
 
     it('does not let a match start past the joining status', async () => {
@@ -288,6 +331,21 @@ describe('matches', () => {
       });
       await assertSucceeds(
         updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerCount: 20 }),
+      );
+    });
+
+    it('does not accept a photo that is not served over https', async () => {
+      await assertFails(
+        updateDoc(
+          doc(db(BOB), 'matches/m1'),
+          bobJoining({ photoURL: 'http://tracker.example/pixel.png' }),
+        ),
+      );
+    });
+
+    it('does not accept a name longer than 40 characters', async () => {
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ name: 'B'.repeat(41) })),
       );
     });
 
@@ -427,6 +485,52 @@ describe('matches', () => {
     it('does not transfer ownership to someone outside the match', async () => {
       await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: BOB }));
     });
+
+    it('does not transfer ownership to someone made a member in the same write', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { owner: BOB, memberIds: [OWNER, ALICE, BOB] }),
+      );
+    });
+
+    it('does not count players who left toward the table limit', async () => {
+      const players: Record<string, unknown> = {};
+
+      for (let seat = 1; seat <= 45; seat += 1) {
+        players[`g${seat}`] = { ...guestPlayer(seat), active: seat > 40 };
+      }
+
+      await updateMatch({ players, activePlayerCount: 5, lastSeat: 45 });
+      await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          'players.g46': guestPlayer(46),
+          'activePlayerCount': 6,
+          'lastSeat': 46,
+        }),
+      );
+    });
+
+    it('does not let the owner point the match at another hand while one is open', async () => {
+      await seed('bidding');
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { currentHandId: 'h1' }));
+    });
+
+    it('does not let the owner leave an open hand behind', async () => {
+      await seed('bidding');
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { status: 'awaiting', currentHandId: null }),
+      );
+    });
+
+    it('does not let the owner point the match at a hand that does not exist', async () => {
+      await updateMatch({ currentHandId: null });
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { currentHandId: 'h9' }));
+    });
+
+    it('does not let the owner add a stranger to the members', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { memberIds: [OWNER, ALICE, BOB] }),
+      );
+    });
   });
 
   describe('when the match is closed', () => {
@@ -442,6 +546,18 @@ describe('matches', () => {
     it('still lets the owner transfer ownership', async () => {
       await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE }));
     });
+
+    it('lets the owner leave the members when transferring ownership', async () => {
+      await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE, memberIds: [ALICE] }),
+      );
+    });
+
+    it('does not let the owner add members when transferring ownership', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE, memberIds: [OWNER, ALICE, BOB] }),
+      );
+    });
   });
 });
 
@@ -449,6 +565,7 @@ describe('hands', () => {
   describe('owner', () => {
     it('lets the owner deal a new hand and start bidding in one batch', async () => {
       await seed('awaiting', { closedAt: joinedAt });
+      await updateMatch({ currentHandId: null });
 
       const ownerDb = db(OWNER);
       const batch = writeBatch(ownerDb);
@@ -460,6 +577,7 @@ describe('hands', () => {
         playerTurn: 'g2',
         players: [ALICE, 'g2'],
         entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+        bidSum: 0,
         createdAt: serverTimestamp(),
         closedAt: null,
       });
@@ -468,11 +586,108 @@ describe('hands', () => {
       await assertSucceeds(batch.commit());
     });
 
+    it('does not let the owner deal a hand while another one is open', async () => {
+      await seed('bidding');
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.set(doc(ownerDb, 'matches/m1/hands/h1'), {
+        index: 1,
+        cardsPerHand: 2,
+        leadPlayer: 'g2',
+        playerTurn: 'g2',
+        players: [ALICE, 'g2'],
+        entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+        bidSum: 0,
+        createdAt: serverTimestamp(),
+        closedAt: null,
+      });
+      batch.update(doc(ownerDb, 'matches/m1'), { currentHandId: 'h1' });
+
+      await assertFails(batch.commit());
+    });
+
+    it('does not let the owner deal a hand the match does not point at', async () => {
+      await seed('awaiting', { closedAt: joinedAt });
+      await updateMatch({ currentHandId: null });
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/m1/hands/h1'), {
+          index: 1,
+          cardsPerHand: 2,
+          leadPlayer: 'g2',
+          playerTurn: 'g2',
+          players: [ALICE, 'g2'],
+          entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+          bidSum: 0,
+          createdAt: serverTimestamp(),
+          closedAt: null,
+        }),
+      );
+    });
+
+    it('lets the owner close the current hand and clear the pointer in one batch', async () => {
+      await seed('scoring');
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.update(doc(ownerDb, 'matches/m1/hands/h0'), { closedAt: serverTimestamp() });
+      batch.update(doc(ownerDb, 'matches/m1'), {
+        status: 'awaiting',
+        currentHandId: null,
+        handsPlayed: 1,
+      });
+
+      await assertSucceeds(batch.commit());
+    });
+
+    it('does not let the owner close a hand without clearing the pointer', async () => {
+      await seed('scoring');
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { closedAt: serverTimestamp() }),
+      );
+    });
+
+    it('does not let the owner reopen a closed hand', async () => {
+      await seed('awaiting', { closedAt: joinedAt });
+      await updateMatch({ currentHandId: null });
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { closedAt: null }));
+    });
+
+    it('lets the owner discard the current hand and clear the pointer in one batch', async () => {
+      await seed('bidding');
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.delete(doc(ownerDb, 'matches/m1/hands/h0'));
+      batch.update(doc(ownerDb, 'matches/m1'), { status: 'awaiting', currentHandId: null });
+
+      await assertSucceeds(batch.commit());
+    });
+
+    it('does not let the owner discard the current hand and keep pointing at it', async () => {
+      await seed('bidding');
+      await assertFails(deleteDoc(doc(db(OWNER), 'matches/m1/hands/h0')));
+    });
+
     it('lets the owner record a bid for any player', async () => {
       await seed('bidding');
       await assertSucceeds(
         updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { 'entries.g2.bid': 1 }),
       );
+    });
+
+    it('does not let the owner change the index of a hand', async () => {
+      await seed('bidding');
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { index: 5 }));
+    });
+
+    it('does not let anyone but the owner change or delete a hand', async () => {
+      await seed('bidding');
+      await assertFails(updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { cardsPerHand: 1 }));
+      await assertFails(deleteDoc(doc(db(ALICE), 'matches/m1/hands/h0')));
     });
 
     it('does not let anyone else deal a hand', async () => {
@@ -485,6 +700,7 @@ describe('hands', () => {
           playerTurn: ALICE,
           players: [ALICE],
           entries: {},
+          bidSum: 0,
           createdAt: serverTimestamp(),
           closedAt: null,
         }),
@@ -493,46 +709,38 @@ describe('hands', () => {
   });
 
   describe('own bid', () => {
+    /**
+     * Alice bids `bid` and passes the turn to `playerTurn`, adding her bid to
+     * the `bidsBefore` already placed.
+     */
+    function placeOwnBid(bid: number, playerTurn: null | string, bidsBefore = 0) {
+      return updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+        [`entries.${ALICE}.bid`]: bid,
+        playerTurn,
+        bidSum: bidsBefore + bid,
+      });
+    }
+
     it('lets a player bid on their turn and pass the turn on', async () => {
       await seed('bidding');
-      await assertSucceeds(
-        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-          [`entries.${ALICE}.bid`]: 1,
-          playerTurn: 'g2',
-        }),
-      );
+      await assertSucceeds(placeOwnBid(1, 'g2'));
     });
 
     it('does not let a player bid out of turn', async () => {
       await seed('bidding', { playerTurn: 'g2' });
-      await assertFails(
-        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-          [`entries.${ALICE}.bid`]: 1,
-          playerTurn: 'g2',
-        }),
-      );
+      await assertFails(placeOwnBid(1, 'g2'));
     });
 
     it('does not let a player bid more than the cards per hand', async () => {
       await seed('bidding');
-      await assertFails(
-        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-          [`entries.${ALICE}.bid`]: 3,
-          playerTurn: 'g2',
-        }),
-      );
+      await assertFails(placeOwnBid(3, 'g2'));
     });
 
     it('does not let a player change a bid already submitted', async () => {
       await seed('bidding', {
         entries: { [ALICE]: { bid: 1, tricksWon: null }, g2: { bid: null, tricksWon: null } },
       });
-      await assertFails(
-        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-          [`entries.${ALICE}.bid`]: 2,
-          playerTurn: 'g2',
-        }),
-      );
+      await assertFails(placeOwnBid(2, 'g2', 1));
     });
 
     it('does not let a player bid for someone else', async () => {
@@ -541,84 +749,158 @@ describe('hands', () => {
         updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
           'entries.g2.bid': 1,
           'playerTurn': 'g2',
+          'bidSum': 1,
         }),
       );
     });
 
     it('does not let a player keep the turn', async () => {
       await seed('bidding');
+      await assertFails(placeOwnBid(1, ALICE));
+    });
+
+    it('does not let a player leave the bid sum out of step with the bids', async () => {
+      await seed('bidding');
       await assertFails(
         updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
           [`entries.${ALICE}.bid`]: 1,
-          playerTurn: ALICE,
+          playerTurn: 'g2',
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}.bid`]: 1,
+          playerTurn: 'g2',
+          bidSum: 0,
         }),
       );
     });
 
+    describe('under the mustEqual rule', () => {
+      beforeEach(async () => {
+        await seed('bidding', {
+          entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: 1, tricksWon: null } },
+        });
+        await updateMatch({ 'settings.bidSumRule': 'mustEqual' });
+      });
+
+      it('lets the last player bid what makes the sum equal the tricks', async () => {
+        await assertSucceeds(placeOwnBid(1, null, 1));
+      });
+
+      it('does not let the last player leave the sum short of the tricks', async () => {
+        await assertFails(placeOwnBid(0, null, 1));
+      });
+
+      it('does not let a player push the sum past the tricks', async () => {
+        await seed('bidding', {
+          players: [ALICE, 'g2', 'g3'],
+          entries: {
+            [ALICE]: { bid: null, tricksWon: null },
+            g2: { bid: 2, tricksWon: null },
+            g3: { bid: null, tricksWon: null },
+          },
+        });
+        await updateMatch({ 'settings.bidSumRule': 'mustEqual' });
+        await assertFails(placeOwnBid(1, 'g3', 2));
+      });
+    });
+
+    describe('under the mustNotEqual rule', () => {
+      beforeEach(async () => {
+        await seed('bidding', {
+          entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: 1, tricksWon: null } },
+        });
+        await updateMatch({ 'settings.bidSumRule': 'mustNotEqual' });
+      });
+
+      it('does not let the last player make the sum equal the tricks', async () => {
+        await assertFails(placeOwnBid(1, null, 1));
+      });
+
+      it('lets the last player make any other sum', async () => {
+        await assertSucceeds(placeOwnBid(0, null, 1));
+      });
+    });
+
+    it('checks a full table of 20 players within the rules limits', async () => {
+      const others = Array.from({ length: 19 }, (_, index) => `g${index + 2}`);
+      const entries: Record<string, { bid: null | number; tricksWon: null }> = {
+        [ALICE]: { bid: null, tricksWon: null },
+      };
+
+      for (const id of others) {
+        entries[id] = { bid: 0, tricksWon: null };
+      }
+
+      const fullTable = { players: [...others, ALICE], cardsPerHand: 4, entries };
+
+      await seed('bidding', fullTable);
+      await updateMatch({ 'settings.bidSumRule': 'mustNotEqual' });
+      await assertSucceeds(placeOwnBid(3, null));
+
+      await seed('bidding', fullTable);
+      await updateMatch({ 'settings.bidSumRule': 'mustEqual' });
+      await assertSucceeds(placeOwnBid(4, null));
+
+      entries.g2 = { bid: null, tricksWon: null };
+      await seed('bidding', fullTable);
+      await assertSucceeds(placeOwnBid(1, 'g2'));
+    });
+
     describe('passing the turn', () => {
-      const threePlayers = {
-        players: [ALICE, 'g2', 'g3'],
+      const fourPlayers = {
+        players: [ALICE, 'g2', 'g3', 'g4'],
         entries: {
           [ALICE]: { bid: null, tricksWon: null },
           g2: { bid: 0, tricksWon: null },
           g3: { bid: null, tricksWon: null },
+          g4: { bid: null, tricksWon: null },
         },
       };
 
       it('does not let a player pass the turn to someone who already bid', async () => {
-        await seed('bidding', threePlayers);
-        await assertFails(
-          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-            [`entries.${ALICE}.bid`]: 1,
-            playerTurn: 'g2',
-          }),
-        );
+        await seed('bidding', fourPlayers);
+        await assertFails(placeOwnBid(1, 'g2'));
       });
 
-      it('lets a player pass the turn to someone who has not bid', async () => {
-        await seed('bidding', threePlayers);
-        await assertSucceeds(
-          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-            [`entries.${ALICE}.bid`]: 1,
-            playerTurn: 'g3',
-          }),
-        );
+      it('lets a player pass the turn to the next one round the table who has not bid', async () => {
+        await seed('bidding', fourPlayers);
+        await assertSucceeds(placeOwnBid(1, 'g3'));
+      });
+
+      it('does not let a player skip someone who has not bid', async () => {
+        await seed('bidding', fourPlayers);
+        await assertFails(placeOwnBid(1, 'g4'));
+      });
+
+      it('goes round the table past the last seat', async () => {
+        await seed('bidding', {
+          ...fourPlayers,
+          players: ['g3', 'g4', ALICE, 'g2'],
+          entries: { ...fourPlayers.entries, g3: { bid: 0, tricksWon: null } },
+        });
+        await assertSucceeds(placeOwnBid(1, 'g4'));
       });
 
       it('does not let a player end the bidding while others have not bid', async () => {
-        await seed('bidding', threePlayers);
-        await assertFails(
-          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-            [`entries.${ALICE}.bid`]: 1,
-            playerTurn: null,
-          }),
-        );
+        await seed('bidding', fourPlayers);
+        await assertFails(placeOwnBid(1, null));
       });
 
       it('lets the last player to bid end the bidding', async () => {
         await seed('bidding', {
           entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: 1, tricksWon: null } },
         });
-        await assertSucceeds(
-          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-            [`entries.${ALICE}.bid`]: 0,
-            playerTurn: null,
-          }),
-        );
+        await assertSucceeds(placeOwnBid(0, null, 1));
       });
 
       it('does not let a player pass the turn to someone outside the hand', async () => {
         await seed('bidding');
-        await assertFails(
-          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
-            [`entries.${ALICE}.bid`]: 1,
-            playerTurn: BOB,
-          }),
-        );
+        await assertFails(placeOwnBid(1, BOB));
       });
     });
   });
-
   describe('own report', () => {
     const entries = { [ALICE]: { bid: 1, tricksWon: null }, g2: { bid: 0, tricksWon: null } };
 
@@ -642,6 +924,46 @@ describe('hands', () => {
         updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
           [`entries.${ALICE}`]: { bid: 2, tricksWon: 2 },
         }),
+      );
+    });
+
+    it('does not let a player change a result already reported', async () => {
+      await seed('scoring', {
+        entries: { [ALICE]: { bid: 1, tricksWon: 1 }, g2: { bid: 0, tricksWon: null } },
+        playerTurn: null,
+      });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 2 }),
+      );
+    });
+
+    it('does not let a player report more tricks than the cards per hand', async () => {
+      await seed('scoring', { entries, playerTurn: null });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 3 }),
+      );
+    });
+
+    it('does not let a player report for someone else', async () => {
+      await seed('scoring', { entries, playerTurn: null });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { 'entries.g2.tricksWon': 2 }),
+      );
+    });
+
+    it('does not let a player who left report', async () => {
+      await seed('scoring', { entries, playerTurn: null });
+      await updateMatch({ [`players.${ALICE}.active`]: false });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 2 }),
+      );
+    });
+
+    it('does not let a player report on a hand that is not the current one', async () => {
+      await seed('scoring', { entries, playerTurn: null });
+      await updateMatch({ currentHandId: 'h1' });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 2 }),
       );
     });
 
