@@ -71,6 +71,7 @@ function newMatch(owner = OWNER) {
     players: {},
     memberIds: [owner],
     currentHandId: null,
+    handsPlayed: 0,
   };
 }
 
@@ -184,6 +185,10 @@ describe('matches', () => {
         setDoc(doc(db(OWNER), 'matches/new'), { ...newMatch(), status: 'bidding' }),
       );
     });
+
+    it('does not let a match start with hands already played', async () => {
+      await assertFails(setDoc(doc(db(OWNER), 'matches/new'), { ...newMatch(), handsPlayed: 3 }));
+    });
   });
 
   describe('self join', () => {
@@ -206,15 +211,34 @@ describe('matches', () => {
       await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
     });
 
-    it('lets a late joiner start with the late join starting score', async () => {
+    describe('once a hand was played', () => {
+      beforeEach(async () => {
+        await env.withSecurityRulesDisabled(async (context) => {
+          await updateDoc(doc(context.firestore(), 'matches/m1'), {
+            'settings.lateJoinStartingScore': -10,
+            'handsPlayed': 1,
+          });
+        });
+      });
+
+      it('lets a late joiner start with the late join starting score', async () => {
+        await assertSucceeds(
+          updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: -10 })),
+        );
+      });
+
+      it('does not let a late joiner start with 0 points', async () => {
+        await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+      });
+    });
+
+    it('does not let an early joiner start with the late join starting score', async () => {
       await env.withSecurityRulesDisabled(async (context) => {
         await updateDoc(doc(context.firestore(), 'matches/m1'), {
           'settings.lateJoinStartingScore': -10,
         });
       });
-      await assertSucceeds(
-        updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: -10 })),
-      );
+      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: -10 })));
     });
 
     it('does not let a user choose their own starting score', async () => {
@@ -269,6 +293,17 @@ describe('matches', () => {
 
     it('does not let a player change the status, even by calling the database directly', async () => {
       await assertFails(updateDoc(doc(db(ALICE), 'matches/m1'), { status: 'closed' }));
+    });
+
+    it('lets the owner count a played hand', async () => {
+      await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { handsPlayed: 1 }));
+    });
+
+    it('does not let the owner lower the count of played hands', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await updateDoc(doc(context.firestore(), 'matches/m1'), { handsPlayed: 2 });
+      });
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { handsPlayed: 1 }));
     });
 
     it('does not let the owner rewrite who created the match', async () => {

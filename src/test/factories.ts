@@ -52,6 +52,7 @@ export function buildMatch(overrides: { playerCount?: number } & Partial<Match> 
     players,
     memberIds: ['owner-uid'],
     currentHandId: null,
+    handsPlayed: 0,
     ...rest,
   };
 }

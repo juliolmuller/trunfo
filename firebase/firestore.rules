@@ -56,7 +56,7 @@ service cloud.firestore {
       }
 
       function validMatchShape(data) {
-        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId'])
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed'])
           && validName(data.name)
           && isStatus(data.status)
           && validSettings(data.settings)
@@ -64,12 +64,14 @@ service cloud.firestore {
           && data.players.size() <= 40
           && data.memberIds is list
           && data.owner in data.memberIds
-          && (data.currentHandId == null || data.currentHandId is string);
+          && (data.currentHandId == null || data.currentHandId is string)
+          && data.handsPlayed is int
+          && data.handsPlayed >= 0;
       }
 
       // A signed-in user adds themselves as a `user` player while players are joining.
-      // They start with 0 points, or with `lateJoinStartingScore` when hands were
-      // already played; the rules can't count hands, so either value is accepted.
+      // They start with 0 points, or with `lateJoinStartingScore` once a hand was
+      // played (`handsPlayed`, which only the owner's closing of a hand raises).
       function isSelfJoin() {
         let players = request.resource.data.players.diff(resource.data.players);
         let player = request.resource.data.players[uid()];
@@ -83,7 +85,7 @@ service cloud.firestore {
           && validPlayer(uid(), player)
           && player.kind == 'user'
           && player.active == true
-          && player.startingScore in [0, resource.data.settings.lateJoinStartingScore]
+          && player.startingScore == (resource.data.handsPlayed > 0 ? resource.data.settings.lateJoinStartingScore : 0)
           && player.joinedAt == request.time
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
       }
@@ -101,6 +103,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.status == 'players joining'
         && request.resource.data.currentHandId == null
+        && request.resource.data.handsPlayed == 0
         && request.resource.data.memberIds.toSet() == [uid()].toSet()
         && request.resource.data.players.keys().hasOnly([uid()])
         && (request.resource.data.players.size() == 0 || validPlayer(uid(), request.resource.data.players[uid()]));
@@ -110,7 +113,8 @@ service cloud.firestore {
       allow update: if isOwner()
         && resource.data.status != 'closed'
         && validMatchShape(request.resource.data)
-        && !changedKeys().hasAny(['createdBy', 'createdAt']);
+        && !changedKeys().hasAny(['createdBy', 'createdAt'])
+        && request.resource.data.handsPlayed >= resource.data.handsPlayed;
 
       // A closed match only accepts an ownership transfer.
       allow update: if isOwner()

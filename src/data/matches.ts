@@ -6,6 +6,7 @@ import {
   doc,
   type DocumentData,
   type FirestoreError,
+  increment,
   limit,
   onSnapshot,
   orderBy,
@@ -147,6 +148,7 @@ export async function createMatch(
     players: ownerPlays ? { [owner.id]: userPlayerDoc(owner, 1, 0) } : {},
     memberIds: [owner.id],
     currentHandId: null,
+    handsPlayed: 0,
   });
 
   return ref.id;
@@ -176,11 +178,12 @@ async function addPlayerInTransaction(
 }
 
 /**
- * Adds the signed-in user as a player. After the first hand (`handsDealt > 0`)
- * they are a late joiner and start with `lateJoinStartingScore`.
+ * Adds the signed-in user as a player. Once a hand was played they are a late
+ * joiner and start with `lateJoinStartingScore`, as the security rules
+ * require.
  */
-export async function joinMatch(match: Match, user: User, handsDealt: number): Promise<void> {
-  const startingScore = isLateJoin(handsDealt) ? match.settings.lateJoinStartingScore : 0;
+export async function joinMatch(match: Match, user: User): Promise<void> {
+  const startingScore = isLateJoin(match.handsPlayed) ? match.settings.lateJoinStartingScore : 0;
 
   await addPlayerInTransaction(
     match.id,
@@ -450,7 +453,11 @@ export async function closeHand(
       closedAt: serverTimestamp(),
       playerTurn: null,
     });
-    transaction.update(matchRef(matchId), { status: nextStatus, currentHandId: null });
+    transaction.update(matchRef(matchId), {
+      status: nextStatus,
+      currentHandId: null,
+      handsPlayed: increment(1),
+    });
   });
 }
 

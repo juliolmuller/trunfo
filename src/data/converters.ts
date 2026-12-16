@@ -16,7 +16,7 @@ import {
  * Converts between Firestore documents and domain entities.
  *
  * Matches/{matchId}: name, owner, createdBy, createdAt, status, settings,
- * players: { [playerId]: player }, memberIds, currentHandId
+ * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed
  * matches/{matchId}/hands/{handId}: index, cardsPerHand, leadPlayer,
  * playerTurn, players, entries: { [playerId]: { bid, tricksWon } }, createdAt,
  * closedAt.
@@ -86,6 +86,12 @@ export function matchFromDoc(id: string, data: DocumentData): Match {
     players,
     memberIds: Array.isArray(data.memberIds) ? data.memberIds.map(String) : [],
     currentHandId: typeof data.currentHandId === 'string' ? data.currentHandId : null,
+    handsPlayed:
+      typeof data.handsPlayed === 'number'
+      && Number.isInteger(data.handsPlayed)
+      && data.handsPlayed > 0
+        ? data.handsPlayed
+        : 0,
   };
 }
 

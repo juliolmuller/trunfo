@@ -29,10 +29,10 @@ export function playerOfUser(
 
 /**
  * Whether a player joining now is a late joiner: the first hand has already
- * been dealt.
+ * been played.
  */
-export function isLateJoin(handsDealt: number): boolean {
-  return handsDealt > 0;
+export function isLateJoin(handsPlayed: number): boolean {
+  return handsPlayed > 0;
 }
 
 /**
