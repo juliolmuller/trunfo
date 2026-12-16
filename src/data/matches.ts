@@ -241,31 +241,37 @@ export async function renamePlayer(matchId: string, playerId: string, name: stri
 
 /**
  * Removes a player. One who was already dealt into a hand stays on the
- * scoreboard, marked as having left, so past hands still add up.
+ * scoreboard, marked as having left, so past hands still add up. The player is
+ * read again in a transaction, so two removals at once count them only once.
  */
 export async function removePlayer(
   match: Match,
   player: MatchPlayer,
   wasDealtIn: boolean,
 ): Promise<void> {
-  const leavesTable = player.active ? { activePlayerCount: increment(-1) } : {};
+  await runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(matchRef(match.id));
+    const current = matchFromDoc(snapshot.id, snapshot.data() ?? {});
+    const stored = current.players.find((candidate) => candidate.id === player.id);
 
-  if (wasDealtIn) {
-    await updateDoc(matchRef(match.id), {
-      [`players.${player.id}.active`]: false,
-      ...leavesTable,
-    });
+    if (!stored || (wasDealtIn && !stored.active)) {
+      return;
+    }
 
-    return;
-  }
+    const changes: DocumentData = wasDealtIn
+      ? { [`players.${stored.id}.active`]: false }
+      : { [`players.${stored.id}`]: deleteField() };
 
-  const changes: DocumentData = { [`players.${player.id}`]: deleteField(), ...leavesTable };
+    if (stored.active) {
+      changes.activePlayerCount = increment(-1);
+    }
 
-  if (player.userId && player.userId !== match.owner) {
-    changes.memberIds = arrayRemove(player.userId);
-  }
+    if (!wasDealtIn && stored.userId && stored.userId !== current.owner) {
+      changes.memberIds = arrayRemove(stored.userId);
+    }
 
-  await updateDoc(matchRef(match.id), changes);
+    transaction.update(matchRef(match.id), changes);
+  });
 }
 
 /**
