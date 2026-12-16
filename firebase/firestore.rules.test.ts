@@ -295,6 +295,29 @@ describe('matches', () => {
       await assertFails(updateDoc(doc(db(ALICE), 'matches/m1'), { status: 'closed' }));
     });
 
+    it('lets the owner add a guest', async () => {
+      await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { 'players.g3': guestPlayer(3) }),
+      );
+    });
+
+    it('does not let the owner add a guest with a fractional starting score', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          'players.g3': { ...guestPlayer(3), startingScore: 2.5 },
+        }),
+      );
+    });
+
+    it('does not let the owner add two players in one write', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          'players.g3': guestPlayer(3),
+          'players.g4': guestPlayer(4),
+        }),
+      );
+    });
+
     it('lets the owner count a played hand', async () => {
       await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { handsPlayed: 1 }));
     });

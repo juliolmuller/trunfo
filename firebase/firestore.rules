@@ -108,13 +108,23 @@ service cloud.firestore {
         && request.resource.data.players.keys().hasOnly([uid()])
         && (request.resource.data.players.size() == 0 || validPlayer(uid(), request.resource.data.players[uid()]));
 
+      // The owner adds players one at a time, and each new record must be valid
+      // (a whole-number starting score, for one). The rules can't loop over the
+      // map, so later edits to existing records are trusted to the owner.
+      function addsAtMostOneValidPlayer() {
+        let added = request.resource.data.players.keys().removeAll(resource.data.players.keys());
+        return added.size() == 0
+          || (added.size() == 1 && validPlayer(added[0], request.resource.data.players[added[0]]));
+      }
+
       // The owner runs an open match. `createdBy` and `createdAt` never change.
       // A new owner must already be a member (the owner or a `user` player).
       allow update: if isOwner()
         && resource.data.status != 'closed'
         && validMatchShape(request.resource.data)
         && !changedKeys().hasAny(['createdBy', 'createdAt'])
-        && request.resource.data.handsPlayed >= resource.data.handsPlayed;
+        && request.resource.data.handsPlayed >= resource.data.handsPlayed
+        && addsAtMostOneValidPlayer();
 
       // A closed match only accepts an ownership transfer.
       allow update: if isOwner()
