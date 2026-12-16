@@ -76,7 +76,7 @@ The players agree on these options when the match is created. They are stored in
 | `zeroBidScores`         | `false`                | `true` / `false`                      |
 | `cardsSequence`         | `1, 2, 3, …, ⌊80 / j⌋` | any custom sequence                   |
 | `bidSumRule`            | `free`                 | `free` / `mustEqual` / `mustNotEqual` |
-| `lateJoinStartingScore` | `0`                    | any number                            |
+| `lateJoinStartingScore` | `0`                    | any whole number                      |
 
 ### Zero bid scores
 

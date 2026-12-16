@@ -68,16 +68,23 @@ service cloud.firestore {
       }
 
       // A signed-in user adds themselves as a `user` player while players are joining.
+      // They start with 0 points, or with `lateJoinStartingScore` when hands were
+      // already played; the rules can't count hands, so either value is accepted.
       function isSelfJoin() {
         let players = request.resource.data.players.diff(resource.data.players);
+        let player = request.resource.data.players[uid()];
         return signedIn()
           && resource.data.status == 'players joining'
           && changedKeys().hasOnly(['players', 'memberIds'])
           && players.addedKeys() == [uid()].toSet()
           && players.changedKeys().size() == 0
           && players.removedKeys().size() == 0
-          && validPlayer(uid(), request.resource.data.players[uid()])
-          && request.resource.data.players[uid()].active == true
+          && request.resource.data.players.size() <= 40
+          && validPlayer(uid(), player)
+          && player.kind == 'user'
+          && player.active == true
+          && player.startingScore in [0, resource.data.settings.lateJoinStartingScore]
+          && player.joinedAt == request.time
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
       }
 
@@ -140,7 +147,26 @@ service cloud.firestore {
             && data.leadPlayer in data.players
             && (data.playerTurn == null || data.playerTurn in data.players)
             && data.players is list
+            && data.players.size() >= 1
+            && data.players.size() <= 20
             && data.entries is map;
+        }
+
+        // True when the player at `index` of the hand has bid, or there is no such player.
+        function bidPlacedAt(data, index) {
+          return index >= data.players.size() || data.entries[data.players[index]].bid != null;
+        }
+
+        // Every player of the hand has bid. Unrolled: the rules language has no loops,
+        // and a hand has at most 20 players.
+        function allBidsPlaced(data) {
+          return bidPlacedAt(data, 0) && bidPlacedAt(data, 1) && bidPlacedAt(data, 2)
+            && bidPlacedAt(data, 3) && bidPlacedAt(data, 4) && bidPlacedAt(data, 5)
+            && bidPlacedAt(data, 6) && bidPlacedAt(data, 7) && bidPlacedAt(data, 8)
+            && bidPlacedAt(data, 9) && bidPlacedAt(data, 10) && bidPlacedAt(data, 11)
+            && bidPlacedAt(data, 12) && bidPlacedAt(data, 13) && bidPlacedAt(data, 14)
+            && bidPlacedAt(data, 15) && bidPlacedAt(data, 16) && bidPlacedAt(data, 17)
+            && bidPlacedAt(data, 18) && bidPlacedAt(data, 19);
         }
 
         // Only this player's entry changed, and only the given field of it.
@@ -156,17 +182,20 @@ service cloud.firestore {
             && after[field] <= resource.data.cardsPerHand;
         }
 
-        // A user player places their own bid on their turn, then passes the turn on.
+        // A user player places their own bid on their turn, then passes the turn on:
+        // to a player who has not bid yet, or to nobody once every player has bid.
         function isOwnBid() {
+          let next = request.resource.data.playerTurn;
           return signedIn()
             && parentMatch().status == 'bidding'
             && isCurrentHand()
             && isActiveUserPlayer()
             && resource.data.playerTurn == uid()
             && changedKeys().hasOnly(['entries', 'playerTurn'])
-            && request.resource.data.playerTurn != uid()
-            && (request.resource.data.playerTurn == null || request.resource.data.playerTurn in resource.data.players)
-            && onlyOwnEntryField('bid', 'tricksWon');
+            && onlyOwnEntryField('bid', 'tricksWon')
+            && (next == null
+              ? allBidsPlaced(request.resource.data)
+              : next != uid() && next in resource.data.players && request.resource.data.entries[next].bid == null);
         }
 
         // A user player reports their own tricks won while the hand is being scored.

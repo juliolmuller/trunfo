@@ -161,17 +161,50 @@ describe('matches', () => {
   });
 
   describe('self join', () => {
+    /**
+     * Bob joining as written by the app: joined now, with 0 points unless
+     * overridden.
+     */
+    function bobJoining(overrides: Record<string, unknown> = {}) {
+      return {
+        [`players.${BOB}`]: { ...userPlayer(BOB, 3), joinedAt: serverTimestamp(), ...overrides },
+        memberIds: [OWNER, ALICE, BOB],
+      };
+    }
+
     beforeEach(async () => {
       await seed('players joining');
     });
 
     it('lets a user add themselves while players are joining', async () => {
+      await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+    });
+
+    it('lets a late joiner start with the late join starting score', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await updateDoc(doc(context.firestore(), 'matches/m1'), {
+          'settings.lateJoinStartingScore': -10,
+        });
+      });
       await assertSucceeds(
-        updateDoc(doc(db(BOB), 'matches/m1'), {
-          [`players.${BOB}`]: userPlayer(BOB, 3),
-          memberIds: [OWNER, ALICE, BOB],
-        }),
+        updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: -10 })),
       );
+    });
+
+    it('does not let a user choose their own starting score', async () => {
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: 1000000 })),
+      );
+    });
+
+    it('does not let a user join as a guest', async () => {
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ kind: 'guest', userId: null })),
+      );
+    });
+
+    it('does not let a user backdate when they joined', async () => {
+      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ joinedAt })));
     });
 
     it('does not let a user add someone else', async () => {
@@ -195,12 +228,7 @@ describe('matches', () => {
 
     it('does not let a user join after the match started', async () => {
       await seed('awaiting');
-      await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), {
-          [`players.${BOB}`]: userPlayer(BOB, 3),
-          memberIds: [OWNER, ALICE, BOB],
-        }),
-      );
+      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
     });
   });
 
@@ -358,6 +386,69 @@ describe('hands', () => {
           playerTurn: ALICE,
         }),
       );
+    });
+
+    describe('passing the turn', () => {
+      const threePlayers = {
+        players: [ALICE, 'g2', 'g3'],
+        entries: {
+          [ALICE]: { bid: null, tricksWon: null },
+          g2: { bid: 0, tricksWon: null },
+          g3: { bid: null, tricksWon: null },
+        },
+      };
+
+      it('does not let a player pass the turn to someone who already bid', async () => {
+        await seed('bidding', threePlayers);
+        await assertFails(
+          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+            [`entries.${ALICE}.bid`]: 1,
+            playerTurn: 'g2',
+          }),
+        );
+      });
+
+      it('lets a player pass the turn to someone who has not bid', async () => {
+        await seed('bidding', threePlayers);
+        await assertSucceeds(
+          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+            [`entries.${ALICE}.bid`]: 1,
+            playerTurn: 'g3',
+          }),
+        );
+      });
+
+      it('does not let a player end the bidding while others have not bid', async () => {
+        await seed('bidding', threePlayers);
+        await assertFails(
+          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+            [`entries.${ALICE}.bid`]: 1,
+            playerTurn: null,
+          }),
+        );
+      });
+
+      it('lets the last player to bid end the bidding', async () => {
+        await seed('bidding', {
+          entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: 1, tricksWon: null } },
+        });
+        await assertSucceeds(
+          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+            [`entries.${ALICE}.bid`]: 0,
+            playerTurn: null,
+          }),
+        );
+      });
+
+      it('does not let a player pass the turn to someone outside the hand', async () => {
+        await seed('bidding');
+        await assertFails(
+          updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+            [`entries.${ALICE}.bid`]: 1,
+            playerTurn: BOB,
+          }),
+        );
+      });
     });
   });
 
