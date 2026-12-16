@@ -12,11 +12,10 @@ export function activePlayers(players: readonly MatchPlayer[]): MatchPlayer[] {
 
 /**
  * Whether one more player can sit at the table: at most `MAX_PLAYERS` are
- * active. Players who left don't count. Reads `activePlayerCount`, the counter
- * the security rules check.
+ * active. Players who left don't count.
  */
-export function hasRoomForPlayer(match: Pick<Match, 'activePlayerCount'>): boolean {
-  return match.activePlayerCount < MAX_PLAYERS;
+export function hasRoomForPlayer(match: Pick<Match, 'players'>): boolean {
+  return activePlayers(match.players).length < MAX_PLAYERS;
 }
 
 /**

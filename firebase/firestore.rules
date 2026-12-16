@@ -37,9 +37,10 @@ service cloud.firestore {
       return name is string && name.size() >= 1 && name.size() <= 40;
     }
 
-    // A player record in `players`, keyed by its id.
+    // A player record in `players`, keyed by its id. Whether they are at the
+    // table is kept apart, in the match's `activePlayerIds`.
     function validPlayer(id, player) {
-      return player.keys().hasOnly(['kind', 'name', 'userId', 'photoURL', 'seat', 'startingScore', 'joinedAt', 'active'])
+      return player.keys().hasOnly(['kind', 'name', 'userId', 'photoURL', 'seat', 'startingScore', 'joinedAt'])
         && player.kind in ['user', 'guest']
         && validName(player.name)
         && (player.kind == 'user' ? player.userId == id : player.userId == null)
@@ -47,8 +48,7 @@ service cloud.firestore {
           || (player.photoURL is string && player.photoURL.size() <= 2048 && player.photoURL.matches('https://.+')))
         && player.seat is int && player.seat >= 1
         && player.startingScore is int
-        && player.joinedAt is timestamp
-        && player.active is bool;
+        && player.joinedAt is timestamp;
     }
 
     match /matches/{matchId} {
@@ -57,7 +57,7 @@ service cloud.firestore {
       }
 
       function validMatchShape(data) {
-        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerCount', 'lastSeat'])
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat'])
           && validName(data.name)
           && isStatus(data.status)
           && validSettings(data.settings)
@@ -67,21 +67,21 @@ service cloud.firestore {
           && (data.currentHandId == null || data.currentHandId is string)
           && data.handsPlayed is int
           && data.handsPlayed >= 0
-          && data.activePlayerCount is int
-          && data.activePlayerCount >= 0
-          && data.activePlayerCount <= 20
+          && data.activePlayerIds is list
+          && data.activePlayerIds.size() <= 20
+          && data.players.keys().hasAll(data.activePlayerIds)
           && data.lastSeat is int
           && data.lastSeat >= 0;
       }
 
-      // A player joins in the seat after `lastSeat` and adds one to
-      // `activePlayerCount`, which can't pass 20 (docs/rules.md).
-      function takesNextSeat(player) {
-        return player.active == true
-          && player.seat == resource.data.lastSeat + 1
+      // A player joins in the seat after `lastSeat` and is added to
+      // `activePlayerIds`, the players at the table. That list holds at most 20
+      // (validMatchShape), so no write, a join or bringing someone back, can
+      // seat a 21st player (docs/rules.md).
+      function takesNextSeat(id, player) {
+        return player.seat == resource.data.lastSeat + 1
           && request.resource.data.lastSeat == player.seat
-          && request.resource.data.activePlayerCount == resource.data.activePlayerCount + 1
-          && request.resource.data.activePlayerCount <= 20;
+          && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([id].toSet());
       }
 
       // A signed-in user adds themselves as a `user` player while players are joining.
@@ -92,13 +92,14 @@ service cloud.firestore {
         let player = request.resource.data.players[uid()];
         return signedIn()
           && resource.data.status == 'players joining'
-          && changedKeys().hasOnly(['players', 'memberIds', 'activePlayerCount', 'lastSeat'])
+          && changedKeys().hasOnly(['players', 'memberIds', 'activePlayerIds', 'lastSeat'])
           && players.addedKeys() == [uid()].toSet()
           && players.changedKeys().size() == 0
           && players.removedKeys().size() == 0
           && validPlayer(uid(), player)
           && player.kind == 'user'
-          && takesNextSeat(player)
+          && takesNextSeat(uid(), player)
+          && request.resource.data.activePlayerIds.size() <= 20
           && player.startingScore == (resource.data.handsPlayed > 0 ? resource.data.settings.lateJoinStartingScore : 0)
           && player.joinedAt == request.time
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
@@ -120,14 +121,13 @@ service cloud.firestore {
         && request.resource.data.handsPlayed == 0
         && request.resource.data.memberIds.toSet() == [uid()].toSet()
         && request.resource.data.players.keys().hasOnly([uid()])
-        && request.resource.data.activePlayerCount == request.resource.data.players.size()
+        && request.resource.data.activePlayerIds.toSet() == request.resource.data.players.keys().toSet()
         && request.resource.data.lastSeat == request.resource.data.players.size()
         && (request.resource.data.players.size() == 0
           || (validPlayer(uid(), request.resource.data.players[uid()])
             && request.resource.data.players[uid()].kind == 'user'
             && request.resource.data.players[uid()].seat == 1
-            && request.resource.data.players[uid()].joinedAt == request.time
-            && request.resource.data.players[uid()].active == true));
+            && request.resource.data.players[uid()].joinedAt == request.time));
 
       // The owner adds players one at a time, and each new record must be valid
       // (a whole-number starting score, for one). The rules can't loop over the
@@ -137,7 +137,7 @@ service cloud.firestore {
         return added.size() == 0
           || (added.size() == 1
             && validPlayer(added[0], request.resource.data.players[added[0]])
-            && takesNextSeat(request.resource.data.players[added[0]]));
+            && takesNextSeat(added[0], request.resource.data.players[added[0]]));
       }
 
       // `memberIds` only gains the user player added in the same write, so the
@@ -184,9 +184,11 @@ service cloud.firestore {
       allow update: if isOwner()
         && resource.data.status == 'closed'
         && changedKeys().hasOnly(['owner', 'memberIds'])
+        && request.resource.data.owner != resource.data.owner
         && request.resource.data.owner in resource.data.memberIds
-        && request.resource.data.owner in request.resource.data.memberIds
-        && resource.data.memberIds.toSet().hasAll(request.resource.data.memberIds);
+        && (request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet()
+          || (!(resource.data.owner in resource.data.players)
+            && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([resource.data.owner].toSet())));
 
       allow update: if isSelfJoin();
 
@@ -216,7 +218,7 @@ service cloud.firestore {
 
         function isActiveUserPlayer() {
           let players = parentMatch().players;
-          return uid() in players && players[uid()].kind == 'user' && players[uid()].active == true;
+          return uid() in players && players[uid()].kind == 'user' && uid() in parentMatch().activePlayerIds;
         }
 
         function validHandShape(data) {
@@ -326,6 +328,7 @@ service cloud.firestore {
           && matchOpen()
           && parentMatch().currentHandId == null
           && currentHandAfter() == handId
+          && request.resource.data.index == parentMatch().handsPlayed
           && validHandShape(request.resource.data)
           && request.resource.data.closedAt == null
           && request.resource.data.bidSum == 0

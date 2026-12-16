@@ -28,9 +28,9 @@ import {
   isValidBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
-import { hasRoomForPlayer, joiningScore } from '~/domain/players';
+import { activePlayers, hasRoomForPlayer, joiningScore } from '~/domain/players';
 import { isValidTricks, scoringProblem } from '~/domain/reporting';
-import { MAX_PLAYERS } from '~/domain/settings';
+import { MAX_NAME_LENGTH, MAX_PLAYERS } from '~/domain/settings';
 import {
   type Hand,
   type HandEntry,
@@ -117,16 +117,19 @@ export function subscribeMyMatches(
   );
 }
 
+/**
+ * A user's player record. Their account name is cut to `MAX_NAME_LENGTH`, the
+ * longest name the security rules accept.
+ */
 function userPlayerDoc(user: User, seat: number, startingScore: number): DocumentData {
   return playerToDoc(
     {
       kind: 'user',
-      name: user.name,
+      name: user.name.trim().slice(0, MAX_NAME_LENGTH).trim(),
       userId: user.id,
       photoURL: user.photoURL,
       seat,
       startingScore,
-      active: true,
     },
     serverTimestamp(),
   );
@@ -158,7 +161,7 @@ export async function createMatch(
     memberIds: [owner.id],
     currentHandId: null,
     handsPlayed: 0,
-    activePlayerCount: ownerPlays ? 1 : 0,
+    activePlayerIds: ownerPlays ? [owner.id] : [],
     lastSeat: ownerPlays ? 1 : 0,
   });
 
@@ -201,7 +204,7 @@ async function addPlayerInTransaction(
     const seat = match.lastSeat + 1;
     const changes: DocumentData = {
       [`players.${playerId}`]: build(seat, match),
-      activePlayerCount: increment(1),
+      activePlayerIds: arrayUnion(playerId),
       lastSeat: seat,
     };
 
@@ -240,7 +243,6 @@ export async function addGuest(match: Match, name: string, startingScore: number
           photoURL: null,
           seat,
           startingScore,
-          active: true,
         },
         serverTimestamp(),
       ),
@@ -283,12 +285,10 @@ export async function removePlayer(match: Match, player: MatchPlayer): Promise<v
       return;
     }
 
-    const changes: DocumentData = keepRecord
-      ? { [`players.${stored.id}.active`]: false }
-      : { [`players.${stored.id}`]: deleteField() };
+    const changes: DocumentData = { activePlayerIds: arrayRemove(stored.id) };
 
-    if (stored.active) {
-      changes.activePlayerCount = increment(-1);
+    if (!keepRecord) {
+      changes[`players.${stored.id}`] = deleteField();
     }
 
     if (!keepRecord && stored.userId && stored.userId !== current.owner) {
@@ -316,10 +316,7 @@ export async function rejoinPlayer(matchId: string, playerId: string): Promise<v
       throw new MatchFullError();
     }
 
-    transaction.update(matchRef(matchId), {
-      [`players.${playerId}.active`]: true,
-      activePlayerCount: increment(1),
-    });
+    transaction.update(matchRef(matchId), { activePlayerIds: arrayUnion(playerId) });
   });
 }
 
@@ -434,7 +431,10 @@ async function currentHandIn(
 
 /**
  * Deals a hand and opens its bidding, with the lead player's turn. Fails when a
- * hand is already in progress, so two devices can't deal at once.
+ * hand is already in progress, or when the deal was prepared from an older view
+ * of the match: another hand was closed since (`index`), or the players at the
+ * table changed. Two devices can't deal at once, and a late deal can't repeat a
+ * hand or deal in someone who left.
  */
 export async function startHand(matchId: string, hand: NewHand): Promise<void> {
   const ref = doc(handsRef(matchId));
@@ -449,6 +449,16 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
 
     if (match.currentHandId !== null) {
       throw new StaleHandError('A hand is already in progress.');
+    }
+
+    const table = activePlayers(match.players).map((player) => player.id);
+
+    if (
+      hand.index !== match.handsPlayed
+      || table.length !== hand.players.length
+      || table.some((playerId, seat) => hand.players[seat] !== playerId)
+    ) {
+      throw new StaleHandError('The match changed in the meantime.');
     }
 
     transaction.set(ref, {
@@ -480,6 +490,11 @@ export async function placeBid(
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const { match, hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (match.status !== MatchStatus.BIDDING) {
+      throw new StaleHandError('The bidding is over.');
+    }
+
     const inTurn = hand.playerTurn === playerId || hand.playerTurn === null;
 
     if (
@@ -509,7 +524,8 @@ export async function placeBid(
 }
 
 /**
- * Gives a player the turn. Their bid, if any, is cleared so they can bid again.
+ * Gives a player the turn while the hand is in bidding. Their bid, if any, is
+ * cleared so they can bid again.
  */
 export async function givePlayerTurn(
   matchId: string,
@@ -517,7 +533,11 @@ export async function givePlayerTurn(
   playerId: string,
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
-    const { hand } = await currentHandIn(transaction, matchId, handId);
+    const { match, hand } = await currentHandIn(transaction, matchId, handId);
+
+    if (match.status !== MatchStatus.BIDDING) {
+      throw new StaleHandError('The bidding is over.');
+    }
 
     transaction.update(handRef(matchId, handId), {
       playerTurn: playerId,
@@ -536,7 +556,7 @@ export async function startPlaying(matchId: string, handId: string): Promise<voi
   await runTransaction(db, async (transaction) => {
     const { match, hand } = await currentHandIn(transaction, matchId, handId);
 
-    if (bidsProblem(hand, match.settings) !== null) {
+    if (match.status !== MatchStatus.BIDDING || bidsProblem(hand, match.settings) !== null) {
       throw new StaleHandError('The bids changed in the meantime.');
     }
 

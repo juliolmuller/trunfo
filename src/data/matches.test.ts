@@ -10,6 +10,7 @@ import {
   cancelHand,
   closeHand,
   correctEntries,
+  givePlayerTurn,
   InvalidRecordError,
   joinMatch,
   MatchFullError,
@@ -142,7 +143,7 @@ function applyChanges(data: DocumentData, changes: DocumentData): DocumentData {
   return next;
 }
 
-function playerDoc(seat: number, active = true): DocumentData {
+function playerDoc(seat: number): DocumentData {
   return {
     kind: 'guest',
     name: `Player ${seat}`,
@@ -151,7 +152,6 @@ function playerDoc(seat: number, active = true): DocumentData {
     seat,
     startingScore: 0,
     joinedAt: null,
-    active,
   };
 }
 
@@ -178,14 +178,30 @@ function storedMatch(): DocumentData {
   return store.get('matches/match-1') ?? {};
 }
 
+/**
+ * Fills the table of `match-1` with 20 players, `p4` to `p23`, and keeps `p3`,
+ * who left.
+ */
+function seatTwenty(): void {
+  const players: Record<string, DocumentData> = { p3: playerDoc(3) };
+  const activePlayerIds: string[] = [];
+
+  for (let seat = 4; seat < 24; seat += 1) {
+    players[`p${seat}`] = playerDoc(seat);
+    activePlayerIds.push(`p${seat}`);
+  }
+
+  store.set('matches/match-1', { ...storedMatch(), players, activePlayerIds, lastSeat: 23 });
+}
+
 describe('player operations', () => {
   beforeEach(() => {
     store.clear();
     store.set('matches/match-1', {
       owner: 'owner-uid',
-      players: { p1: playerDoc(1), p2: playerDoc(2), p3: playerDoc(3, false) },
+      players: { p1: playerDoc(1), p2: playerDoc(2), p3: playerDoc(3) },
       memberIds: ['owner-uid'],
-      activePlayerCount: 2,
+      activePlayerIds: ['p1', 'p2'],
       lastSeat: 3,
     });
   });
@@ -202,15 +218,16 @@ describe('player operations', () => {
       it('keeps the record, marked as having left, and counts them once', async () => {
         await removePlayer(match, player);
 
-        expect(storedMatch().players.p1.active).toBe(false);
-        expect(storedMatch().activePlayerCount).toBe(1);
+        expect(storedMatch().players.p1).toBeDefined();
+        expect(storedMatch().activePlayerIds).not.toContain('p1');
+        expect(storedMatch().activePlayerIds).toHaveLength(1);
       });
 
       it('counts the same player once when two removals use the same old snapshot', async () => {
         await removePlayer(match, player);
         await removePlayer(match, player);
 
-        expect(storedMatch().activePlayerCount).toBe(1);
+        expect(storedMatch().activePlayerIds).toHaveLength(1);
       });
     });
 
@@ -220,14 +237,14 @@ describe('player operations', () => {
         await removePlayer(match, player);
 
         expect(storedMatch().players.p1).toBeUndefined();
-        expect(storedMatch().activePlayerCount).toBe(1);
+        expect(storedMatch().activePlayerIds).toHaveLength(1);
       });
 
       it('does not count a player who had already left', async () => {
         await removePlayer(match, buildPlayer({ id: 'p3', seat: 3 }));
 
         expect(storedMatch().players.p3).toBeUndefined();
-        expect(storedMatch().activePlayerCount).toBe(2);
+        expect(storedMatch().activePlayerIds).toHaveLength(2);
       });
 
       it('keeps the record while a hand is in progress', async () => {
@@ -235,7 +252,17 @@ describe('player operations', () => {
 
         await removePlayer(match, player);
 
-        expect(storedMatch().players.p1.active).toBe(false);
+        expect(storedMatch().players.p1).toBeDefined();
+        expect(storedMatch().activePlayerIds).not.toContain('p1');
+      });
+
+      it('keeps the record when a hand was closed after the hands were read', async () => {
+        store.set('matches/match-1', { ...storedMatch(), handsPlayed: 1, currentHandId: null });
+
+        await removePlayer(match, player);
+
+        expect(storedMatch().players.p1).toBeDefined();
+        expect(storedMatch().activePlayerIds).not.toContain('p1');
       });
     });
   });
@@ -248,7 +275,7 @@ describe('player operations', () => {
 
       expect(storedMatch().players.u9.seat).toBe(4);
       expect(storedMatch().lastSeat).toBe(4);
-      expect(storedMatch().activePlayerCount).toBe(3);
+      expect(storedMatch().activePlayerIds).toHaveLength(3);
       expect(storedMatch().memberIds).toContain('u9');
     });
 
@@ -257,11 +284,17 @@ describe('player operations', () => {
       await joinMatch(buildMatch({ id: 'match-1' }), user);
 
       expect(storedMatch().players.u9.seat).toBe(4);
-      expect(storedMatch().activePlayerCount).toBe(3);
+      expect(storedMatch().activePlayerIds).toHaveLength(3);
+    });
+
+    it('cuts a long account name to the longest name the rules accept', async () => {
+      await joinMatch(buildMatch({ id: 'match-1' }), { ...user, name: 'A'.repeat(50) });
+
+      expect(storedMatch().players.u9.name).toBe('A'.repeat(40));
     });
 
     it('refuses a 21st player', async () => {
-      store.set('matches/match-1', { ...storedMatch(), activePlayerCount: 20 });
+      seatTwenty();
 
       await expect(joinMatch(buildMatch({ id: 'match-1' }), user)).rejects.toThrow(MatchFullError);
       expect(storedMatch().players.u9).toBeUndefined();
@@ -278,7 +311,7 @@ describe('player operations', () => {
         .sort((first, second) => first - second);
 
       expect(seats).toEqual([1, 2, 3, 4, 5]);
-      expect(storedMatch().activePlayerCount).toBe(4);
+      expect(storedMatch().activePlayerIds).toHaveLength(4);
     });
   });
 
@@ -312,28 +345,22 @@ describe('player operations', () => {
     it('brings back a player who left and counts them', async () => {
       await rejoinPlayer('match-1', 'p3');
 
-      expect(storedMatch().players.p3.active).toBe(true);
-      expect(storedMatch().activePlayerCount).toBe(3);
+      expect(storedMatch().activePlayerIds).toContain('p3');
+      expect(storedMatch().activePlayerIds).toHaveLength(3);
     });
 
     it('counts a player brought back twice only once', async () => {
       await rejoinPlayer('match-1', 'p3');
       await rejoinPlayer('match-1', 'p3');
 
-      expect(storedMatch().activePlayerCount).toBe(3);
+      expect(storedMatch().activePlayerIds).toHaveLength(3);
     });
 
     it('refuses to bring back a player to a table of 20', async () => {
-      const players: Record<string, DocumentData> = { p3: playerDoc(3, false) };
-
-      for (let seat = 4; seat < 24; seat += 1) {
-        players[`p${seat}`] = playerDoc(seat);
-      }
-
-      store.set('matches/match-1', { ...storedMatch(), players, activePlayerCount: 20 });
+      seatTwenty();
 
       await expect(rejoinPlayer('match-1', 'p3')).rejects.toThrow(MatchFullError);
-      expect(storedMatch().players.p3.active).toBe(false);
+      expect(storedMatch().activePlayerIds).not.toContain('p3');
     });
   });
 });
@@ -354,7 +381,7 @@ describe('hand operations', () => {
       memberIds: ['owner-uid'],
       currentHandId: 'h0',
       handsPlayed: 0,
-      activePlayerCount: 2,
+      activePlayerIds: ['p1', 'p2'],
       lastSeat: 2,
     });
     store.set('matches/match-1/hands/h0', handDoc());
@@ -363,12 +390,21 @@ describe('hand operations', () => {
   describe('startHand', () => {
     const newHand = { index: 1, cardsPerHand: 2, leadPlayer: 'p2', players: ['p1', 'p2'] };
 
+    function betweenHands(): void {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        status: 'awaiting',
+        currentHandId: null,
+        handsPlayed: 1,
+      });
+    }
+
     it('refuses to deal while a hand is in progress', async () => {
       await expect(startHand('match-1', newHand)).rejects.toThrow(StaleHandError);
     });
 
     it('deals a hand with no bids, points the match at it and opens the bidding', async () => {
-      store.set('matches/match-1', { ...storedMatch(), status: 'awaiting', currentHandId: null });
+      betweenHands();
 
       await startHand('match-1', newHand);
 
@@ -378,6 +414,19 @@ describe('hand operations', () => {
       expect(storedMatch().status).toBe('bidding');
       expect(dealt.bidSum).toBe(0);
       expect(dealt.playerTurn).toBe('p2');
+    });
+
+    it('refuses a late deal of a hand already played', async () => {
+      betweenHands();
+
+      await expect(startHand('match-1', { ...newHand, index: 0 })).rejects.toThrow(StaleHandError);
+    });
+
+    it('refuses a deal prepared before the players at the table changed', async () => {
+      betweenHands();
+      store.set('matches/match-1', { ...storedMatch(), activePlayerIds: ['p1'] });
+
+      await expect(startHand('match-1', newHand)).rejects.toThrow(StaleHandError);
     });
   });
 
@@ -410,6 +459,12 @@ describe('hand operations', () => {
       expect(storedHand().bidSum).toBe(2);
     });
 
+    it('refuses a bid once the bidding is over', async () => {
+      store.set('matches/match-1', { ...storedMatch(), status: 'playing' });
+
+      await expect(placeBid('match-1', 'h0', 'p1', 1)).rejects.toThrow(StaleHandError);
+    });
+
     it('refuses a bid on a hand that is no longer the current one', async () => {
       store.set('matches/match-1', { ...storedMatch(), currentHandId: 'h1' });
 
@@ -425,12 +480,40 @@ describe('hand operations', () => {
       expect(storedMatch().status).toBe('bidding');
     });
 
+    it('refuses once the hand has moved on from bidding', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+      await placeBid('match-1', 'h0', 'p2', 0);
+      store.set('matches/match-1', { ...storedMatch(), status: 'scoring' });
+
+      await expect(startPlaying('match-1', 'h0')).rejects.toThrow(StaleHandError);
+      expect(storedMatch().status).toBe('scoring');
+    });
+
     it('moves on to playing once the bids are complete and follow the rule', async () => {
       await placeBid('match-1', 'h0', 'p1', 2);
       await placeBid('match-1', 'h0', 'p2', 0);
       await startPlaying('match-1', 'h0');
 
       expect(storedMatch().status).toBe('playing');
+    });
+  });
+
+  describe('givePlayerTurn', () => {
+    it('clears the bid of the player and takes it off the bid sum', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+      await givePlayerTurn('match-1', 'h0', 'p1');
+
+      expect(storedHand().entries.p1.bid).toBeNull();
+      expect(storedHand().bidSum).toBe(0);
+      expect(storedHand().playerTurn).toBe('p1');
+    });
+
+    it('leaves the bids alone once play started', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+      store.set('matches/match-1', { ...storedMatch(), status: 'playing' });
+
+      await expect(givePlayerTurn('match-1', 'h0', 'p1')).rejects.toThrow(StaleHandError);
+      expect(storedHand().entries.p1.bid).toBe(2);
     });
   });
 

@@ -44,7 +44,6 @@ function userPlayer(id: string, seat: number) {
     seat,
     startingScore: 0,
     joinedAt,
-    active: true,
   };
 }
 
@@ -57,7 +56,6 @@ function guestPlayer(seat: number) {
     seat,
     startingScore: 0,
     joinedAt,
-    active: true,
   };
 }
 
@@ -73,7 +71,7 @@ function newMatch(owner = OWNER) {
     memberIds: [owner],
     currentHandId: null,
     handsPlayed: 0,
-    activePlayerCount: 0,
+    activePlayerIds: [],
     lastSeat: 0,
   };
 }
@@ -103,7 +101,7 @@ async function seed(status: string, hand: Record<string, unknown> = {}) {
       players: { [ALICE]: userPlayer(ALICE, 1), g2: guestPlayer(2) },
       memberIds: [OWNER, ALICE],
       currentHandId: 'h0',
-      activePlayerCount: 2,
+      activePlayerIds: [ALICE, 'g2'],
       lastSeat: 2,
     });
 
@@ -129,6 +127,27 @@ async function updateMatch(changes: Record<string, unknown>) {
   await env.withSecurityRulesDisabled(async (context) => {
     await updateDoc(doc(context.firestore(), 'matches/m1'), changes);
   });
+}
+
+/**
+ * Replaces the players of `m1` with `records` guests, `g1`, `g2`, … in seats 1,
+ * 2, …, of whom the last `active` are at the table. Returns their ids.
+ */
+async function seatGuests(records: number, active: number): Promise<string[]> {
+  const players: Record<string, unknown> = {};
+  const ids: string[] = [];
+
+  for (let seat = 1; seat <= records; seat += 1) {
+    players[`g${seat}`] = guestPlayer(seat);
+
+    if (seat > records - active) {
+      ids.push(`g${seat}`);
+    }
+  }
+
+  await updateMatch({ players, activePlayerIds: ids, lastSeat: records });
+
+  return ids;
 }
 
 function db(userId?: string) {
@@ -193,7 +212,7 @@ describe('matches', () => {
         setDoc(doc(db(OWNER), 'matches/new'), {
           ...newMatch(),
           players: { [OWNER]: { ...userPlayer(OWNER, 1), joinedAt: serverTimestamp() } },
-          activePlayerCount: 1,
+          activePlayerIds: [OWNER],
           lastSeat: 1,
         }),
       );
@@ -220,8 +239,15 @@ describe('matches', () => {
       await assertFails(
         setDoc(doc(db(OWNER), 'matches/new'), {
           ...newMatch(),
-          players: { [OWNER]: { ...userPlayer(OWNER, 1), kind: 'guest', userId: null } },
-          activePlayerCount: 1,
+          players: {
+            [OWNER]: {
+              ...userPlayer(OWNER, 1),
+              kind: 'guest',
+              userId: null,
+              joinedAt: serverTimestamp(),
+            },
+          },
+          activePlayerIds: [OWNER],
           lastSeat: 1,
         }),
       );
@@ -232,7 +258,7 @@ describe('matches', () => {
         setDoc(doc(db(OWNER), 'matches/new'), {
           ...newMatch(),
           players: { [OWNER]: { ...userPlayer(OWNER, 1), joinedAt } },
-          activePlayerCount: 1,
+          activePlayerIds: [OWNER],
           lastSeat: 1,
         }),
       );
@@ -258,7 +284,7 @@ describe('matches', () => {
       return {
         [`players.${BOB}`]: { ...userPlayer(BOB, 3), joinedAt: serverTimestamp(), ...overrides },
         memberIds: [OWNER, ALICE, BOB],
-        activePlayerCount: 3,
+        activePlayerIds: [ALICE, 'g2', BOB],
         lastSeat: 3,
       };
     }
@@ -309,29 +335,31 @@ describe('matches', () => {
 
     it('does not let a user join without counting themselves', async () => {
       await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerCount: 2 }),
+        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerIds: [ALICE, 'g2'] }),
       );
     });
 
-    it('does not let a user join a table of 20 players', async () => {
-      await env.withSecurityRulesDisabled(async (context) => {
-        await updateDoc(doc(context.firestore(), 'matches/m1'), { activePlayerCount: 20 });
+    /**
+     * Bob joining a table of `records` guests, of whom `active` are at the
+     * table.
+     */
+    async function bobJoiningTable(records: number, active: number) {
+      const table = await seatGuests(records, active);
+
+      return updateDoc(doc(db(BOB), 'matches/m1'), {
+        [`players.${BOB}`]: { ...userPlayer(BOB, records + 1), joinedAt: serverTimestamp() },
+        memberIds: [OWNER, ALICE, BOB],
+        activePlayerIds: [...table, BOB],
+        lastSeat: records + 1,
       });
-      await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerCount: 21 }),
-      );
+    }
+
+    it('does not let a user join a table of 20 players', async () => {
+      await assertFails(bobJoiningTable(20, 20));
     });
 
     it('lets a user join when players who left free up room', async () => {
-      await env.withSecurityRulesDisabled(async (context) => {
-        await updateDoc(doc(context.firestore(), 'matches/m1'), {
-          activePlayerCount: 19,
-          lastSeat: 2,
-        });
-      });
-      await assertSucceeds(
-        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerCount: 20 }),
-      );
+      await assertSucceeds(bobJoiningTable(25, 19));
     });
 
     it('does not accept a photo that is not served over https', async () => {
@@ -407,25 +435,43 @@ describe('matches', () => {
       await assertSucceeds(
         updateDoc(doc(db(OWNER), 'matches/m1'), {
           'players.g3': guestPlayer(3),
-          'activePlayerCount': 3,
+          'activePlayerIds': [ALICE, 'g2', 'g3'],
           'lastSeat': 3,
         }),
       );
     });
 
     it('does not let the owner add a 21st player', async () => {
-      await env.withSecurityRulesDisabled(async (context) => {
-        await updateDoc(doc(context.firestore(), 'matches/m1'), {
-          activePlayerCount: 20,
-          lastSeat: 20,
-        });
-      });
+      const table = await seatGuests(20, 20);
+
       await assertFails(
         updateDoc(doc(db(OWNER), 'matches/m1'), {
           'players.g21': guestPlayer(21),
-          'activePlayerCount': 21,
+          'activePlayerIds': [...table, 'g21'],
           'lastSeat': 21,
         }),
+      );
+    });
+
+    it('does not let the owner bring back a player to a table of 20', async () => {
+      const table = await seatGuests(21, 20);
+
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: [...table, 'g21'] }),
+      );
+    });
+
+    it('lets the owner bring back a player when the table has room', async () => {
+      const table = await seatGuests(21, 19);
+
+      await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: [...table, 'g20'] }),
+      );
+    });
+
+    it('does not let the owner seat someone who has no player record', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', BOB] }),
       );
     });
 
@@ -442,7 +488,7 @@ describe('matches', () => {
       await assertFails(
         updateDoc(doc(db(OWNER), 'matches/m1'), {
           'players.g3': { ...guestPlayer(3), startingScore: 2.5 },
-          'activePlayerCount': 3,
+          'activePlayerIds': [ALICE, 'g2', 'g3'],
           'lastSeat': 3,
         }),
       );
@@ -453,7 +499,7 @@ describe('matches', () => {
         updateDoc(doc(db(OWNER), 'matches/m1'), {
           'players.g3': guestPlayer(3),
           'players.g4': guestPlayer(4),
-          'activePlayerCount': 4,
+          'activePlayerIds': [ALICE, 'g2', 'g3', 'g4'],
           'lastSeat': 4,
         }),
       );
@@ -493,17 +539,12 @@ describe('matches', () => {
     });
 
     it('does not count players who left toward the table limit', async () => {
-      const players: Record<string, unknown> = {};
+      const table = await seatGuests(45, 5);
 
-      for (let seat = 1; seat <= 45; seat += 1) {
-        players[`g${seat}`] = { ...guestPlayer(seat), active: seat > 40 };
-      }
-
-      await updateMatch({ players, activePlayerCount: 5, lastSeat: 45 });
       await assertSucceeds(
         updateDoc(doc(db(OWNER), 'matches/m1'), {
           'players.g46': guestPlayer(46),
-          'activePlayerCount': 6,
+          'activePlayerIds': [...table, 'g46'],
           'lastSeat': 46,
         }),
       );
@@ -553,6 +594,17 @@ describe('matches', () => {
       );
     });
 
+    it('does not let the owner drop members without transferring ownership', async () => {
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { memberIds: [OWNER] }));
+    });
+
+    it('does not let the owner drop players from the members when transferring', async () => {
+      await updateMatch({ memberIds: [OWNER, ALICE, BOB] });
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE, memberIds: [ALICE] }),
+      );
+    });
+
     it('does not let the owner add members when transferring ownership', async () => {
       await assertFails(
         updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE, memberIds: [OWNER, ALICE, BOB] }),
@@ -565,7 +617,7 @@ describe('hands', () => {
   describe('owner', () => {
     it('lets the owner deal a new hand and start bidding in one batch', async () => {
       await seed('awaiting', { closedAt: joinedAt });
-      await updateMatch({ currentHandId: null });
+      await updateMatch({ currentHandId: null, handsPlayed: 1 });
 
       const ownerDb = db(OWNER);
       const batch = writeBatch(ownerDb);
@@ -604,6 +656,29 @@ describe('hands', () => {
         closedAt: null,
       });
       batch.update(doc(ownerDb, 'matches/m1'), { currentHandId: 'h1' });
+
+      await assertFails(batch.commit());
+    });
+
+    it('does not let the owner deal a hand out of sequence', async () => {
+      await seed('awaiting', { closedAt: joinedAt });
+      await updateMatch({ currentHandId: null, handsPlayed: 2 });
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.set(doc(ownerDb, 'matches/m1/hands/h1'), {
+        index: 1,
+        cardsPerHand: 2,
+        leadPlayer: 'g2',
+        playerTurn: 'g2',
+        players: [ALICE, 'g2'],
+        entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+        bidSum: 0,
+        createdAt: serverTimestamp(),
+        closedAt: null,
+      });
+      batch.update(doc(ownerDb, 'matches/m1'), { status: 'bidding', currentHandId: 'h1' });
 
       await assertFails(batch.commit());
     });
@@ -953,7 +1028,7 @@ describe('hands', () => {
 
     it('does not let a player who left report', async () => {
       await seed('scoring', { entries, playerTurn: null });
-      await updateMatch({ [`players.${ALICE}.active`]: false });
+      await updateMatch({ activePlayerIds: ['g2'] });
       await assertFails(
         updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 2 }),
       );

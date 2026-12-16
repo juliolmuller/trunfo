@@ -55,11 +55,6 @@ export interface MatchPlayer {
 }
 
 export interface Match {
-  /**
-   * How many players are at the table (`active`). Kept by the data layer so the
-   * security rules can enforce `MAX_PLAYERS`.
-   */
-  activePlayerCount: number;
   createdAt: Date;
   createdBy: string;
   currentHandId: null | string;

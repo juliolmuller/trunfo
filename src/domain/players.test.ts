@@ -70,10 +70,6 @@ describe('hasRoomForPlayer', () => {
 
     expect(hasRoomForPlayer(buildMatch({ players }))).toBe(true);
   });
-
-  it('goes by the stored count of active players', () => {
-    expect(hasRoomForPlayer(buildMatch({ playerCount: 3, activePlayerCount: 20 }))).toBe(false);
-  });
 });
 
 describe('joiningScore', () => {

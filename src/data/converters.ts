@@ -17,7 +17,7 @@ import {
  *
  * Matches/{matchId}: name, owner, createdBy, createdAt, status, settings,
  * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed,
- * activePlayerCount, lastSeat matches/{matchId}/hands/{handId}: index,
+ * activePlayerIds, lastSeat matches/{matchId}/hands/{handId}: index,
  * cardsPerHand, leadPlayer, playerTurn, players, entries: { [playerId]: { bid,
  * tricksWon } }, bidSum, createdAt, closedAt. `bidSum` is kept for the security
  * rules only; the app adds up the bids from `entries`.
@@ -54,7 +54,7 @@ function toSettings(value: unknown): MatchSettings {
   };
 }
 
-function toPlayer(id: string, value: DocumentData): MatchPlayer {
+function toPlayer(id: string, value: DocumentData, active: boolean): MatchPlayer {
   return {
     id,
     kind: value.kind === 'user' ? 'user' : 'guest',
@@ -65,7 +65,7 @@ function toPlayer(id: string, value: DocumentData): MatchPlayer {
     startingScore: toNumberOrNull(value.startingScore) ?? 0,
     // A just-written player has no server timestamp yet.
     joinedAt: toDate(value.joinedAt) ?? new Date(),
-    active: value.active !== false,
+    active,
   };
 }
 
@@ -74,11 +74,11 @@ function wholeNumberOr(value: unknown, fallback: number): number {
 }
 
 export function matchFromDoc(id: string, data: DocumentData): Match {
+  const activeIds: unknown[] = Array.isArray(data.activePlayerIds) ? data.activePlayerIds : [];
   const players = Object.entries((data.players ?? {}) as Record<string, DocumentData>)
-    .map(([playerId, player]) => toPlayer(playerId, player))
+    .map(([playerId, player]) => toPlayer(playerId, player, activeIds.includes(playerId)))
     .sort((first, second) => first.seat - second.seat);
 
-  const activeCount = players.filter((player) => player.active).length;
   const highestSeat = players.reduce((highest, player) => Math.max(highest, player.seat), 0);
 
   return {
@@ -100,7 +100,6 @@ export function matchFromDoc(id: string, data: DocumentData): Match {
       && data.handsPlayed > 0
         ? data.handsPlayed
         : 0,
-    activePlayerCount: wholeNumberOr(data.activePlayerCount, activeCount),
     lastSeat: wholeNumberOr(data.lastSeat, highestSeat),
   };
 }
@@ -131,10 +130,11 @@ export function handFromDoc(id: string, data: DocumentData): Hand {
 }
 
 /**
- * The stored form of a player: everything but the id, which is its key.
+ * The stored form of a player: everything but the id, which is its key, and
+ * whether they are at the table, which the match's `activePlayerIds` says.
  */
 export function playerToDoc(
-  player: Omit<MatchPlayer, 'id' | 'joinedAt'>,
+  player: Omit<MatchPlayer, 'active' | 'id' | 'joinedAt'>,
   joinedAt: unknown,
 ): DocumentData {
   return {
@@ -145,6 +145,5 @@ export function playerToDoc(
     seat: player.seat,
     startingScore: player.startingScore,
     joinedAt,
-    active: player.active,
   };
 }
