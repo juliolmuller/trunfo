@@ -44,7 +44,9 @@ interface DialogProps {
 }
 
 function seenState(view: MatchView): SeenState {
-  return { status: view.match.status, currentHandId: view.match.currentHandId };
+  const { status, currentHandId, handsPlayed } = view.match;
+
+  return { status, currentHandId, handsPlayed };
 }
 
 function StatusDialog({ view, onClose, closer }: DialogProps): ReactNode {

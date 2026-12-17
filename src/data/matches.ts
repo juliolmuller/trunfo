@@ -16,7 +16,6 @@ import {
   serverTimestamp,
   setDoc,
   type Transaction,
-  updateDoc,
   where,
 } from 'firebase/firestore';
 
@@ -261,8 +260,43 @@ export async function addGuest(match: Match, name: string): Promise<void> {
   );
 }
 
-export async function renamePlayer(matchId: string, playerId: string, name: string): Promise<void> {
-  await updateDoc(matchRef(matchId), { [`players.${playerId}.name`]: name.trim() });
+/**
+ * Thrown when a player record is no longer the one the owner saw (`joinedAt`):
+ * the player was removed, and maybe joined again, meanwhile.
+ */
+export class StalePlayerError extends Error {
+  public constructor(message = 'The player changed in the meantime.') {
+    super(message);
+    this.name = 'StalePlayerError';
+  }
+}
+
+/**
+ * The stored record of `player`, if it is still the one the owner saw.
+ */
+function sameRecord(match: Match, player: MatchPlayer): MatchPlayer | undefined {
+  return match.players.find(
+    (candidate) =>
+      candidate.id === player.id && candidate.joinedAt.getTime() === player.joinedAt.getTime(),
+  );
+}
+
+/**
+ * Renames a player, bound to the record the owner saw, so a stale rename can't
+ * reach a player who was removed and joined again under the same id.
+ */
+export async function renamePlayer(
+  matchId: string,
+  player: MatchPlayer,
+  name: string,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    if (!sameRecord(await currentMatchIn(transaction, matchId), player)) {
+      throw new StalePlayerError();
+    }
+
+    transaction.update(matchRef(matchId), { [`players.${player.id}.name`]: name.trim() });
+  });
 }
 
 /**
@@ -290,10 +324,7 @@ export async function removePlayer(match: Match, player: MatchPlayer): Promise<v
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(match.id));
     const current = matchFromDoc(snapshot.id, snapshot.data() ?? {});
-    const stored = current.players.find(
-      (candidate) =>
-        candidate.id === player.id && candidate.joinedAt.getTime() === player.joinedAt.getTime(),
-    );
+    const stored = sameRecord(current, player);
     const keepRecord =
       dealtIn || current.currentHandId !== null || current.handsPlayed !== match.handsPlayed;
 
@@ -337,16 +368,25 @@ export async function rejoinPlayer(matchId: string, playerId: string): Promise<v
 }
 
 /**
- * Saves the seats of every player, after the owner reorders the table.
+ * Saves the seats of every player, after the owner reorders the table. Bound to
+ * the records the owner saw, so a stale order can't seat a player who was
+ * removed and joined again under the same id.
  */
 export async function saveSeats(matchId: string, players: readonly MatchPlayer[]): Promise<void> {
-  const changes: DocumentData = {};
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+    const changes: DocumentData = {};
 
-  for (const player of players) {
-    changes[`players.${player.id}.seat`] = player.seat;
-  }
+    for (const player of players) {
+      if (!sameRecord(match, player)) {
+        throw new StalePlayerError();
+      }
 
-  await updateDoc(matchRef(matchId), changes);
+      changes[`players.${player.id}.seat`] = player.seat;
+    }
+
+    transaction.update(matchRef(matchId), changes);
+  });
 }
 
 /**
@@ -381,12 +421,15 @@ export async function updateMatchDetails(
  * The match state the owner saw when they chose a status, which a status change
  * is bound to.
  */
-export type SeenState = Pick<Match, 'currentHandId' | 'status'>;
+export type SeenState = Pick<Match, 'currentHandId' | 'handsPlayed' | 'status'>;
 
 /**
  * Sets the status by hand, or closes the match. It runs in a transaction, so it
- * fails offline instead of queuing, and throws `StaleHandError` when the status
- * or the current hand changed since the owner saw them.
+ * fails offline instead of queuing, and throws `StaleHandError` when the
+ * status, the current hand or the hands played changed since the owner saw
+ * them. Playing needs a current hand whose bids are complete and keep the bid
+ * sum rule, as when the owner starts the play (`InvalidRecordError`
+ * otherwise).
  */
 export async function setStatus(
   matchId: string,
@@ -396,8 +439,24 @@ export async function setStatus(
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
-    if (match.status !== seen.status || match.currentHandId !== seen.currentHandId) {
+    if (
+      match.status !== seen.status
+      || match.currentHandId !== seen.currentHandId
+      || match.handsPlayed !== seen.handsPlayed
+    ) {
       throw new StaleHandError('The match changed in the meantime.');
+    }
+
+    if (status === MatchStatus.PLAYING && match.status !== MatchStatus.PLAYING) {
+      const hand = match.currentHandId
+        ? await handIn(transaction, matchId, match.currentHandId)
+        : null;
+
+      if (!hand || bidsProblem(hand, match.settings) !== null) {
+        throw new InvalidRecordError('The bids are not complete or break the bid sum rule.');
+      }
+
+      transaction.update(handRef(matchId, hand.id), { playerTurn: null });
     }
 
     transaction.update(matchRef(matchId), { status });

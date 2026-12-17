@@ -127,6 +127,8 @@ function PlayerActions({
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const dialogs = useDialog<'remove' | 'rename'>();
   const [name, setName] = useState(player.name);
+  // The record the owner saw on opening a dialog, which the save is bound to.
+  const [target, setTarget] = useState(player);
   const wasDealtIn = view.hands.some((hand) => hand.players.includes(player.id));
 
   const move = (offset: -1 | 1): void => {
@@ -168,6 +170,8 @@ function PlayerActions({
         <MenuItem
           onClick={() => {
             setAnchor(null);
+            setTarget(player);
+            setName(player.name);
             dialogs.open('rename');
           }}
         >
@@ -178,6 +182,7 @@ function PlayerActions({
             sx={{ color: 'error.main' }}
             onClick={() => {
               setAnchor(null);
+              setTarget(player);
               dialogs.open('remove');
             }}
           >
@@ -221,9 +226,7 @@ function PlayerActions({
             onClick={() => {
               const closeThis = dialogs.closer();
 
-              run(() => renamePlayer(view.match.id, player.id, name)).then(
-                (ok) => ok && closeThis(),
-              );
+              run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
             }}
           >
             {t('common.save')}
@@ -246,7 +249,7 @@ function PlayerActions({
         onConfirm={() => {
           const closeThis = dialogs.closer();
 
-          run(() => removePlayer(view.match, player)).then((ok) => ok && closeThis());
+          run(() => removePlayer(view.match, target)).then((ok) => ok && closeThis());
         }}
       />
     </Stack>

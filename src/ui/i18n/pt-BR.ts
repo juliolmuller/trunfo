@@ -142,7 +142,7 @@ export const ptBR = {
   'owner.transfer.submit': 'Passar a posse',
   'owner.close': 'Encerrar o jogo',
   'owner.statusError':
-    'Não deu para salvar. Se o jogo andou enquanto isso, confira e tente de novo.',
+    'Não deu para salvar. Confira se o jogo andou enquanto isso ou, para jogar, se as apostas estão completas e seguem a regra da soma.',
   'owner.close.title': 'Encerrar o jogo?',
   'owner.close.body':
     'Depois de encerrado, ninguém mais registra palpites, resultados ou correções. O placar fica público para consulta.',

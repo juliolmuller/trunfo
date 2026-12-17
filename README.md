@@ -59,7 +59,7 @@ The app is a static build (`bun run build`) served by any static host; Vercel re
 bunx firebase deploy --only firestore --project <your-project-id>
 ```
 
-Deploy the rules first and check them before releasing the app that needs them. New rules accept the records older apps write, but older rules may refuse records the new app writes, such as new settings fields. So keep the new rules when rolling the app back, and don't restore older rules once the new app has written to the database.
+Deploy the rules first and check them before releasing the app that needs them. New rules accept the records older apps write, but older rules may refuse records the new app writes, such as new settings fields. So keep the new rules when rolling the app back, and don't restore older rules once the new app has written to the database. Rolling the app back only works to a build that runs on the current rules and data: the build before this rewrite does not, so a failed release of the rewrite needs a fix forward, or an earlier rewrite build checked against the current rules first.
 
 ## Documentation
 

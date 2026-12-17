@@ -18,10 +18,13 @@ import {
   placeBid,
   rejoinPlayer,
   removePlayer,
+  renamePlayer,
   reportTricks,
+  saveSeats,
   SequenceChangedError,
   setStatus,
   StaleHandError,
+  StalePlayerError,
   startHand,
   startMatch,
   startPlaying,
@@ -399,6 +402,43 @@ describe('player operations', () => {
       await transferOwnership('match-1', 'u2');
 
       expect(storedMatch().memberIds).toEqual(['owner-uid', 'u2']);
+    });
+  });
+
+  describe('renamePlayer', () => {
+    it('renames the record the owner saw', async () => {
+      await renamePlayer('match-1', buildPlayer({ id: 'p1', seat: 1 }), '  Ana ');
+
+      expect(storedMatch().players.p1.name).toBe('Ana');
+    });
+
+    it('refuses a record that was replaced since the owner saw it', async () => {
+      const stale = buildPlayer({ id: 'p1', seat: 1, joinedAt: new Date(0) });
+
+      await expect(renamePlayer('match-1', stale, 'Ana')).rejects.toThrow(StalePlayerError);
+      expect(storedMatch().players.p1.name).toBe('Player 1');
+    });
+  });
+
+  describe('saveSeats', () => {
+    it('saves the seats of the records the owner saw', async () => {
+      await saveSeats('match-1', [
+        buildPlayer({ id: 'p2', seat: 1 }),
+        buildPlayer({ id: 'p1', seat: 2 }),
+      ]);
+
+      expect(storedMatch().players.p1.seat).toBe(2);
+      expect(storedMatch().players.p2.seat).toBe(1);
+    });
+
+    it('refuses an order with a record replaced since the owner saw it', async () => {
+      const order = [
+        buildPlayer({ id: 'p2', seat: 1 }),
+        buildPlayer({ id: 'p1', seat: 2, joinedAt: new Date(0) }),
+      ];
+
+      await expect(saveSeats('match-1', order)).rejects.toThrow(StalePlayerError);
+      expect(storedMatch().players.p1.seat).toBe(1);
     });
   });
 
@@ -864,7 +904,7 @@ describe('updateMatchDetails', () => {
 describe('setStatus', () => {
   beforeEach(seatThreeWhileJoining);
 
-  const joining = { status: MatchStatus.PLAYERS_JOINING, currentHandId: null };
+  const joining = { status: MatchStatus.PLAYERS_JOINING, currentHandId: null, handsPlayed: 0 };
 
   it('sets the status when the match is as the owner saw it', async () => {
     await setStatus('match-1', MatchStatus.CLOSED, joining);
@@ -880,11 +920,67 @@ describe('setStatus', () => {
   });
 
   it('refuses when a new hand started since the owner saw the match', async () => {
-    const seen = { status: MatchStatus.BIDDING, currentHandId: 'h0' };
+    const seen = { status: MatchStatus.BIDDING, currentHandId: 'h0', handsPlayed: 0 };
 
     store.set('matches/match-1', { ...storedMatch(), status: 'bidding', currentHandId: 'h1' });
 
     await expect(setStatus('match-1', MatchStatus.CLOSED, seen)).rejects.toThrow(StaleHandError);
     expect(storedMatch().status).toBe('bidding');
+  });
+
+  it('refuses when a hand was played since the owner saw the match', async () => {
+    const seen = { status: MatchStatus.AWAITING, currentHandId: null, handsPlayed: 0 };
+
+    store.set('matches/match-1', { ...storedMatch(), status: 'awaiting', handsPlayed: 1 });
+
+    await expect(setStatus('match-1', MatchStatus.CLOSED, seen)).rejects.toThrow(StaleHandError);
+    expect(storedMatch().status).toBe('awaiting');
+  });
+
+  describe('to playing', () => {
+    const bidding = { status: MatchStatus.BIDDING, currentHandId: 'h0', handsPlayed: 0 };
+
+    beforeEach(() => {
+      store.set('matches/match-1', { ...storedMatch(), status: 'bidding', currentHandId: 'h0' });
+    });
+
+    it('starts the play when every bid is in and keeps the bid sum rule', async () => {
+      store.set(
+        'matches/match-1/hands/h0',
+        handDoc({
+          players: ['p1', 'p2', 'p3'],
+          entries: {
+            p1: { bid: 1, tricksWon: null },
+            p2: { bid: 0, tricksWon: null },
+            p3: { bid: 1, tricksWon: null },
+          },
+          bidSum: 2,
+        }),
+      );
+
+      await setStatus('match-1', MatchStatus.PLAYING, bidding);
+
+      expect(storedMatch().status).toBe(MatchStatus.PLAYING);
+      expect(storedHand().playerTurn).toBeNull();
+    });
+
+    it('refuses while a bid is missing', async () => {
+      store.set('matches/match-1/hands/h0', handDoc({ players: ['p1', 'p2', 'p3'] }));
+
+      await expect(setStatus('match-1', MatchStatus.PLAYING, bidding)).rejects.toThrow(
+        InvalidRecordError,
+      );
+      expect(storedMatch().status).toBe('bidding');
+    });
+
+    it('refuses without a current hand', async () => {
+      const seen = { status: MatchStatus.AWAITING, currentHandId: null, handsPlayed: 0 };
+
+      store.set('matches/match-1', { ...storedMatch(), status: 'awaiting', currentHandId: null });
+
+      await expect(setStatus('match-1', MatchStatus.PLAYING, seen)).rejects.toThrow(
+        InvalidRecordError,
+      );
+    });
   });
 });
