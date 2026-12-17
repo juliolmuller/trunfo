@@ -134,3 +134,9 @@ The rewrite had to pick an answer for some open questions in the [rules](./rules
 - **`mustEqual` with earlier bids:** a bid that would make the sum exceed `r` is not allowed, so the last player can always be forced to `r − Σa`. If an owner correction breaks this, no bid is allowed until the owner fixes an earlier one.
 - **Automatic cards sequence:** chosen at creation, it is fixed to `1, 2, …, ⌊80 / j⌋` when the owner starts the match and the number of players is known.
 - **Last hand:** closing the last hand of the cards sequence closes the match, and the button says so (*Encerrar a partida e o jogo*). Whether a closed match can be reopened is still open.
+
+## D14. Users join matches by themselves
+
+**Date:** 2026-12-17 · **Status:** accepted
+
+The owner can add `guest` players, but not `user` players. A user joins a match by themselves, while it is `PLAYERS_JOINING`, so a match never shows up in someone's list without their agreeing to it. To bring a user in after the start, the owner moves the match back to `PLAYERS_JOINING` between hands. The security rules already enforce this: the owner can add only guests, and a user becomes a member of a match only by joining it themselves.
