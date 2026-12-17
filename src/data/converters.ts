@@ -43,6 +43,7 @@ function toSettings(value: unknown): MatchSettings {
   return {
     zeroBidScores:
       typeof data.zeroBidScores === 'boolean' ? data.zeroBidScores : fallback.zeroBidScores,
+    autoSequence: data.autoSequence === true,
     cardsSequence: Array.isArray(data.cardsSequence)
       ? data.cardsSequence.filter(Number.isInteger)
       : fallback.cardsSequence,

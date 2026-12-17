@@ -13,6 +13,7 @@ import {
   playerOfUser,
   suggestedCardsPerHand,
 } from './players';
+import { type MatchPlayer } from './types';
 
 describe('activePlayers', () => {
   it('leaves out players who left and sorts by seat', () => {
@@ -87,12 +88,20 @@ describe('joiningScore', () => {
 describe('movePlayer', () => {
   const players = buildPlayers(3);
 
-  it('moves a player one seat up and renumbers the seats', () => {
+  it('moves a player one seat up, swapping seats with their neighbor', () => {
     expect(movePlayer(players, 'p3', -1).map((player) => `${player.id}@${player.seat}`)).toEqual([
       'p1@1',
       'p3@2',
       'p2@3',
     ]);
+  });
+
+  it('keeps the seats of players left out, such as those who left', () => {
+    const [first, , third] = players as [MatchPlayer, MatchPlayer, MatchPlayer];
+
+    expect(
+      movePlayer([first, third], 'p3', -1).map((player) => `${player.id}@${player.seat}`),
+    ).toEqual(['p3@1', 'p1@3']);
   });
 
   it('keeps the order when moving past the end', () => {

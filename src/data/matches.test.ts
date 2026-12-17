@@ -10,6 +10,7 @@ import {
   cancelHand,
   closeHand,
   correctEntries,
+  entryEdits,
   givePlayerTurn,
   InvalidRecordError,
   joinMatch,
@@ -20,7 +21,9 @@ import {
   reportTricks,
   StaleHandError,
   startHand,
+  startMatch,
   startPlaying,
+  startScoring,
   transferOwnership,
 } from './matches';
 
@@ -143,6 +146,11 @@ function applyChanges(data: DocumentData, changes: DocumentData): DocumentData {
   return next;
 }
 
+/**
+ * When the stored players joined, the same as `buildPlayer`'s default.
+ */
+const JOINED = new Date('2026-12-15T20:00:00Z');
+
 function playerDoc(seat: number): DocumentData {
   return {
     kind: 'guest',
@@ -151,7 +159,7 @@ function playerDoc(seat: number): DocumentData {
     photoURL: null,
     seat,
     startingScore: 0,
-    joinedAt: null,
+    joinedAt: JOINED,
   };
 }
 
@@ -240,6 +248,13 @@ describe('player operations', () => {
         expect(storedMatch().activePlayerIds).toHaveLength(1);
       });
 
+      it('leaves alone a player who was removed and joined again meanwhile', async () => {
+        await removePlayer(match, buildPlayer({ id: 'p1', seat: 1, joinedAt: new Date(0) }));
+
+        expect(storedMatch().players.p1).toBeDefined();
+        expect(storedMatch().activePlayerIds).toContain('p1');
+      });
+
       it('does not count a player who had already left', async () => {
         await removePlayer(match, buildPlayer({ id: 'p3', seat: 3 }));
 
@@ -293,6 +308,15 @@ describe('player operations', () => {
       expect(storedMatch().players.u9.name).toBe('A'.repeat(40));
     });
 
+    it('leaves out a profile photo that is not from Google', async () => {
+      await joinMatch(buildMatch({ id: 'match-1' }), {
+        ...user,
+        photoURL: 'https://tracker.example/pixel.png',
+      });
+
+      expect(storedMatch().players.u9.photoURL).toBeNull();
+    });
+
     it('refuses a 21st player', async () => {
       seatTwenty();
 
@@ -303,8 +327,8 @@ describe('player operations', () => {
 
   describe('addGuest', () => {
     it('seats each guest in a new seat', async () => {
-      await addGuest(buildMatch({ id: 'match-1' }), ' Bia ', 0);
-      await addGuest(buildMatch({ id: 'match-1' }), 'Caio', 0);
+      await addGuest(buildMatch({ id: 'match-1' }), ' Bia ');
+      await addGuest(buildMatch({ id: 'match-1' }), 'Caio');
 
       const seats = Object.values(storedMatch().players as Record<string, DocumentData>)
         .map((stored) => stored.seat as number)
@@ -312,6 +336,40 @@ describe('player operations', () => {
 
       expect(seats).toEqual([1, 2, 3, 4, 5]);
       expect(storedMatch().activePlayerIds).toHaveLength(4);
+    });
+
+    function newGuest(): DocumentData {
+      const players = storedMatch().players as Record<string, DocumentData>;
+
+      return Object.values(players).find((stored) => stored.name === 'Bia') ?? {};
+    }
+
+    const late = {
+      zeroBidScores: false,
+      cardsSequence: [1],
+      bidSumRule: 'free',
+      lateJoinStartingScore: -20,
+    };
+
+    it('starts a guest at 0 while the first hand is still open', async () => {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        settings: late,
+        currentHandId: 'h0',
+        handsPlayed: 0,
+      });
+
+      await addGuest(buildMatch({ id: 'match-1' }), 'Bia');
+
+      expect(newGuest().startingScore).toBe(0);
+    });
+
+    it('starts a guest with the late join score once a hand was closed', async () => {
+      store.set('matches/match-1', { ...storedMatch(), settings: late, handsPlayed: 1 });
+
+      await addGuest(buildMatch({ id: 'match-1' }), 'Bia');
+
+      expect(newGuest().startingScore).toBe(-20);
     });
   });
 
@@ -422,6 +480,22 @@ describe('hand operations', () => {
       await expect(startHand('match-1', { ...newHand, index: 0 })).rejects.toThrow(StaleHandError);
     });
 
+    it('refuses more cards than the deck gives each player at the table', async () => {
+      betweenHands();
+
+      await expect(startHand('match-1', { ...newHand, cardsPerHand: 41 })).rejects.toThrow(
+        InvalidRecordError,
+      );
+    });
+
+    it('refuses a lead player who is not at the table', async () => {
+      betweenHands();
+
+      await expect(startHand('match-1', { ...newHand, leadPlayer: 'p9' })).rejects.toThrow(
+        InvalidRecordError,
+      );
+    });
+
     it('refuses a deal prepared before the players at the table changed', async () => {
       betweenHands();
       store.set('matches/match-1', { ...storedMatch(), activePlayerIds: ['p1'] });
@@ -530,28 +604,72 @@ describe('hand operations', () => {
   });
 
   describe('closeHand', () => {
+    const complete = { entries: { p1: { bid: 1, tricksWon: 2 }, p2: { bid: 1, tricksWon: 1 } } };
+
+    function scoring(cardsSequence: number[]): void {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        status: 'scoring',
+        settings: { ...storedMatch().settings, cardsSequence },
+      });
+    }
+
     it('refuses while bids are missing, even with the tricks adding up', async () => {
+      scoring([3, 3]);
       store.set(
         'matches/match-1/hands/h0',
         handDoc({ entries: { p1: { bid: 1, tricksWon: 2 }, p2: { bid: null, tricksWon: 1 } } }),
       );
 
-      await expect(closeHand('match-1', 'h0', MatchStatus.AWAITING)).rejects.toThrow(
-        StaleHandError,
-      );
+      await expect(closeHand('match-1', 'h0')).rejects.toThrow(StaleHandError);
     });
 
-    it('closes a complete hand, clears the pointer and counts the hand', async () => {
-      store.set(
-        'matches/match-1/hands/h0',
-        handDoc({ entries: { p1: { bid: 1, tricksWon: 2 }, p2: { bid: 1, tricksWon: 1 } } }),
-      );
+    it('refuses unless the results are being reported', async () => {
+      store.set('matches/match-1/hands/h0', handDoc(complete));
 
-      await closeHand('match-1', 'h0', MatchStatus.AWAITING);
+      await expect(closeHand('match-1', 'h0')).rejects.toThrow(StaleHandError);
+    });
+
+    it('closes a complete hand, clears the pointer, counts the hand and awaits the next', async () => {
+      scoring([3, 3]);
+      store.set('matches/match-1/hands/h0', handDoc(complete));
+
+      await closeHand('match-1', 'h0');
 
       expect(storedHand().closedAt).toBe(NOW);
       expect(storedMatch().currentHandId).toBeNull();
       expect(storedMatch().handsPlayed).toBe(1);
+      expect(storedMatch().status).toBe(MatchStatus.AWAITING);
+    });
+
+    it('ends the match after the last hand of the stored sequence', async () => {
+      scoring([3]);
+      store.set('matches/match-1/hands/h0', handDoc(complete));
+
+      await closeHand('match-1', 'h0');
+
+      expect(storedMatch().status).toBe(MatchStatus.CLOSED);
+    });
+  });
+
+  describe('startScoring', () => {
+    it('opens the reporting of the hand being played', async () => {
+      store.set('matches/match-1', { ...storedMatch(), status: 'playing' });
+
+      await startScoring('match-1', 'h0');
+
+      expect(storedMatch().status).toBe(MatchStatus.SCORING);
+    });
+
+    it('refuses for a hand that is no longer the current one', async () => {
+      store.set('matches/match-1', { ...storedMatch(), status: 'playing', currentHandId: 'h1' });
+
+      await expect(startScoring('match-1', 'h0')).rejects.toThrow(StaleHandError);
+    });
+
+    it('refuses while the hand is still in bidding', async () => {
+      await expect(startScoring('match-1', 'h0')).rejects.toThrow(StaleHandError);
+      expect(storedMatch().status).toBe('bidding');
     });
   });
 
@@ -578,25 +696,101 @@ describe('hand operations', () => {
 
     it('saves a correction that keeps a closed hand adding up, and its bid sum', async () => {
       await correctEntries('match-1', 'h0', {
-        p1: { bid: 2, tricksWon: 1 },
-        p2: { bid: 0, tricksWon: 2 },
+        p1: { bid: { from: 1, to: 2 }, tricksWon: { from: 2, to: 1 } },
+        p2: { bid: { from: 1, to: 0 }, tricksWon: { from: 1, to: 2 } },
       });
 
       expect(storedHand().entries.p1).toEqual({ bid: 2, tricksWon: 1 });
       expect(storedHand().bidSum).toBe(2);
     });
 
+    it('writes only the fields edited, keeping corrections made meanwhile', async () => {
+      store.set('matches/match-1/hands/h0', {
+        ...storedHand(),
+        entries: { p1: { bid: 1, tricksWon: 2 }, p2: { bid: 0, tricksWon: 1 } },
+      });
+
+      await correctEntries('match-1', 'h0', { p1: { bid: { from: 1, to: 0 } } });
+
+      expect(storedHand().entries.p2).toEqual({ bid: 0, tricksWon: 1 });
+      expect(storedHand().bidSum).toBe(0);
+    });
+
+    it('refuses a correction based on a value that changed meanwhile', async () => {
+      await expect(
+        correctEntries('match-1', 'h0', { p1: { bid: { from: 0, to: 2 } } }),
+      ).rejects.toThrow(StaleHandError);
+      expect(storedHand().entries.p1.bid).toBe(1);
+    });
+
     it('refuses a correction that breaks a closed hand', async () => {
       await expect(
-        correctEntries('match-1', 'h0', { p1: { bid: 1, tricksWon: 0 } }),
+        correctEntries('match-1', 'h0', { p1: { tricksWon: { from: 2, to: 0 } } }),
       ).rejects.toThrow(InvalidRecordError);
       expect(storedHand().entries.p1.tricksWon).toBe(2);
     });
 
     it('refuses a record out of range', async () => {
       await expect(
-        correctEntries('match-1', 'h0', { p1: { bid: 9, tricksWon: 2 } }),
+        correctEntries('match-1', 'h0', { p1: { bid: { from: 1, to: 9 } } }),
       ).rejects.toThrow(InvalidRecordError);
     });
+  });
+});
+
+describe('entryEdits', () => {
+  it('lists only the fields that changed, with the value they had', () => {
+    expect(
+      entryEdits(
+        { p1: { bid: 1, tricksWon: 2 }, p2: { bid: 0, tricksWon: 1 } },
+        { p1: { bid: 1, tricksWon: 3 }, p2: { bid: 0, tricksWon: 1 } },
+      ),
+    ).toEqual({ p1: { tricksWon: { from: 2, to: 3 } } });
+  });
+});
+
+describe('startMatch', () => {
+  beforeEach(() => {
+    store.clear();
+    store.set('matches/match-1', {
+      owner: 'owner-uid',
+      status: 'players joining',
+      settings: {
+        zeroBidScores: false,
+        autoSequence: true,
+        cardsSequence: [1, 2, 3],
+        bidSumRule: 'free',
+        lateJoinStartingScore: 0,
+      },
+      players: { p1: playerDoc(1), p2: playerDoc(2), p3: playerDoc(3) },
+      memberIds: ['owner-uid'],
+      currentHandId: null,
+      handsPlayed: 0,
+      activePlayerIds: ['p1', 'p2', 'p3'],
+      lastSeat: 3,
+    });
+  });
+
+  it('fixes an automatic sequence for the players at the table when it starts', async () => {
+    await startMatch('match-1');
+
+    expect(storedMatch().status).toBe(MatchStatus.AWAITING);
+    expect(storedMatch().settings.autoSequence).toBe(false);
+    expect(storedMatch().settings.cardsSequence).toHaveLength(26);
+  });
+
+  it('keeps a custom sequence, even one equal to an automatic one', async () => {
+    const settings = { ...storedMatch().settings, autoSequence: false, cardsSequence: [1, 2] };
+
+    store.set('matches/match-1', { ...storedMatch(), settings });
+    await startMatch('match-1');
+
+    expect(storedMatch().settings.cardsSequence).toEqual([1, 2]);
+  });
+
+  it('refuses a match that already started', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'awaiting' });
+
+    await expect(startMatch('match-1')).rejects.toThrow(StaleHandError);
   });
 });

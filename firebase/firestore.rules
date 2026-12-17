@@ -24,8 +24,9 @@ service cloud.firestore {
     }
 
     function validSettings(settings) {
-      return settings.keys().hasOnly(['zeroBidScores', 'cardsSequence', 'bidSumRule', 'lateJoinStartingScore'])
+      return settings.keys().hasOnly(['zeroBidScores', 'autoSequence', 'cardsSequence', 'bidSumRule', 'lateJoinStartingScore'])
         && settings.zeroBidScores is bool
+        && settings.get('autoSequence', false) is bool
         && settings.cardsSequence is list
         && settings.cardsSequence.size() >= 1
         && settings.cardsSequence.size() <= 200
@@ -38,14 +39,16 @@ service cloud.firestore {
     }
 
     // A player record in `players`, keyed by its id. Whether they are at the
-    // table is kept apart, in the match's `activePlayerIds`.
+    // table is kept apart, in the match's `activePlayerIds`. A photo can only
+    // come from Google's profile photo host, the one sign-in provider, so a
+    // public scoreboard never makes its viewers load an image from elsewhere.
     function validPlayer(id, player) {
       return player.keys().hasOnly(['kind', 'name', 'userId', 'photoURL', 'seat', 'startingScore', 'joinedAt'])
         && player.kind in ['user', 'guest']
         && validName(player.name)
         && (player.kind == 'user' ? player.userId == id : player.userId == null)
         && (player.photoURL == null
-          || (player.photoURL is string && player.photoURL.size() <= 2048 && player.photoURL.matches('https://.+')))
+          || (player.photoURL is string && player.photoURL.size() <= 2048 && player.photoURL.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.+')))
         && player.seat is int && player.seat >= 1
         && player.startingScore is int
         && player.joinedAt is timestamp;
@@ -84,9 +87,13 @@ service cloud.firestore {
           && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([id].toSet());
       }
 
+      // The score a player added now starts with: 0, or `lateJoinStartingScore`
+      // once a hand was played (`handsPlayed`, which only closing a hand raises).
+      function joiningScore() {
+        return resource.data.handsPlayed > 0 ? resource.data.settings.lateJoinStartingScore : 0;
+      }
+
       // A signed-in user adds themselves as a `user` player while players are joining.
-      // They start with 0 points, or with `lateJoinStartingScore` once a hand was
-      // played (`handsPlayed`, which only the owner's closing of a hand raises).
       function isSelfJoin() {
         let players = request.resource.data.players.diff(resource.data.players);
         let player = request.resource.data.players[uid()];
@@ -100,7 +107,7 @@ service cloud.firestore {
           && player.kind == 'user'
           && takesNextSeat(uid(), player)
           && request.resource.data.activePlayerIds.size() <= 20
-          && player.startingScore == (resource.data.handsPlayed > 0 ? resource.data.settings.lateJoinStartingScore : 0)
+          && player.startingScore == joiningScore()
           && player.joinedAt == request.time
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
       }
@@ -129,24 +136,28 @@ service cloud.firestore {
             && request.resource.data.players[uid()].seat == 1
             && request.resource.data.players[uid()].joinedAt == request.time));
 
-      // The owner adds players one at a time, and each new record must be valid
-      // (a whole-number starting score, for one). The rules can't loop over the
-      // map, so later edits to existing records are trusted to the owner.
-      function addsAtMostOneValidPlayer() {
+      // The owner adds guests, one at a time, with the same starting score a
+      // user joining now gets. The rules can't loop over the map, so later edits
+      // to existing records are trusted to the owner.
+      function addsAtMostOneValidGuest() {
         let added = request.resource.data.players.keys().removeAll(resource.data.players.keys());
         return added.size() == 0
-          || (added.size() == 1
-            && validPlayer(added[0], request.resource.data.players[added[0]])
-            && takesNextSeat(added[0], request.resource.data.players[added[0]]));
+          || (added.size() == 1 && isValidGuest(added[0], request.resource.data.players[added[0]]));
       }
 
-      // `memberIds` only gains the user player added in the same write, so the
-      // owner can't put a match in a stranger's list.
-      function addsOnlyNewPlayersAsMembers() {
-        let added = request.resource.data.players.keys().removeAll(resource.data.players.keys());
+      function isValidGuest(id, player) {
+        return validPlayer(id, player)
+          && player.kind == 'guest'
+          && player.startingScore == joiningScore()
+          && takesNextSeat(id, player);
+      }
+
+      // Only users join `memberIds`, each by themselves (isSelfJoin), so an owner
+      // can't put a match in someone else's list.
+      function addsNoMembers() {
         return request.resource.data.memberIds.toSet()
           .difference(resource.data.memberIds.toSet())
-          .hasOnly(added);
+          .size() == 0;
       }
 
       function handPath(handId) {
@@ -166,18 +177,32 @@ service cloud.firestore {
             && (!existsAfter(handPath(before)) || getAfter(handPath(before)).data.closedAt != null));
       }
 
+      // `handsPlayed` counts the closed hands: it goes up by one, and only in
+      // the write that closes the current hand, so a deal can't reuse an index.
+      function countsClosedHands() {
+        let before = resource.data.currentHandId;
+        let played = request.resource.data.handsPlayed;
+        return played == resource.data.handsPlayed
+          || (played == resource.data.handsPlayed + 1
+            && before != null
+            && request.resource.data.currentHandId == null
+            && existsAfter(handPath(before))
+            && getAfter(handPath(before)).data.closedAt != null
+            && resource.data.status != 'players joining');
+      }
+
       // The owner runs an open match. `createdBy` and `createdAt` never change.
       // A new owner must already be a member (the owner or a `user` player).
       allow update: if isOwner()
         && resource.data.status != 'closed'
         && validMatchShape(request.resource.data)
         && !changedKeys().hasAny(['createdBy', 'createdAt'])
-        && request.resource.data.handsPlayed >= resource.data.handsPlayed
         && (request.resource.data.owner == resource.data.owner
           || request.resource.data.owner in resource.data.memberIds)
-        && addsAtMostOneValidPlayer()
-        && addsOnlyNewPlayersAsMembers()
-        && keepsCurrentHandPointer();
+        && addsAtMostOneValidGuest()
+        && addsNoMembers()
+        && keepsCurrentHandPointer()
+        && countsClosedHands();
 
       // A closed match only accepts an ownership transfer, which may take the
       // former owner off `memberIds` when they don't play.
@@ -211,9 +236,13 @@ service cloud.firestore {
           return parentMatch().currentHandId == handId;
         }
 
+        function matchAfter() {
+          return getAfter(/databases/$(database)/documents/matches/$(matchId)).data;
+        }
+
         // The match's `currentHandId` once this write is done.
         function currentHandAfter() {
-          return getAfter(/databases/$(database)/documents/matches/$(matchId)).data.currentHandId;
+          return matchAfter().currentHandId;
         }
 
         function isActiveUserPlayer() {
@@ -335,15 +364,16 @@ service cloud.firestore {
           && request.resource.data.createdAt == request.time;
 
         // The owner corrects any hand of an open match. Only the current hand is
-        // closed, clearing the match's `currentHandId` in the same write, and a
-        // closed hand stays closed.
+        // closed, clearing the match's `currentHandId` and counting the hand in
+        // `handsPlayed` in the same write, and a closed hand stays closed.
         allow update: if isMatchOwner() && matchOpen() && validHandShape(request.resource.data)
           && !changedKeys().hasAny(['createdAt', 'index'])
           && (request.resource.data.closedAt == resource.data.closedAt
             || (resource.data.closedAt == null
               && request.resource.data.closedAt == request.time
               && isCurrentHand()
-              && currentHandAfter() == null));
+              && currentHandAfter() == null
+              && matchAfter().handsPlayed == parentMatch().handsPlayed + 1));
 
         allow update: if isOwnBid() || isOwnReport();
 

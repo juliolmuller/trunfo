@@ -371,6 +371,24 @@ describe('matches', () => {
       );
     });
 
+    it('accepts a Google profile photo', async () => {
+      await assertSucceeds(
+        updateDoc(
+          doc(db(BOB), 'matches/m1'),
+          bobJoining({ photoURL: 'https://lh3.googleusercontent.com/a/bob=s96-c' }),
+        ),
+      );
+    });
+
+    it('does not accept a photo from any other host', async () => {
+      await assertFails(
+        updateDoc(
+          doc(db(BOB), 'matches/m1'),
+          bobJoining({ photoURL: 'https://tracker.example/pixel.png?u=googleusercontent.com' }),
+        ),
+      );
+    });
+
     it('does not accept a name longer than 40 characters', async () => {
       await assertFails(
         updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ name: 'B'.repeat(41) })),
@@ -505,8 +523,56 @@ describe('matches', () => {
       );
     });
 
-    it('lets the owner count a played hand', async () => {
-      await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { handsPlayed: 1 }));
+    it('does not let the owner count a hand without closing it', async () => {
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { handsPlayed: 1 }));
+    });
+
+    it('does not let the owner add a guest with a starting score of their own', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          'players.g3': { ...guestPlayer(3), startingScore: 50 },
+          'activePlayerIds': [ALICE, 'g2', 'g3'],
+          'lastSeat': 3,
+        }),
+      );
+    });
+
+    it('starts a guest added after the first hand with the late join score', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await updateDoc(doc(context.firestore(), 'matches/m1'), {
+          handsPlayed: 1,
+          settings: { ...settings, lateJoinStartingScore: -20 },
+        });
+      });
+
+      await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          'players.g3': { ...guestPlayer(3), startingScore: -20 },
+          'activePlayerIds': [ALICE, 'g2', 'g3'],
+          'lastSeat': 3,
+        }),
+      );
+    });
+
+    it("does not let the owner put the match in another account's list", async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          [`players.${BOB}`]: guestPlayer(3),
+          activePlayerIds: [ALICE, 'g2', BOB],
+          lastSeat: 3,
+          memberIds: [OWNER, ALICE, BOB],
+        }),
+      );
+    });
+
+    it('does not let the owner add a player with an account', async () => {
+      await assertFails(
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          [`players.${BOB}`]: userPlayer(BOB, 3),
+          activePlayerIds: [ALICE, 'g2', BOB],
+          lastSeat: 3,
+        }),
+      );
     });
 
     it('does not let the owner lower the count of played hands', async () => {
@@ -715,6 +781,34 @@ describe('hands', () => {
       });
 
       await assertSucceeds(batch.commit());
+    });
+
+    it('does not let the owner close a hand without counting it', async () => {
+      await seed('scoring');
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.update(doc(ownerDb, 'matches/m1/hands/h0'), { closedAt: serverTimestamp() });
+      batch.update(doc(ownerDb, 'matches/m1'), { status: 'awaiting', currentHandId: null });
+
+      await assertFails(batch.commit());
+    });
+
+    it('does not let the owner count a hand that was discarded', async () => {
+      await seed('bidding');
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.delete(doc(ownerDb, 'matches/m1/hands/h0'));
+      batch.update(doc(ownerDb, 'matches/m1'), {
+        status: 'awaiting',
+        currentHandId: null,
+        handsPlayed: 1,
+      });
+
+      await assertFails(batch.commit());
     });
 
     it('does not let the owner close a hand without clearing the pointer', async () => {
