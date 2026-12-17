@@ -26,6 +26,7 @@ import { NumberPicker } from '../../../components/NumberPicker';
 import { PlayerBadge } from '../../../components/PlayerBadge';
 import { ScoreValue } from '../../../components/ScoreValue';
 import { useAction } from '../../../components/useAction';
+import { useDialog } from '../../../components/useDialog';
 import { t } from '../../../i18n/t';
 import { type MatchView } from '../types';
 import { HandHeader } from './HandHeader';
@@ -83,7 +84,7 @@ function ResultRow({
 }): ReactNode {
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [recording, setRecording] = useState(false);
+  const dialogs = useDialog<'record'>();
   const entry = hand.entries[player.id];
   const tricksWon = entry?.tricksWon ?? null;
   const score = entryScore(entry, view.match.settings);
@@ -148,7 +149,7 @@ function ResultRow({
             <MenuItem
               onClick={() => {
                 setAnchor(null);
-                setRecording(true);
+                dialogs.open('record');
               }}
             >
               {t('scoring.record')}
@@ -163,18 +164,20 @@ function ResultRow({
               {t('scoring.clear')}
             </MenuItem>
           </Menu>
-          {recording && (
+          {dialogs.dialog === 'record' && (
             <RecordDialog
               title={t('scoring.pickFor', { name: player.name })}
               max={hand.cardsPerHand}
               initial={tricksWon}
               pending={pending}
-              onClose={() => setRecording(false)}
-              onSave={(value) =>
+              onClose={dialogs.close}
+              onSave={(value) => {
+                const closeThis = dialogs.closer();
+
                 run(() => reportTricks(view.match.id, hand.id, player.id, value)).then(
-                  (ok) => ok && setRecording(false),
-                )
-              }
+                  (ok) => ok && closeThis(),
+                );
+              }}
             />
           )}
         </>

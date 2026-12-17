@@ -25,6 +25,7 @@ import { LiveAnnouncer } from '../../../components/LiveAnnouncer';
 import { NumberPicker } from '../../../components/NumberPicker';
 import { PlayerBadge } from '../../../components/PlayerBadge';
 import { useAction } from '../../../components/useAction';
+import { useDialog } from '../../../components/useDialog';
 import { t } from '../../../i18n/t';
 import { type MatchView } from '../types';
 import { HandHeader } from './HandHeader';
@@ -124,7 +125,7 @@ function BidRow({
 }): ReactNode {
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [recording, setRecording] = useState(false);
+  const dialogs = useDialog<'record'>();
   const bid = hand.entries[player.id]?.bid ?? null;
   const onTurn = hand.playerTurn === player.id;
 
@@ -176,7 +177,7 @@ function BidRow({
             <MenuItem
               onClick={() => {
                 setAnchor(null);
-                setRecording(true);
+                dialogs.open('record');
               }}
             >
               {t('bidding.record')}
@@ -191,19 +192,21 @@ function BidRow({
               {t('bidding.giveTurn')}
             </MenuItem>
           </Menu>
-          {recording && (
+          {dialogs.dialog === 'record' && (
             <RecordDialog
               title={t('bidding.pickFor', { name: player.name })}
               max={hand.cardsPerHand}
               initial={bid}
               allowed={allowedBids(hand, view.match.settings, player.id)}
               pending={pending}
-              onClose={() => setRecording(false)}
-              onSave={(value) =>
+              onClose={dialogs.close}
+              onSave={(value) => {
+                const closeThis = dialogs.closer();
+
                 run(() => placeBid(view.match.id, hand.id, player.id, value)).then(
-                  (ok) => ok && setRecording(false),
-                )
-              }
+                  (ok) => ok && closeThis(),
+                );
+              }}
             />
           )}
         </>

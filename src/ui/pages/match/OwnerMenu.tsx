@@ -34,7 +34,16 @@ import { type MatchView } from './types';
 
 type DialogKey = 'close' | 'settings' | 'status' | 'transfer';
 
-function StatusDialog({ view, onClose }: { onClose: () => void; view: MatchView }): ReactNode {
+interface DialogProps {
+  /**
+   * Closes this opening of the dialog, once a save started now succeeds.
+   */
+  closer: () => () => void;
+  onClose: () => void;
+  view: MatchView;
+}
+
+function StatusDialog({ view, onClose, closer }: DialogProps): ReactNode {
   const { pending, run } = useAction();
   const [status, setValue] = useState<MatchStatus>(view.match.status);
 
@@ -61,7 +70,11 @@ function StatusDialog({ view, onClose }: { onClose: () => void; view: MatchView 
         <Button
           variant="contained"
           loading={pending}
-          onClick={() => run(() => setStatus(view.match.id, status)).then((ok) => ok && onClose())}
+          onClick={() => {
+            const closeThis = closer();
+
+            run(() => setStatus(view.match.id, status)).then((ok) => ok && closeThis());
+          }}
         >
           {t('common.save')}
         </Button>
@@ -70,7 +83,7 @@ function StatusDialog({ view, onClose }: { onClose: () => void; view: MatchView 
   );
 }
 
-function SettingsDialog({ view, onClose }: { onClose: () => void; view: MatchView }): ReactNode {
+function SettingsDialog({ view, onClose, closer }: DialogProps): ReactNode {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const { pending, run } = useAction();
@@ -103,12 +116,17 @@ function SettingsDialog({ view, onClose }: { onClose: () => void; view: MatchVie
           variant="contained"
           loading={pending}
           disabled={!settings || !name.trim()}
-          onClick={() =>
-            settings
-            && run(() => updateMatchDetails(view.match.id, { name: name.trim(), settings })).then(
-              (ok) => ok && onClose(),
-            )
-          }
+          onClick={() => {
+            if (!settings) {
+              return;
+            }
+
+            const closeThis = closer();
+
+            run(() => updateMatchDetails(view.match.id, { name: name.trim(), settings })).then(
+              (ok) => ok && closeThis(),
+            );
+          }}
         >
           {t('settings.save')}
         </Button>
@@ -117,7 +135,7 @@ function SettingsDialog({ view, onClose }: { onClose: () => void; view: MatchVie
   );
 }
 
-function TransferDialog({ view, onClose }: { onClose: () => void; view: MatchView }): ReactNode {
+function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
   const { pending, run } = useAction();
   const candidates = view.match.players.filter(
     (player) => player.kind === 'user' && player.userId !== view.match.owner,
@@ -152,9 +170,11 @@ function TransferDialog({ view, onClose }: { onClose: () => void; view: MatchVie
           variant="contained"
           loading={pending}
           disabled={!target}
-          onClick={() =>
-            run(() => transferOwnership(view.match.id, target)).then((ok) => ok && onClose())
-          }
+          onClick={() => {
+            const closeThis = closer();
+
+            run(() => transferOwnership(view.match.id, target)).then((ok) => ok && closeThis());
+          }}
         >
           {t('owner.transfer.submit')}
         </Button>
@@ -223,9 +243,15 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
         )}
       </Menu>
 
-      {dialog === 'status' && <StatusDialog view={view} onClose={dialogs.close} />}
-      {dialog === 'settings' && <SettingsDialog view={view} onClose={dialogs.close} />}
-      {dialog === 'transfer' && <TransferDialog view={view} onClose={dialogs.close} />}
+      {dialog === 'status' && (
+        <StatusDialog view={view} onClose={dialogs.close} closer={dialogs.closer} />
+      )}
+      {dialog === 'settings' && (
+        <SettingsDialog view={view} onClose={dialogs.close} closer={dialogs.closer} />
+      )}
+      {dialog === 'transfer' && (
+        <TransferDialog view={view} onClose={dialogs.close} closer={dialogs.closer} />
+      )}
       <ConfirmDialog
         open={dialog === 'close'}
         title={t('owner.close.title')}

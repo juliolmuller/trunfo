@@ -21,6 +21,9 @@ export function OwnerHandMenu({ view, hand }: { hand: Hand; view: MatchView }): 
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const dialogs = useDialog<'cancel'>();
+  // The hand the owner chose to cancel. If another one has been dealt since,
+  // the cancel is refused instead of discarding the new hand.
+  const [handId, setHandId] = useState(hand.id);
 
   return (
     <>
@@ -36,6 +39,7 @@ export function OwnerHandMenu({ view, hand }: { hand: Hand; view: MatchView }): 
           sx={{ color: 'error.main' }}
           onClick={() => {
             setAnchor(null);
+            setHandId(hand.id);
             dialogs.open('cancel');
           }}
         >
@@ -53,7 +57,7 @@ export function OwnerHandMenu({ view, hand }: { hand: Hand; view: MatchView }): 
         onConfirm={() => {
           const closeThis = dialogs.closer();
 
-          run(() => cancelHand(view.match.id, hand.id)).then((ok) => ok && closeThis());
+          run(() => cancelHand(view.match.id, handId)).then((ok) => ok && closeThis());
         }}
       />
     </>

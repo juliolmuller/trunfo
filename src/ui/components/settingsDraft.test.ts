@@ -35,10 +35,10 @@ describe('settingsFromDraft', () => {
   });
 
   describe('once the match started', () => {
-    it('fixes an automatic sequence for the players at the table', () => {
+    it('keeps an automatic sequence automatic, for the save to work out', () => {
       expect(settingsFromDraft({ ...draft, sequenceMode: 'auto' }, 10)).toMatchObject({
-        autoSequence: false,
-        cardsSequence: [1, 2, 3, 4, 5, 6, 7, 8],
+        autoSequence: true,
+        cardsSequence: AUTO_SEQUENCE,
       });
     });
 

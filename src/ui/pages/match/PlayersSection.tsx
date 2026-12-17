@@ -125,8 +125,7 @@ function PlayerActions({
 }): ReactNode {
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [renaming, setRenaming] = useState(false);
-  const dialogs = useDialog<'remove'>();
+  const dialogs = useDialog<'remove' | 'rename'>();
   const [name, setName] = useState(player.name);
   const wasDealtIn = view.hands.some((hand) => hand.players.includes(player.id));
 
@@ -169,7 +168,7 @@ function PlayerActions({
         <MenuItem
           onClick={() => {
             setAnchor(null);
-            setRenaming(true);
+            dialogs.open('rename');
           }}
         >
           {t('players.rename')}
@@ -201,7 +200,7 @@ function PlayerActions({
         )}
       </Menu>
 
-      <Dialog open={renaming} onClose={() => setRenaming(false)} fullWidth maxWidth="xs">
+      <Dialog open={dialogs.dialog === 'rename'} onClose={dialogs.close} fullWidth maxWidth="xs">
         <DialogTitle>{t('players.rename.title')}</DialogTitle>
         <DialogContent>
           <TextField
@@ -214,16 +213,18 @@ function PlayerActions({
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setRenaming(false)}>{t('common.cancel')}</Button>
+          <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
           <Button
             variant="contained"
             disabled={!name.trim()}
             loading={pending}
-            onClick={() =>
+            onClick={() => {
+              const closeThis = dialogs.closer();
+
               run(() => renamePlayer(view.match.id, player.id, name)).then(
-                (ok) => ok && setRenaming(false),
-              )
-            }
+                (ok) => ok && closeThis(),
+              );
+            }}
           >
             {t('common.save')}
           </Button>

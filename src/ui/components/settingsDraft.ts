@@ -3,7 +3,6 @@ import {
   formatCardsSequence,
   MIN_PLAYERS,
   parseCardsSequence,
-  resolveSequence,
 } from '~/domain/settings';
 import { type MatchSettings } from '~/domain/types';
 
@@ -27,8 +26,9 @@ export function draftFromSettings(settings: MatchSettings): SettingsDraft {
 
 /**
  * The settings a draft describes, or `null` while its custom sequence is
- * invalid. Once the match started, pass the number of players at the table: an
- * automatic sequence is then fixed for them right away, and is `null` with too
+ * invalid. An automatic sequence stays automatic: the save works it out for the
+ * players at the table as it reads them. Once the match started, pass the
+ * number of players at the table, so an automatic sequence is `null` with too
  * few of them to work one out.
  */
 export function settingsFromDraft(
@@ -50,5 +50,5 @@ export function settingsFromDraft(
     cardsSequence,
   };
 
-  return playerCount === undefined ? settings : resolveSequence(settings, playerCount);
+  return settings;
 }

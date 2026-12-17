@@ -29,6 +29,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { PlayerBadge } from '../../components/PlayerBadge';
 import { ScoreValue } from '../../components/ScoreValue';
 import { useAction } from '../../components/useAction';
+import { useDialog } from '../../components/useDialog';
 import { t, tp } from '../../i18n/t';
 import { type MatchView } from './types';
 
@@ -36,7 +37,12 @@ function EditHandDialog({
   view,
   hand,
   onClose,
+  closer,
 }: {
+  /**
+   * Closes this opening of the dialog, once a save started now succeeds.
+   */
+  closer: () => () => void;
   hand: Hand;
   onClose: () => void;
   view: MatchView;
@@ -129,11 +135,13 @@ function EditHandDialog({
           variant="contained"
           loading={pending}
           disabled={problem !== null}
-          onClick={() =>
+          onClick={() => {
+            const closeThis = closer();
+
             run(() => correctEntries(view.match.id, hand.id, entryEdits(hand.entries, entries)), {
               error: t('history.saveError'),
-            }).then((ok) => ok && onClose())
-          }
+            }).then((ok) => ok && closeThis());
+          }}
         >
           {t('common.save')}
         </Button>
@@ -233,6 +241,9 @@ function HandDetails({ view, hand }: { hand: Hand; view: MatchView }): ReactNode
  */
 export function HistoryPanel({ view }: { view: MatchView }): ReactNode {
   const hands = useMemo(() => closedHands(view.hands).reverse(), [view.hands]);
+  const dialogs = useDialog<'edit'>();
+  // The hand as it was when the dialog opened: corrections are checked against
+  // it, so one saved meanwhile elsewhere is refused instead of overwritten.
   const [editing, setEditing] = useState<Hand | null>(null);
 
   return (
@@ -264,7 +275,10 @@ export function HistoryPanel({ view }: { view: MatchView }): ReactNode {
                 {view.canManage && (
                   <Button
                     startIcon={<EditOutlined />}
-                    onClick={() => setEditing(hand)}
+                    onClick={() => {
+                      setEditing(hand);
+                      dialogs.open('edit');
+                    }}
                     sx={{ mt: 1 }}
                   >
                     {t('history.edit')}
@@ -275,7 +289,14 @@ export function HistoryPanel({ view }: { view: MatchView }): ReactNode {
           ))}
         </Box>
       )}
-      {editing && <EditHandDialog view={view} hand={editing} onClose={() => setEditing(null)} />}
+      {dialogs.dialog === 'edit' && editing && (
+        <EditHandDialog
+          view={view}
+          hand={editing}
+          onClose={dialogs.close}
+          closer={dialogs.closer}
+        />
+      )}
     </Stack>
   );
 }
