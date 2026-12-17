@@ -22,7 +22,7 @@ export interface CardFaceProps {
 export function CardFace({ value, suit, simple = false }: CardFaceProps): ReactNode {
   const theme = useTheme();
   const id = useId().replaceAll(':', '');
-  const ink = theme.palette.suit[suit];
+  const ink = (simple ? theme.palette.suitText : theme.palette.suit)[suit];
   const text = String(value);
   const fontSize = text.length > 2 ? 440 : 610;
   const numeral = (

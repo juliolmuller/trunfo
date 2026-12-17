@@ -33,7 +33,7 @@ function useNextHand(view: MatchView): {
   playerCount: number;
 } {
   const players = activePlayers(view.match.players);
-  const index = view.hands.length;
+  const index = view.match.handsPlayed;
   const max = maxCardsPerHand(players.length);
 
   return {
@@ -49,8 +49,15 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
   const next = useNextHand(view);
   const players = activePlayers(view.match.players);
   const { pending, run } = useAction();
-  const [cards, setCards] = useState(next.cardsPerHand);
-  const [lead, setLead] = useState(next.leadPlayer ?? '');
+  const [pickedCards, setPickedCards] = useState(next.cardsPerHand);
+  const [pickedLead, setPickedLead] = useState(next.leadPlayer ?? '');
+  // The table can change while the dialog is open: the picks are kept within
+  // what the current players allow, so the deal sent always fits them.
+  const cards = Math.max(1, Math.min(pickedCards, next.max));
+  const lead = players.some((player) => player.id === pickedLead)
+    ? pickedLead
+    : (next.leadPlayer ?? '');
+  const valid = players.length >= MIN_PLAYERS && next.max >= 1 && lead !== '';
 
   const deal = (): void => {
     run(() =>
@@ -80,7 +87,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
               <IconButton
                 aria-label={t('deal.decrease')}
                 disabled={cards <= 1}
-                onClick={() => setCards(cards - 1)}
+                onClick={() => setPickedCards(cards - 1)}
                 sx={{ border: 1, borderColor: 'divider' }}
               >
                 <Remove />
@@ -94,7 +101,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
               <IconButton
                 aria-label={t('deal.increase')}
                 disabled={cards >= next.max}
-                onClick={() => setCards(cards + 1)}
+                onClick={() => setPickedCards(cards + 1)}
                 sx={{ border: 1, borderColor: 'divider' }}
               >
                 <Add />
@@ -108,7 +115,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
             select
             label={t('deal.leadPlayer')}
             value={lead}
-            onChange={(event) => setLead(event.target.value)}
+            onChange={(event) => setPickedLead(event.target.value)}
           >
             {players.map((player) => (
               <MenuItem key={player.id} value={player.id}>
@@ -120,7 +127,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" loading={pending} disabled={!lead} onClick={deal}>
+        <Button variant="contained" loading={pending} disabled={!valid} onClick={deal}>
           {t('deal.submit')}
         </Button>
       </DialogActions>

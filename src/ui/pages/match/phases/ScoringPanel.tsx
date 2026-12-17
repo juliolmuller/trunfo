@@ -19,7 +19,7 @@ import { canReportOwnTricks } from '~/domain/permissions';
 import { isLastHandOfSequence } from '~/domain/players';
 import { scoringProblem, tricksWonSum } from '~/domain/reporting';
 import { entryScore, isBidHit } from '~/domain/scoring';
-import { type Hand, type MatchPlayer, MatchStatus } from '~/domain/types';
+import { type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
 import { NumberPicker } from '../../../components/NumberPicker';
@@ -230,15 +230,7 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 size="large"
                 disabled={!!problem}
                 loading={pending}
-                onClick={() =>
-                  run(() =>
-                    closeHand(
-                      view.match.id,
-                      hand.id,
-                      last ? MatchStatus.CLOSED : MatchStatus.AWAITING,
-                    ),
-                  )
-                }
+                onClick={() => run(() => closeHand(view.match.id, hand.id))}
                 sx={{ flex: { xs: 1, sm: 'none' } }}
               >
                 {last ? t('scoring.closeLast') : t('scoring.close')}

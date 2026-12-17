@@ -18,7 +18,7 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useMemo, useState } from 'react';
 
-import { correctEntries } from '~/data/matches';
+import { correctEntries, entryEdits } from '~/data/matches';
 import { closedHands } from '~/domain/scoreboard';
 import { entryScore } from '~/domain/scoring';
 import { type Hand, type HandEntry } from '~/domain/types';
@@ -116,7 +116,9 @@ function EditHandDialog({
           variant="contained"
           loading={pending}
           onClick={() =>
-            run(() => correctEntries(view.match.id, hand.id, entries)).then((ok) => ok && onClose())
+            run(() => correctEntries(view.match.id, hand.id, entryEdits(hand.entries, entries)), {
+              error: t('history.saveError'),
+            }).then((ok) => ok && onClose())
           }
         >
           {t('common.save')}

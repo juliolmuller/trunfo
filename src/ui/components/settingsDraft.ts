@@ -3,61 +3,51 @@ import {
   formatCardsSequence,
   MIN_PLAYERS,
   parseCardsSequence,
+  resolveSequence,
 } from '~/domain/settings';
 import { type MatchSettings } from '~/domain/types';
 
 import { type SettingsDraft } from './SettingsFields';
 
 /**
- * The automatic cards sequence depends on the number of players, which is only
- * known when the match starts. Until then it is stored as the default for two
- * players, `1-40`, and `resolveAutoSequence` replaces it at the start.
+ * What an automatic sequence stores until the match starts: the sequence for
+ * two players, `1-40` (see `MatchSettings.autoSequence`).
  */
 export const AUTO_SEQUENCE = defaultCardsSequence(MIN_PLAYERS);
 
-export function isAutoSequence(sequence: readonly number[]): boolean {
-  return (
-    sequence.length === AUTO_SEQUENCE.length
-    && sequence.every((value, index) => value === AUTO_SEQUENCE[index])
-  );
-}
-
 export function draftFromSettings(settings: MatchSettings): SettingsDraft {
-  const auto = isAutoSequence(settings.cardsSequence);
-
   return {
     zeroBidScores: settings.zeroBidScores,
     bidSumRule: settings.bidSumRule,
     lateJoinStartingScore: String(settings.lateJoinStartingScore),
-    sequenceMode: auto ? 'auto' : 'custom',
-    sequenceText: auto ? '' : formatCardsSequence(settings.cardsSequence),
+    sequenceMode: settings.autoSequence ? 'auto' : 'custom',
+    sequenceText: settings.autoSequence ? '' : formatCardsSequence(settings.cardsSequence),
   };
 }
 
 /**
  * The settings a draft describes, or `null` while its custom sequence is
- * invalid.
+ * invalid. Once the match started, pass the number of players at the table: an
+ * automatic sequence is then fixed for them right away.
  */
-export function settingsFromDraft(draft: SettingsDraft): MatchSettings | null {
-  const cardsSequence =
-    draft.sequenceMode === 'auto' ? AUTO_SEQUENCE : parseCardsSequence(draft.sequenceText);
+export function settingsFromDraft(
+  draft: SettingsDraft,
+  playerCount?: number,
+): MatchSettings | null {
+  const auto = draft.sequenceMode === 'auto';
+  const cardsSequence = auto ? AUTO_SEQUENCE : parseCardsSequence(draft.sequenceText);
 
   if (!cardsSequence) {
     return null;
   }
 
-  return {
+  const settings: MatchSettings = {
     zeroBidScores: draft.zeroBidScores,
     bidSumRule: draft.bidSumRule,
     lateJoinStartingScore: Math.round(Number(draft.lateJoinStartingScore) || 0),
+    autoSequence: auto,
     cardsSequence,
   };
-}
 
-/**
- * The automatic sequence for the players actually at the table; a custom one
- * stays.
- */
-export function resolveAutoSequence(sequence: readonly number[], playerCount: number): number[] {
-  return isAutoSequence(sequence) ? defaultCardsSequence(playerCount) : [...sequence];
+  return playerCount === undefined ? settings : resolveSequence(settings, playerCount);
 }

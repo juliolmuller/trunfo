@@ -1,6 +1,6 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useRef } from 'react';
 
 import { PlayingCard } from '../cards/PlayingCard';
 import { type Suit } from '../theme/theme';
@@ -38,6 +38,13 @@ export function NumberPicker({
   const name = useId();
   const values = Array.from({ length: max + 1 }, (_, index) => index);
   const allowedSet = new Set(allowed ?? values);
+  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  // The one option reached with Tab: the selected value while it can still be
+  // picked, otherwise the first value that can.
+  const tabStop =
+    value !== null && allowedSet.has(value)
+      ? value
+      : (values.find((option) => allowedSet.has(option)) ?? null);
 
   return (
     <Box
@@ -57,6 +64,9 @@ export function NumberPicker({
         return (
           <ButtonBase
             key={option}
+            ref={(element: HTMLButtonElement | null) => {
+              buttons.current[option] = element;
+            }}
             role="radio"
             aria-checked={selected}
             aria-label={String(option)}
@@ -77,10 +87,12 @@ export function NumberPicker({
 
                 if (next >= 0 && next <= max) {
                   onChange(next);
+                  // Focus follows the selection, as in any radio group.
+                  buttons.current[next]?.focus();
                 }
               }
             }}
-            tabIndex={selected || (value === null && option === (allowed?.[0] ?? 0)) ? 0 : -1}
+            tabIndex={!disabled && option === tabStop ? 0 : -1}
             sx={{
               'borderRadius': 2,
               'minHeight': 72,

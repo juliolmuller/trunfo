@@ -13,7 +13,7 @@ import { useParams } from 'react-router';
 import { useAuth, useMatch } from '~/data/hooks';
 import { canManage, isOwner } from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
-import { scoreboard } from '~/domain/scoreboard';
+import { scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { MatchStatus } from '~/domain/types';
 
 import { PageLoader } from '../../components/PageLoader';
@@ -37,7 +37,7 @@ export function MatchPage(): ReactNode {
   const wide = useMediaQuery(theme.breakpoints.up('md'));
 
   const view = useMemo<MatchView | null>(() => {
-    if (!match) {
+    if (!match || !hands) {
       return null;
     }
 
@@ -52,16 +52,18 @@ export function MatchPage(): ReactNode {
       me: playerOfUser(match, userId),
       isOwner: isOwner(match, userId),
       canManage: canManage(match, userId),
-      rows: scoreboard(match.players, hands, match.settings),
+      rows: scoreboard(scoreboardPlayers(match.players, hands), hands, match.settings),
       playerById: (playerId: string) => players.get(playerId),
     };
   }, [match, hands, user]);
 
-  if (error && !match) {
+  if (error && (!match || !hands)) {
     return <Alert severity="error">{t('match.loadError')}</Alert>;
   }
 
-  if (match === undefined || user === undefined) {
+  // The actions need the whole history (who was dealt in, how many hands were
+  // played), so the page waits for the hands as well as the match.
+  if (match === undefined || user === undefined || (match && !hands)) {
     return <PageLoader />;
   }
 
@@ -82,6 +84,7 @@ export function MatchPage(): ReactNode {
   return (
     <Stack spacing={2}>
       <MatchHeader view={view} />
+      {error && <Alert severity="error">{t('match.syncError')}</Alert>}
       {stale && (
         <Alert severity="info" variant="outlined">
           {t('app.stale')}

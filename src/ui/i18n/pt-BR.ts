@@ -9,6 +9,8 @@ export const ptBR = {
   'app.home': 'Início',
   'app.skipToContent': 'Pular para o conteúdo',
   'app.offline': 'Você está sem internet. O placar mostrado pode estar desatualizado.',
+  'app.offlineAction':
+    'Sem internet, o jogo fica só para consulta. Tente de novo quando a conexão voltar.',
   'app.stale': 'Mostrando a última versão salva no aparelho. Atualizando…',
   'app.update.available': 'Tem uma versão nova do Trunfo.',
   'app.update.reload': 'Atualizar',
@@ -31,6 +33,7 @@ export const ptBR = {
   // Auth
   'auth.signIn': 'Entrar com Google',
   'auth.signOut': 'Sair',
+  'auth.signOutError': 'Não deu para sair agora. Tente de novo.',
   'auth.account': 'Sua conta',
   'auth.signInToPlay': 'Entre para criar jogos e dar seus palpites.',
   'auth.signInError': 'Não deu para entrar agora. Tente de novo.',
@@ -101,6 +104,8 @@ export const ptBR = {
   'match.notFound.title': 'Jogo não encontrado',
   'match.notFound.body': 'Esse link pode estar errado, ou o jogo não existe mais.',
   'match.loadError': 'Não deu para carregar o jogo. Confira sua conexão.',
+  'match.syncError':
+    'O jogo parou de atualizar. O que aparece aqui pode estar desatualizado; confira sua conexão e recarregue a página.',
   'match.tabs.label': 'Seções do jogo',
   'match.tabs.table': 'Mesa',
   'match.tabs.scoreboard': 'Placar',
@@ -167,6 +172,7 @@ export const ptBR = {
   'players.addGuest.hint':
     'Para quem joga na mesa sem usar o app. Você registra os palpites e resultados dele.',
   'players.addGuest.submit': 'Adicionar',
+  'players.addGuest.error': 'Não deu para adicionar {name}. Tente de novo.',
   'players.addGuest.lateHint': 'Entra no meio do jogo com {score} pontos.',
   'players.full': 'A mesa está cheia: o máximo é {max} jogadores.',
   'players.seat': 'Lugar {seat}',
@@ -283,6 +289,8 @@ export const ptBR = {
   'history.edit': 'Corrigir',
   'history.editTitle': 'Corrigir partida {number}',
   'history.editHint': 'O placar é recalculado com os valores corrigidos.',
+  'history.saveError':
+    'Não deu para salvar. Se alguém corrigiu esta mão ao mesmo tempo, feche e abra de novo para ver os valores atuais.',
 
   // Closed
   'closed.title': 'Fim de jogo!',

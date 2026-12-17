@@ -21,7 +21,7 @@ import { type MatchView } from './types';
 export function ScoreboardPanel({ view }: { view: MatchView }): ReactNode {
   const closed = useMemo(() => closedHands(view.hands), [view.hands]);
   const lastHand = closed.at(-1);
-  const rows = view.rows.filter((row) => row.player.active || row.handsPlayed > 0);
+  const rows = view.rows;
   const leader = rows[0];
 
   return (

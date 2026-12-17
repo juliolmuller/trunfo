@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router';
 
+import { PageLoader } from './components/PageLoader';
 import { AppLayout } from './layout/AppLayout';
 import { RouteError } from './layout/RouteError';
 
@@ -9,6 +10,8 @@ import { RouteError } from './layout/RouteError';
 export const router = createBrowserRouter([
   {
     Component: AppLayout,
+    // Shown while the first page's code loads, before AppLayout can mount.
+    HydrateFallback: PageLoader,
     children: [
       {
         ErrorBoundary: RouteError,

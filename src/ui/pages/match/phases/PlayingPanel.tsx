@@ -6,9 +6,9 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { type ReactNode } from 'react';
 
-import { setStatus } from '~/data/matches';
+import { startScoring } from '~/data/matches';
 import { biddingOrder, bidSum } from '~/domain/bidding';
-import { type Hand, type MatchPlayer, MatchStatus } from '~/domain/types';
+import { type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
 import { useAction } from '../../../components/useAction';
@@ -89,7 +89,7 @@ export function PlayingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 variant="contained"
                 size="large"
                 loading={pending}
-                onClick={() => run(() => setStatus(view.match.id, MatchStatus.SCORING))}
+                onClick={() => run(() => startScoring(view.match.id, hand.id))}
                 sx={{ flex: { xs: 1, sm: 'none' } }}
               >
                 {t('playing.collect')}

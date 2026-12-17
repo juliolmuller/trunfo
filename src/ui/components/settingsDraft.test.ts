@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { defaultSettings } from '~/domain/settings';
 
-import {
-  AUTO_SEQUENCE,
-  draftFromSettings,
-  resolveAutoSequence,
-  settingsFromDraft,
-} from './settingsDraft';
+import { AUTO_SEQUENCE, draftFromSettings, settingsFromDraft } from './settingsDraft';
 
 describe('settingsFromDraft', () => {
   const draft = {
@@ -23,14 +18,29 @@ describe('settingsFromDraft', () => {
       zeroBidScores: true,
       bidSumRule: 'mustEqual',
       lateJoinStartingScore: -10,
+      autoSequence: false,
       cardsSequence: [1, 2, 3, 3, 2, 1],
     });
   });
 
-  it('stores the automatic sequence as the two-player default', () => {
-    expect(settingsFromDraft({ ...draft, sequenceMode: 'auto' })?.cardsSequence).toEqual(
-      AUTO_SEQUENCE,
-    );
+  it('marks an automatic sequence, stored as the two-player default', () => {
+    expect(settingsFromDraft({ ...draft, sequenceMode: 'auto' })).toMatchObject({
+      autoSequence: true,
+      cardsSequence: AUTO_SEQUENCE,
+    });
+  });
+
+  it('keeps a custom sequence equal to the automatic one as custom', () => {
+    expect(settingsFromDraft({ ...draft, sequenceText: '1-40' })?.autoSequence).toBe(false);
+  });
+
+  describe('once the match started', () => {
+    it('fixes an automatic sequence for the players at the table', () => {
+      expect(settingsFromDraft({ ...draft, sequenceMode: 'auto' }, 10)).toMatchObject({
+        autoSequence: false,
+        cardsSequence: [1, 2, 3, 4, 5, 6, 7, 8],
+      });
+    });
   });
 
   describe('with an invalid custom sequence', () => {
@@ -49,25 +59,24 @@ describe('settingsFromDraft', () => {
 });
 
 describe('draftFromSettings', () => {
-  it('reads the automatic sequence as auto', () => {
+  it('reads an automatic sequence as auto', () => {
+    expect(draftFromSettings(defaultSettings()).sequenceMode).toBe('auto');
+  });
+
+  it('reads a custom sequence equal to the automatic one as custom', () => {
     expect(
-      draftFromSettings({ ...defaultSettings(), cardsSequence: AUTO_SEQUENCE }).sequenceMode,
-    ).toBe('auto');
+      draftFromSettings({ ...defaultSettings(), autoSequence: false, cardsSequence: AUTO_SEQUENCE })
+        .sequenceMode,
+    ).toBe('custom');
   });
 
   it('formats a custom sequence', () => {
     expect(
-      draftFromSettings({ ...defaultSettings(), cardsSequence: [1, 2, 3, 3, 2, 1] }).sequenceText,
+      draftFromSettings({
+        ...defaultSettings(),
+        autoSequence: false,
+        cardsSequence: [1, 2, 3, 3, 2, 1],
+      }).sequenceText,
     ).toBe('1-3, 3-1');
-  });
-});
-
-describe('resolveAutoSequence', () => {
-  it('fits the automatic sequence to the players at the table', () => {
-    expect(resolveAutoSequence(AUTO_SEQUENCE, 10)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-  });
-
-  it('keeps a custom sequence', () => {
-    expect(resolveAutoSequence([3, 2, 1], 10)).toEqual([3, 2, 1]);
   });
 });

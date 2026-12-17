@@ -59,5 +59,24 @@ describe('NumberPicker', () => {
 
       expect(onChange).toHaveBeenCalledWith(2);
     });
+
+    it('moves the focus to the value picked with the arrow keys', async () => {
+      renderWithTheme(
+        <NumberPicker label="Palpite" max={3} value={0} onChange={vi.fn()} allowed={[0, 2, 3]} />,
+      );
+      screen.getByRole('radio', { name: '0' }).focus();
+      await userEvent.keyboard('{ArrowRight}');
+
+      expect(screen.getByRole('radio', { name: '2' })).toHaveFocus();
+    });
+
+    it('keeps a tab stop on the first allowed value when the selected one is no longer allowed', () => {
+      renderWithTheme(
+        <NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} allowed={[0, 2]} />,
+      );
+
+      expect(screen.getByRole('radio', { name: '0' })).toHaveAttribute('tabindex', '0');
+      expect(screen.getByRole('radio', { name: '2' })).toHaveAttribute('tabindex', '-1');
+    });
   });
 });

@@ -10,11 +10,13 @@ declare module '@mui/material/styles' {
   interface Palette {
     felt: { contrastText: string; dark: string; main: string };
     suit: Record<Suit, string>;
+    suitText: Record<Suit, string>;
   }
 
   interface PaletteOptions {
     felt?: { contrastText: string; dark: string; main: string };
     suit?: Record<Suit, string>;
+    suitText?: Record<Suit, string>;
   }
 
   interface TypographyVariants {
@@ -39,6 +41,18 @@ const suit: Record<Suit, string> = {
   blue: '#0041ae',
 };
 
+/**
+ * The suit colors darkened just enough for small numerals (avatars, pickers,
+ * badges) to keep a 4.5:1 contrast on the ivory card, down to its darkest edge
+ * (`#eee5d7`). Big cards keep the deck's own colors.
+ */
+const suitText: Record<Suit, string> = {
+  red: '#b30102',
+  green: '#017528',
+  orange: '#a54b00',
+  blue: '#0041ae',
+};
+
 const display = '"Playfair Display", "Times New Roman", serif';
 const body = '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
@@ -56,6 +70,7 @@ export const theme: Theme = createTheme({
         text: { primary: '#1d2721', secondary: '#55625a' },
         divider: alpha('#1d2721', 0.12),
         suit,
+        suitText,
         felt: { main: '#1b5e43', dark: '#0f3a29', contrastText: '#fffdf7' },
       },
     },
@@ -70,6 +85,7 @@ export const theme: Theme = createTheme({
         text: { primary: '#eef1ea', secondary: '#a9b6ad' },
         divider: alpha('#eef1ea', 0.12),
         suit,
+        suitText,
         felt: { main: '#1b4a36', dark: '#0f2b1f', contrastText: '#fffdf7' },
       },
     },

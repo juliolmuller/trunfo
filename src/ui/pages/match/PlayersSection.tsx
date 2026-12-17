@@ -25,7 +25,13 @@ import Typography from '@mui/material/Typography';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
 import { addGuest, rejoinPlayer, removePlayer, renamePlayer, saveSeats } from '~/data/matches';
-import { activePlayers, isLateJoin, movePlayer } from '~/domain/players';
+import {
+  activePlayers,
+  hasRoomForPlayer,
+  isLateJoin,
+  joiningScore,
+  movePlayer,
+} from '~/domain/players';
 import { MAX_NAME_LENGTH, MAX_PLAYERS } from '~/domain/settings';
 import { type MatchPlayer } from '~/domain/types';
 
@@ -39,9 +45,10 @@ import { type MatchView } from './types';
 function AddGuestForm({ view }: { view: MatchView }): ReactNode {
   const { pending, run } = useAction();
   const [name, setName] = useState('');
-  const late = isLateJoin(view.hands.length);
-  const startingScore = late ? view.match.settings.lateJoinStartingScore : 0;
-  const full = activePlayers(view.match.players).length >= MAX_PLAYERS;
+  // The same rule the save applies: a late join once a hand was closed.
+  const late = isLateJoin(view.match.handsPlayed);
+  const startingScore = joiningScore(view.match);
+  const full = !hasRoomForPlayer(view.match);
 
   const submit = async (event: FormEvent): Promise<void> => {
     event.preventDefault();
@@ -55,8 +62,14 @@ function AddGuestForm({ view }: { view: MatchView }): ReactNode {
     // Clear right away, so the next name can be typed while this one is saved.
     setName('');
 
-    if (!(await run(() => addGuest(view.match, guestName, startingScore)))) {
-      setName(guestName);
+    const saved = await run(() => addGuest(view.match, guestName), {
+      error: t('players.addGuest.error', { name: guestName.trim() }),
+    });
+
+    // Bring the name back for a retry, unless another one was typed meanwhile;
+    // the error message names it in that case.
+    if (!saved) {
+      setName((current) => (current === '' ? guestName : current));
     }
   };
 
@@ -172,9 +185,14 @@ function PlayerActions({
           </MenuItem>
         ) : (
           <MenuItem
+            disabled={!hasRoomForPlayer(view.match)}
             onClick={() => {
               setAnchor(null);
-              run(() => rejoinPlayer(view.match.id, player.id));
+              run(() => rejoinPlayer(view.match.id, player.id), {
+                error: hasRoomForPlayer(view.match)
+                  ? undefined
+                  : t('players.full', { max: MAX_PLAYERS }),
+              });
             }}
           >
             {t('players.rejoin')}

@@ -20,6 +20,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useState } from 'react';
 
 import { setStatus, transferOwnership, updateMatchDetails } from '~/data/matches';
+import { activePlayers } from '~/domain/players';
 import { MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
 
@@ -74,7 +75,11 @@ function SettingsDialog({ view, onClose }: { onClose: () => void; view: MatchVie
   const { pending, run } = useAction();
   const [name, setName] = useState(view.match.name);
   const [draft, setDraft] = useState(() => draftFromSettings(view.match.settings));
-  const settings = settingsFromDraft(draft);
+  const joining = view.match.status === MatchStatus.PLAYERS_JOINING;
+  const settings = settingsFromDraft(
+    draft,
+    joining ? undefined : activePlayers(view.match.players).length,
+  );
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>

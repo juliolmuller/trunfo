@@ -57,6 +57,7 @@ export function AccountMenu(): ReactNode {
   const { user } = useAuth();
   const { mode, setMode } = useColorScheme();
   const signIn = useSignIn();
+  const { notify } = useFeedback();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
 
   const close = (): void => setAnchor(null);
@@ -125,7 +126,10 @@ export function AccountMenu(): ReactNode {
           <MenuItem
             onClick={() => {
               close();
-              signOut();
+              signOut().catch((error: unknown) => {
+                console.error('[auth] sign out failed', error);
+                notify(t('auth.signOutError'), 'error');
+              });
             }}
           >
             <ListItemIcon>

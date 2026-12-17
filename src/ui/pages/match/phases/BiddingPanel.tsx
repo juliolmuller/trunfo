@@ -67,6 +67,8 @@ function OwnBid({
   const allowed = allowedBids(hand, view.match.settings, player.id);
   const [bid, setBid] = useState<null | number>(allowed.length === 1 ? (allowed[0] ?? null) : null);
   const hint = ruleHint(view, hand, player.id, allowed);
+  // A bid picked before another bid changed the allowed values can't be sent.
+  const valid = bid !== null && allowed.includes(bid);
 
   return (
     <Box
@@ -101,9 +103,9 @@ function OwnBid({
         color="secondary"
         size="large"
         fullWidth
-        disabled={bid === null}
+        disabled={!valid}
         loading={pending}
-        onClick={() => bid !== null && run(() => placeBid(view.match.id, hand.id, player.id, bid))}
+        onClick={() => valid && run(() => placeBid(view.match.id, hand.id, player.id, bid))}
       >
         {t('bidding.submit')}
       </Button>

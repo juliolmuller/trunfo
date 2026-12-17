@@ -9,11 +9,10 @@ import { type ReactNode } from 'react';
 
 import { joinMatch, startMatch } from '~/data/matches';
 import { canJoin } from '~/domain/permissions';
-import { activePlayers } from '~/domain/players';
-import { MIN_PLAYERS } from '~/domain/settings';
+import { activePlayers, hasRoomForPlayer } from '~/domain/players';
+import { MAX_PLAYERS, MIN_PLAYERS } from '~/domain/settings';
 
 import { CardFan } from '../../../cards/CardFan';
-import { resolveAutoSequence } from '../../../components/settingsDraft';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
 import { useSignIn } from '../../../layout/AccountMenu';
@@ -29,12 +28,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
   const missing = Math.max(0, MIN_PLAYERS - count);
 
   const start = (): void => {
-    run(() =>
-      startMatch(match.id, {
-        ...match.settings,
-        cardsSequence: resolveAutoSequence(match.settings.cardsSequence, count),
-      }),
-    );
+    run(() => startMatch(match.id));
   };
 
   return (
@@ -75,7 +69,12 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
                   <Typography>{t('players.joined')}</Typography>
                 </Stack>
               )}
-              {user && canJoin(match, user.id) && (
+              {user && canJoin(match, user.id) && !hasRoomForPlayer(match) && (
+                <Typography sx={{ opacity: 0.85 }}>
+                  {t('players.full', { max: MAX_PLAYERS })}
+                </Typography>
+              )}
+              {user && canJoin(match, user.id) && hasRoomForPlayer(match) && (
                 <Button
                   variant="contained"
                   color="secondary"

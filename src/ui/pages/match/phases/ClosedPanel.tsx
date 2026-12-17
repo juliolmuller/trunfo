@@ -78,7 +78,7 @@ function Step({ row, place }: { place: 1 | 2 | 3; row: ScoreboardRow }): ReactNo
  * The end of the match: the winner and a podium.
  */
 export function ClosedPanel({ view }: { view: MatchView }): ReactNode {
-  const rows = view.rows.filter((row) => row.handsPlayed > 0 || row.player.active);
+  const rows = view.rows;
   const [first, second, third] = rows;
   const tied = rows.filter((row) => row.rank === 1).length > 1;
 

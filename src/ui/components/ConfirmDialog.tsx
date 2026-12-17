@@ -30,15 +30,24 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmDialogProps): ReactNode {
   const titleId = useId();
+  // While the action runs the dialog stays open, so its result can't close
+  // another dialog opened meanwhile.
+  const close = (): void => {
+    if (!pending) {
+      onClose();
+    }
+  };
 
   return (
-    <Dialog open={open} onClose={onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
+    <Dialog open={open} onClose={close} aria-labelledby={titleId} maxWidth="xs" fullWidth>
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>
         <DialogContentText component="div">{body}</DialogContentText>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button onClick={close} disabled={pending}>
+          {t('common.cancel')}
+        </Button>
         <Button
           variant="contained"
           color={destructive ? 'error' : 'primary'}

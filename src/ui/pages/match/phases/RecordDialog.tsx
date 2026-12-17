@@ -31,6 +31,8 @@ export function RecordDialog({
   onClose,
 }: RecordDialogProps): ReactNode {
   const [value, setValue] = useState<null | number>(initial);
+  // A value picked before the allowed ones changed can't be saved.
+  const valid = value !== null && (!allowed || allowed.includes(value));
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
@@ -42,9 +44,9 @@ export function RecordDialog({
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button
           variant="contained"
-          disabled={value === null}
+          disabled={!valid}
           loading={pending}
-          onClick={() => value !== null && onSave(value)}
+          onClick={() => valid && onSave(value)}
         >
           {t('common.save')}
         </Button>
