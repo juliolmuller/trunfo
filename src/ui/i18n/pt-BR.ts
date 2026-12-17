@@ -91,6 +91,8 @@ export const ptBR = {
   'settings.zeroBidScores.hint': 'Quem palpita zero e acerta ganha {points} pontos.',
   'settings.cardsSequence': 'Sequência de cartas por partida',
   'settings.cardsSequence.auto': 'Automática: 1, 2, 3… até o máximo do baralho',
+  'settings.cardsSequence.autoTooFew':
+    'Com menos de 2 jogadores na mesa, não dá para montar a sequência automática. Use uma personalizada.',
   'settings.cardsSequence.custom': 'Personalizada',
   'settings.cardsSequence.customLabel': 'Cartas em cada partida',
   'settings.cardsSequence.customHint': 'Separe por vírgulas. Use traço para intervalos: 1-8, 8-1',
@@ -259,6 +261,8 @@ export const ptBR = {
     'As rodadas feitas somam {sum}, mas a partida teve {tricks}. Descubram na mesa quem se enganou e corrijam.',
   'scoring.close': 'Encerrar a partida',
   'scoring.closeLast': 'Encerrar a partida e o jogo',
+  'scoring.closeError':
+    'Não deu para encerrar. Se a sequência de cartas mudou, confira o botão e tente de novo.',
   'scoring.record': 'Registrar resultado',
   'scoring.clear': 'Liberar para informar de novo',
   'scoring.pending': 'Aguardando',
@@ -289,6 +293,8 @@ export const ptBR = {
   'history.edit': 'Corrigir',
   'history.editTitle': 'Corrigir partida {number}',
   'history.editHint': 'O placar é recalculado com os valores corrigidos.',
+  'history.sumMismatch': 'As rodadas feitas somam {sum}, mas a partida teve {tricks}.',
+  'history.missingValues': 'Preencha o palpite e as rodadas feitas de todos.',
   'history.saveError':
     'Não deu para salvar. Se alguém corrigiu esta mão ao mesmo tempo, feche e abra de novo para ver os valores atuais.',
 

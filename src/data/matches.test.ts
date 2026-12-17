@@ -19,12 +19,14 @@ import {
   rejoinPlayer,
   removePlayer,
   reportTricks,
+  SequenceChangedError,
   StaleHandError,
   startHand,
   startMatch,
   startPlaying,
   startScoring,
   transferOwnership,
+  updateMatchDetails,
 } from './matches';
 
 /**
@@ -621,20 +623,20 @@ describe('hand operations', () => {
         handDoc({ entries: { p1: { bid: 1, tricksWon: 2 }, p2: { bid: null, tricksWon: 1 } } }),
       );
 
-      await expect(closeHand('match-1', 'h0')).rejects.toThrow(StaleHandError);
+      await expect(closeHand('match-1', 'h0', false)).rejects.toThrow(StaleHandError);
     });
 
     it('refuses unless the results are being reported', async () => {
       store.set('matches/match-1/hands/h0', handDoc(complete));
 
-      await expect(closeHand('match-1', 'h0')).rejects.toThrow(StaleHandError);
+      await expect(closeHand('match-1', 'h0', false)).rejects.toThrow(StaleHandError);
     });
 
     it('closes a complete hand, clears the pointer, counts the hand and awaits the next', async () => {
       scoring([3, 3]);
       store.set('matches/match-1/hands/h0', handDoc(complete));
 
-      await closeHand('match-1', 'h0');
+      await closeHand('match-1', 'h0', false);
 
       expect(storedHand().closedAt).toBe(NOW);
       expect(storedMatch().currentHandId).toBeNull();
@@ -646,9 +648,26 @@ describe('hand operations', () => {
       scoring([3]);
       store.set('matches/match-1/hands/h0', handDoc(complete));
 
-      await closeHand('match-1', 'h0');
+      await closeHand('match-1', 'h0', true);
 
       expect(storedMatch().status).toBe(MatchStatus.CLOSED);
+    });
+
+    it('refuses to end the match when the owner confirmed closing only the hand', async () => {
+      scoring([3]);
+      store.set('matches/match-1/hands/h0', handDoc(complete));
+
+      await expect(closeHand('match-1', 'h0', false)).rejects.toThrow(SequenceChangedError);
+      expect(storedMatch().status).toBe(MatchStatus.SCORING);
+      expect(storedHand().closedAt).toBeNull();
+    });
+
+    it('refuses to go on when the owner confirmed ending the match', async () => {
+      scoring([3, 3]);
+      store.set('matches/match-1/hands/h0', handDoc(complete));
+
+      await expect(closeHand('match-1', 'h0', true)).rejects.toThrow(SequenceChangedError);
+      expect(storedMatch().status).toBe(MatchStatus.SCORING);
     });
   });
 
@@ -749,27 +768,32 @@ describe('entryEdits', () => {
   });
 });
 
-describe('startMatch', () => {
-  beforeEach(() => {
-    store.clear();
-    store.set('matches/match-1', {
-      owner: 'owner-uid',
-      status: 'players joining',
-      settings: {
-        zeroBidScores: false,
-        autoSequence: true,
-        cardsSequence: [1, 2, 3],
-        bidSumRule: 'free',
-        lateJoinStartingScore: 0,
-      },
-      players: { p1: playerDoc(1), p2: playerDoc(2), p3: playerDoc(3) },
-      memberIds: ['owner-uid'],
-      currentHandId: null,
-      handsPlayed: 0,
-      activePlayerIds: ['p1', 'p2', 'p3'],
-      lastSeat: 3,
-    });
+/**
+ * Seats three players in `match-1`, still joining with an automatic sequence.
+ */
+function seatThreeWhileJoining(): void {
+  store.clear();
+  store.set('matches/match-1', {
+    owner: 'owner-uid',
+    status: 'players joining',
+    settings: {
+      zeroBidScores: false,
+      autoSequence: true,
+      cardsSequence: [1, 2, 3],
+      bidSumRule: 'free',
+      lateJoinStartingScore: 0,
+    },
+    players: { p1: playerDoc(1), p2: playerDoc(2), p3: playerDoc(3) },
+    memberIds: ['owner-uid'],
+    currentHandId: null,
+    handsPlayed: 0,
+    activePlayerIds: ['p1', 'p2', 'p3'],
+    lastSeat: 3,
   });
+}
+
+describe('startMatch', () => {
+  beforeEach(seatThreeWhileJoining);
 
   it('fixes an automatic sequence for the players at the table when it starts', async () => {
     await startMatch('match-1');
@@ -792,5 +816,46 @@ describe('startMatch', () => {
     store.set('matches/match-1', { ...storedMatch(), status: 'awaiting' });
 
     await expect(startMatch('match-1')).rejects.toThrow(StaleHandError);
+  });
+});
+
+describe('updateMatchDetails', () => {
+  beforeEach(seatThreeWhileJoining);
+
+  const automatic = () => ({ ...storedMatch().settings, autoSequence: true, cardsSequence: [1] });
+
+  it('keeps an automatic sequence while players are joining', async () => {
+    await updateMatchDetails('match-1', { settings: automatic() });
+
+    expect(storedMatch().settings.autoSequence).toBe(true);
+    expect(storedMatch().settings.cardsSequence).toEqual([1]);
+  });
+
+  it('fixes an automatic sequence for the players at the table once the match started', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'awaiting' });
+
+    await updateMatchDetails('match-1', { name: 'Domingo', settings: automatic() });
+
+    expect(storedMatch().name).toBe('Domingo');
+    expect(storedMatch().settings.autoSequence).toBe(false);
+    expect(storedMatch().settings.cardsSequence).toHaveLength(26);
+  });
+
+  it('refuses an automatic sequence once the match started with too few players', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'awaiting', activePlayerIds: ['p1'] });
+
+    await expect(updateMatchDetails('match-1', { settings: automatic() })).rejects.toThrow(
+      InvalidRecordError,
+    );
+  });
+
+  it('keeps a custom sequence once the match started', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'awaiting' });
+
+    const settings = { ...storedMatch().settings, autoSequence: false, cardsSequence: [5, 5] };
+
+    await updateMatchDetails('match-1', { settings });
+
+    expect(storedMatch().settings.cardsSequence).toEqual([5, 5]);
   });
 });

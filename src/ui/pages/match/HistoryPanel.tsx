@@ -19,6 +19,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useMemo, useState } from 'react';
 
 import { correctEntries, entryEdits } from '~/data/matches';
+import { allBidsPlaced } from '~/domain/bidding';
+import { scoringProblem, tricksWonSum } from '~/domain/reporting';
 import { closedHands } from '~/domain/scoreboard';
 import { entryScore } from '~/domain/scoring';
 import { type Hand, type HandEntry } from '~/domain/types';
@@ -44,6 +46,10 @@ function EditHandDialog({
   const { pending, run } = useAction();
   const [entries, setEntries] = useState<Record<string, HandEntry>>(hand.entries);
   const options = Array.from({ length: hand.cardsPerHand + 1 }, (_, value) => value);
+  const draft = { ...hand, entries };
+  // A closed hand counts on the scoreboard, so it must stay complete and add
+  // up. Saying so here keeps the draft, which a refused save would not explain.
+  const problem = !allBidsPlaced(draft) ? 'missingResults' : scoringProblem(draft);
 
   const set = (playerId: string, field: keyof HandEntry, value: string): void => {
     setEntries((current) => ({
@@ -109,12 +115,20 @@ function EditHandDialog({
             ) : null;
           })}
         </Stack>
+        {problem && (
+          <Typography role="alert" color="error" variant="body2" sx={{ mt: 2 }}>
+            {problem === 'sumMismatch'
+              ? t('history.sumMismatch', { sum: tricksWonSum(draft), tricks: hand.cardsPerHand })
+              : t('history.missingValues')}
+          </Typography>
+        )}
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button
           variant="contained"
           loading={pending}
+          disabled={problem !== null}
           onClick={() =>
             run(() => correctEntries(view.match.id, hand.id, entryEdits(hand.entries, entries)), {
               error: t('history.saveError'),

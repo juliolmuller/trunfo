@@ -47,7 +47,7 @@ import {
   type User,
 } from '~/domain/types';
 
-import { handFromDoc, matchFromDoc, playerToDoc } from './converters';
+import { handFromDoc, matchFromDoc, playerToDoc, storedPhotoURL } from './converters';
 import { db } from './firebase';
 
 /**
@@ -127,19 +127,6 @@ export function subscribeMyMatches(
  * A user's player record. Their account name is cut to `MAX_NAME_LENGTH`, the
  * longest name the security rules accept.
  */
-/**
- * Google's profile photo host, the only one the security rules accept, so a
- * public scoreboard never makes its viewers load an image from elsewhere.
- */
-const PHOTO_URL = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/.+$/;
-
-/**
- * The user's profile photo, if it comes from Google's photo host.
- */
-export function storedPhotoURL(photoURL: null | string): null | string {
-  return photoURL && photoURL.length <= 2048 && PHOTO_URL.test(photoURL) ? photoURL : null;
-}
-
 function userPlayerDoc(user: User, seat: number, startingScore: number): DocumentData {
   return playerToDoc(
     {
@@ -362,11 +349,32 @@ export async function saveSeats(matchId: string, players: readonly MatchPlayer[]
   await updateDoc(matchRef(matchId), changes);
 }
 
+/**
+ * Saves the match name and settings. An automatic cards sequence only stands
+ * while players are joining: once the match has started, it is fixed for the
+ * players at the table as read in the transaction, so a save sent before the
+ * start and landing after it can't bring the joining placeholder back.
+ */
 export async function updateMatchDetails(
   matchId: string,
   details: Partial<{ name: string; settings: MatchSettings }>,
 ): Promise<void> {
-  await updateDoc(matchRef(matchId), details);
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+    const changes: DocumentData = { ...details };
+
+    if (details.settings && match.status !== MatchStatus.PLAYERS_JOINING) {
+      const playerCount = activePlayers(match.players).length;
+
+      if (details.settings.autoSequence && playerCount < MIN_PLAYERS) {
+        throw new InvalidRecordError('Too few players to work out an automatic sequence.');
+      }
+
+      changes.settings = resolveSequence(details.settings, playerCount);
+    }
+
+    transaction.update(matchRef(matchId), changes);
+  });
 }
 
 export async function setStatus(matchId: string, status: MatchStatus): Promise<void> {
@@ -421,6 +429,17 @@ export class StaleHandError extends Error {
   public constructor(message = 'The hand changed in the meantime.') {
     super(message);
     this.name = 'StaleHandError';
+  }
+}
+
+/**
+ * Thrown when the cards sequence changed after the owner confirmed closing a
+ * hand, so the hand would now end the match, or no longer would.
+ */
+export class SequenceChangedError extends Error {
+  public constructor(message = 'The cards sequence changed in the meantime.') {
+    super(message);
+    this.name = 'SequenceChangedError';
   }
 }
 
@@ -743,10 +762,16 @@ export async function correctEntries(
 /**
  * Closes the current hand, so it counts on the scoreboard, and moves the match
  * on: to the next deal, or to its end when this was the last hand of the cards
- * sequence. Both the records and the sequence are read as stored, so a
- * correction or a longer sequence saved meanwhile is taken into account.
+ * sequence. Both the records and the sequence are read as stored. The owner
+ * says which outcome they confirmed (`endsMatch`); if a sequence saved
+ * meanwhile changes it, nothing is written, so a click to close the hand never
+ * ends the match, nor the other way round.
  */
-export async function closeHand(matchId: string, handId: string): Promise<void> {
+export async function closeHand(
+  matchId: string,
+  handId: string,
+  endsMatch: boolean,
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const { match, hand } = await currentHandIn(transaction, matchId, handId);
 
@@ -759,6 +784,10 @@ export async function closeHand(matchId: string, handId: string): Promise<void> 
     }
 
     const last = hand.index + 1 >= match.settings.cardsSequence.length;
+
+    if (last !== endsMatch) {
+      throw new SequenceChangedError();
+    }
 
     transaction.update(handRef(matchId, handId), {
       closedAt: serverTimestamp(),

@@ -28,7 +28,8 @@ export function draftFromSettings(settings: MatchSettings): SettingsDraft {
 /**
  * The settings a draft describes, or `null` while its custom sequence is
  * invalid. Once the match started, pass the number of players at the table: an
- * automatic sequence is then fixed for them right away.
+ * automatic sequence is then fixed for them right away, and is `null` with too
+ * few of them to work one out.
  */
 export function settingsFromDraft(
   draft: SettingsDraft,
@@ -37,7 +38,7 @@ export function settingsFromDraft(
   const auto = draft.sequenceMode === 'auto';
   const cardsSequence = auto ? AUTO_SEQUENCE : parseCardsSequence(draft.sequenceText);
 
-  if (!cardsSequence) {
+  if (!cardsSequence || (auto && playerCount !== undefined && playerCount < MIN_PLAYERS)) {
     return null;
   }
 

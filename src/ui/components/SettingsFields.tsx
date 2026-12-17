@@ -114,6 +114,9 @@ export function SettingsFields({
             label={t('settings.cardsSequence.custom')}
           />
         </RadioGroup>
+        {value.sequenceMode === 'auto' && sequenceError && (
+          <FormHelperText error>{t('settings.cardsSequence.autoTooFew')}</FormHelperText>
+        )}
         {value.sequenceMode === 'custom' && (
           <TextField
             label={t('settings.cardsSequence.customLabel')}

@@ -230,7 +230,11 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 size="large"
                 disabled={!!problem}
                 loading={pending}
-                onClick={() => run(() => closeHand(view.match.id, hand.id))}
+                onClick={() =>
+                  run(() => closeHand(view.match.id, hand.id, last), {
+                    error: t('scoring.closeError'),
+                  })
+                }
                 sx={{ flex: { xs: 1, sm: 'none' } }}
               >
                 {last ? t('scoring.closeLast') : t('scoring.close')}

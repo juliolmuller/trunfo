@@ -234,7 +234,7 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
         onClose={() => setDialog(null)}
         onConfirm={() =>
           run(() => setStatus(view.match.id, MatchStatus.CLOSED)).then(
-            (ok) => ok && setDialog(null),
+            (ok) => ok && setDialog((current) => (current === 'close' ? null : current)),
           )
         }
       />

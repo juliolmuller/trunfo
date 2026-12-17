@@ -30,24 +30,18 @@ export function ConfirmDialog({
   onClose,
 }: ConfirmDialogProps): ReactNode {
   const titleId = useId();
-  // While the action runs the dialog stays open, so its result can't close
-  // another dialog opened meanwhile.
-  const close = (): void => {
-    if (!pending) {
-      onClose();
-    }
-  };
 
+  // The dialog can be dismissed while the action runs: a write can wait long on
+  // a dropped connection. Callers close it on success only if it is still the
+  // dialog on screen.
   return (
-    <Dialog open={open} onClose={close} aria-labelledby={titleId} maxWidth="xs" fullWidth>
+    <Dialog open={open} onClose={onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>
         <DialogContentText component="div">{body}</DialogContentText>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={close} disabled={pending}>
-          {t('common.cancel')}
-        </Button>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button
           variant="contained"
           color={destructive ? 'error' : 'primary'}

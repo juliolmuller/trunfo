@@ -55,13 +55,28 @@ function toSettings(value: unknown): MatchSettings {
   };
 }
 
+/**
+ * Google's profile photo host, the only one the security rules accept, so a
+ * public scoreboard never makes its viewers load an image from elsewhere.
+ */
+const PHOTO_URL = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/.+$/;
+
+/**
+ * The user's profile photo, if it comes from Google's photo host. Applied when
+ * a player is written and again when one is read, so the app never loads a
+ * photo from another host, whatever a stored record holds.
+ */
+export function storedPhotoURL(photoURL: null | string): null | string {
+  return photoURL && photoURL.length <= 2048 && PHOTO_URL.test(photoURL) ? photoURL : null;
+}
+
 function toPlayer(id: string, value: DocumentData, active: boolean): MatchPlayer {
   return {
     id,
     kind: value.kind === 'user' ? 'user' : 'guest',
     name: String(value.name ?? ''),
     userId: typeof value.userId === 'string' ? value.userId : null,
-    photoURL: typeof value.photoURL === 'string' ? value.photoURL : null,
+    photoURL: typeof value.photoURL === 'string' ? storedPhotoURL(value.photoURL) : null,
     seat: toNumberOrNull(value.seat) ?? 0,
     startingScore: toNumberOrNull(value.startingScore) ?? 0,
     // A just-written player has no server timestamp yet.

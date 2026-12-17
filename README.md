@@ -59,6 +59,8 @@ The app is a static build (`bun run build`) served by any static host; Vercel re
 bunx firebase deploy --only firestore --project <your-project-id>
 ```
 
+Deploy the rules first and check them before releasing the app that needs them. New rules accept the records older apps write, but older rules may refuse records the new app writes, such as new settings fields. So keep the new rules when rolling the app back, and don't restore older rules once the new app has written to the database.
+
 ## Documentation
 
 - [AGENTS.md](./AGENTS.md): how the project is structured and how to work on it, for people and AI agents.

@@ -41,6 +41,15 @@ describe('settingsFromDraft', () => {
         cardsSequence: [1, 2, 3, 4, 5, 6, 7, 8],
       });
     });
+
+    it('returns null for an automatic sequence with fewer than two players', () => {
+      expect(settingsFromDraft({ ...draft, sequenceMode: 'auto' }, 1)).toBeNull();
+      expect(settingsFromDraft({ ...draft, sequenceMode: 'auto' }, 0)).toBeNull();
+    });
+
+    it('keeps a custom sequence with fewer than two players', () => {
+      expect(settingsFromDraft(draft, 1)).not.toBeNull();
+    });
   });
 
   describe('with an invalid custom sequence', () => {
