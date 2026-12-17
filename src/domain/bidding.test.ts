@@ -228,6 +228,12 @@ describe('forcedBids', () => {
     expect(forcedBids(hand([1, 1, 1]), mustEqual)).toEqual({});
   });
 
+  it('forces nothing when the bidder already has tricks recorded', () => {
+    const recorded = buildHand({ cardsPerHand: 3, bids: [1, 1, null], tricksWon: [1, null, null] });
+
+    expect(forcedBids(recorded, mustEqual)).toEqual({});
+  });
+
   it('forces nothing on a player whose tricks were recorded before their bid', () => {
     const recorded = buildHand({ cardsPerHand: 3, bids: [1, 1, null], tricksWon: [null, null, 1] });
 
