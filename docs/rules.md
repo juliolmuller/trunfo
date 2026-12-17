@@ -84,6 +84,8 @@ By default, hitting a bid of zero scores `0`. Some players prefer a variant in w
 
 ### Cards sequence
 
+> Superseded by [D13](./decisions.md#d13-answers-to-open-questions): there will be no cards sequence setting, and the owner picks the cards of each hand from a suggestion. This section describes the app until that is implemented.
+
 The deck has **80 cards**, so each player can be dealt at most `⌊80 / j⌋` cards. For example, with 10 players the maximum is 8 cards per hand.
 
 By default, the first hand deals 1 card per player, and each following hand deals one more, until the maximum is reached: `1, 2, 3, …, ⌊80 / j⌋`. The sequence can be customized when the match is created.
