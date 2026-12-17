@@ -38,6 +38,7 @@ import { type MatchPlayer } from '~/domain/types';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PlayerBadge } from '../../components/PlayerBadge';
 import { useAction } from '../../components/useAction';
+import { useDialog } from '../../components/useDialog';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
 import { type MatchView } from './types';
@@ -125,7 +126,7 @@ function PlayerActions({
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [renaming, setRenaming] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const dialogs = useDialog<'remove'>();
   const [name, setName] = useState(player.name);
   const wasDealtIn = view.hands.some((hand) => hand.players.includes(player.id));
 
@@ -178,7 +179,7 @@ function PlayerActions({
             sx={{ color: 'error.main' }}
             onClick={() => {
               setAnchor(null);
-              setRemoving(true);
+              dialogs.open('remove');
             }}
           >
             {t('players.remove')}
@@ -230,7 +231,7 @@ function PlayerActions({
       </Dialog>
 
       <ConfirmDialog
-        open={removing}
+        open={dialogs.dialog === 'remove'}
         title={t('players.remove.title', { name: player.name })}
         body={
           wasDealtIn
@@ -240,10 +241,12 @@ function PlayerActions({
         confirmLabel={t('players.remove')}
         destructive
         pending={pending}
-        onClose={() => setRemoving(false)}
-        onConfirm={() =>
-          run(() => removePlayer(view.match, player)).then((ok) => ok && setRemoving(false))
-        }
+        onClose={dialogs.close}
+        onConfirm={() => {
+          const closeThis = dialogs.closer();
+
+          run(() => removePlayer(view.match, player)).then((ok) => ok && closeThis());
+        }}
       />
     </Stack>
   );

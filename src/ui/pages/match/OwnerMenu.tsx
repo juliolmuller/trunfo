@@ -28,10 +28,11 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { draftFromSettings, settingsFromDraft } from '../../components/settingsDraft';
 import { SettingsFields } from '../../components/SettingsFields';
 import { useAction } from '../../components/useAction';
+import { useDialog } from '../../components/useDialog';
 import { t } from '../../i18n/t';
 import { type MatchView } from './types';
 
-type DialogKey = 'close' | 'settings' | 'status' | 'transfer' | null;
+type DialogKey = 'close' | 'settings' | 'status' | 'transfer';
 
 function StatusDialog({ view, onClose }: { onClose: () => void; view: MatchView }): ReactNode {
   const { pending, run } = useAction();
@@ -168,13 +169,14 @@ function TransferDialog({ view, onClose }: { onClose: () => void; view: MatchVie
  */
 export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [dialog, setDialog] = useState<DialogKey>(null);
+  const dialogs = useDialog<DialogKey>();
+  const { dialog } = dialogs;
   const { pending, run } = useAction();
   const closed = view.match.status === MatchStatus.CLOSED;
 
   const open = (key: DialogKey): void => {
     setAnchor(null);
-    setDialog(key);
+    dialogs.open(key);
   };
 
   return (
@@ -221,9 +223,9 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
         )}
       </Menu>
 
-      {dialog === 'status' && <StatusDialog view={view} onClose={() => setDialog(null)} />}
-      {dialog === 'settings' && <SettingsDialog view={view} onClose={() => setDialog(null)} />}
-      {dialog === 'transfer' && <TransferDialog view={view} onClose={() => setDialog(null)} />}
+      {dialog === 'status' && <StatusDialog view={view} onClose={dialogs.close} />}
+      {dialog === 'settings' && <SettingsDialog view={view} onClose={dialogs.close} />}
+      {dialog === 'transfer' && <TransferDialog view={view} onClose={dialogs.close} />}
       <ConfirmDialog
         open={dialog === 'close'}
         title={t('owner.close.title')}
@@ -231,12 +233,12 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
         confirmLabel={t('owner.close.submit')}
         destructive
         pending={pending}
-        onClose={() => setDialog(null)}
-        onConfirm={() =>
-          run(() => setStatus(view.match.id, MatchStatus.CLOSED)).then(
-            (ok) => ok && setDialog((current) => (current === 'close' ? null : current)),
-          )
-        }
+        onClose={dialogs.close}
+        onConfirm={() => {
+          const closeThis = dialogs.closer();
+
+          run(() => setStatus(view.match.id, MatchStatus.CLOSED)).then((ok) => ok && closeThis());
+        }}
       />
     </>
   );

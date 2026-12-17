@@ -33,7 +33,7 @@ export function ConfirmDialog({
 
   // The dialog can be dismissed while the action runs: a write can wait long on
   // a dropped connection. Callers close it on success only if it is still the
-  // dialog on screen.
+  // same opening of the dialog (see `useDialog`).
   return (
     <Dialog open={open} onClose={onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
       <DialogTitle id={titleId}>{title}</DialogTitle>

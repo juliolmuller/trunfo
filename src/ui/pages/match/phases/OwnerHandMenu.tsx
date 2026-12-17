@@ -9,6 +9,7 @@ import { type Hand } from '~/domain/types';
 
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { useAction } from '../../../components/useAction';
+import { useDialog } from '../../../components/useDialog';
 import { t } from '../../../i18n/t';
 import { type MatchView } from '../types';
 
@@ -19,7 +20,7 @@ import { type MatchView } from '../types';
 export function OwnerHandMenu({ view, hand }: { hand: Hand; view: MatchView }): ReactNode {
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const dialogs = useDialog<'cancel'>();
 
   return (
     <>
@@ -35,23 +36,25 @@ export function OwnerHandMenu({ view, hand }: { hand: Hand; view: MatchView }): 
           sx={{ color: 'error.main' }}
           onClick={() => {
             setAnchor(null);
-            setConfirming(true);
+            dialogs.open('cancel');
           }}
         >
           {t('owner.cancelHand')}
         </MenuItem>
       </Menu>
       <ConfirmDialog
-        open={confirming}
+        open={dialogs.dialog === 'cancel'}
         title={t('owner.cancelHand.title')}
         body={t('owner.cancelHand.body')}
         confirmLabel={t('owner.cancelHand.submit')}
         destructive
         pending={pending}
-        onClose={() => setConfirming(false)}
-        onConfirm={() =>
-          run(() => cancelHand(view.match.id, hand.id)).then((ok) => ok && setConfirming(false))
-        }
+        onClose={dialogs.close}
+        onConfirm={() => {
+          const closeThis = dialogs.closer();
+
+          run(() => cancelHand(view.match.id, hand.id)).then((ok) => ok && closeThis());
+        }}
       />
     </>
   );
