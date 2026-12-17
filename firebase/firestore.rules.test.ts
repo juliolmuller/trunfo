@@ -892,6 +892,22 @@ describe('hands', () => {
       await assertFails(batch.commit());
     });
 
+    it('does not let the owner close the match in the write that closes the hand', async () => {
+      await seed('scoring');
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.update(doc(ownerDb, 'matches/m1/hands/h0'), { closedAt: serverTimestamp() });
+      batch.update(doc(ownerDb, 'matches/m1'), {
+        status: 'closed',
+        currentHandId: null,
+        handsPlayed: 1,
+      });
+
+      await assertFails(batch.commit());
+    });
+
     it('does not let the owner count a hand that was discarded', async () => {
       await seed('bidding');
 

@@ -181,6 +181,8 @@ service cloud.firestore {
 
       // `handsPlayed` counts the closed hands: it goes up by one, and only in
       // the write that closes the current hand, so a deal can't reuse an index.
+      // That write always goes back to `awaiting`: only the owner's own action
+      // closes the match (D13).
       function countsClosedHands() {
         let before = resource.data.currentHandId;
         let played = request.resource.data.handsPlayed;
@@ -190,7 +192,8 @@ service cloud.firestore {
             && request.resource.data.currentHandId == null
             && existsAfter(handPath(before))
             && getAfter(handPath(before)).data.closedAt != null
-            && resource.data.status != 'players joining');
+            && resource.data.status != 'players joining'
+            && request.resource.data.status == 'awaiting');
       }
 
       // The settings are fixed from the first hand dealt on: a hand was played
