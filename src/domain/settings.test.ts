@@ -62,6 +62,13 @@ describe('areSettingsLocked', () => {
   it('is true once a hand was played', () => {
     expect(areSettingsLocked({ handsPlayed: 1, currentHandId: null })).toBe(true);
   });
+
+  it('is false again once the first hand is canceled', () => {
+    const dealt = { handsPlayed: 0, currentHandId: 'h0' };
+    const canceled = { ...dealt, currentHandId: null };
+
+    expect(areSettingsLocked(canceled)).toBe(false);
+  });
 });
 
 describe('suggestCardsPerHand', () => {

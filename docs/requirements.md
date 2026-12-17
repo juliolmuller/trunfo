@@ -33,7 +33,7 @@ A match is reached only by its link. The app lists only the matches the user own
 
 The owner can:
 
-- change the match settings, until the first hand is dealt; after that, only the name ([D13](./decisions.md#d13-answers-to-open-questions));
+- change the match settings, until the first hand is dealt (canceling that hand unlocks them again); after that, only the name ([D13](./decisions.md#d13-answers-to-open-questions));
 - change the match status, while the match is not closed;
 - add, edit and remove players;
 - set the players' order at the table;

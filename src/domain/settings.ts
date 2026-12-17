@@ -52,7 +52,8 @@ export function defaultSettings(): MatchSettings {
 /**
  * Whether the settings are fixed: they are from the first hand dealt on, while
  * the name and the players can still change
- * (docs/decisions.md#d13-answers-to-open-questions).
+ * (docs/decisions.md#d13-answers-to-open-questions). A canceled hand leaves no
+ * record, so canceling the only hand dealt so far unlocks them again.
  */
 export function areSettingsLocked(match: Pick<Match, 'currentHandId' | 'handsPlayed'>): boolean {
   return match.handsPlayed > 0 || match.currentHandId !== null;

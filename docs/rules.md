@@ -78,7 +78,7 @@ The players agree on these options when the match is created. They are stored in
 | `bidSumRule`            | `free`  | `free` / `mustEqual` / `mustNotEqual` |
 | `lateJoinStartingScore` | `0`     | any whole number                      |
 
-The settings can change until the first hand is dealt. From then on they are fixed; only the match name and its players can still change ([D13](./decisions.md#d13-answers-to-open-questions)).
+The settings can change until the first hand is dealt. From then on they are fixed; only the match name and its players can still change ([D13](./decisions.md#d13-answers-to-open-questions)). A canceled hand doesn't count: if the owner cancels the first hand, nobody has scored yet and the settings can change again until the next deal.
 
 ### Zero bid scores
 
