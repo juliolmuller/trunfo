@@ -5,8 +5,15 @@ import { type Hand, type Match } from '~/domain/types';
 import { subscribeHands, subscribeMatch } from '../matches';
 
 export interface MatchState {
+  /**
+   * The last failure of either subscription, kept until that subscription
+   * delivers again, so the match arriving can't hide a failure of the hands.
+   */
   error: Error | null;
-  hands: Hand[];
+  /**
+   * `undefined` until the hands load; an empty list is a match with no hands.
+   */
+  hands: Hand[] | undefined;
   /**
    * `undefined` while loading, `null` when the match does not exist.
    */
@@ -18,35 +25,46 @@ export interface MatchState {
   stale: boolean;
 }
 
+interface Errors {
+  hands: Error | null;
+  match: Error | null;
+}
+
 /**
  * Subscribes to a match and its hands, live, until the component unmounts.
  */
 export function useMatch(matchId: string | undefined): MatchState {
-  const [state, setState] = useState<MatchState>({
-    match: undefined,
-    hands: [],
-    stale: false,
-    error: null,
-  });
+  const [match, setMatch] = useState<Match | null | undefined>(undefined);
+  const [hands, setHands] = useState<Hand[] | undefined>(undefined);
+  const [stale, setStale] = useState(false);
+  const [errors, setErrors] = useState<Errors>({ match: null, hands: null });
 
   useEffect(() => {
     if (!matchId) {
       return undefined;
     }
 
-    setState({ match: undefined, hands: [], stale: false, error: null });
+    setMatch(undefined);
+    setHands(undefined);
+    setStale(false);
+    setErrors({ match: null, hands: null });
 
-    const onError = (error: Error): void => setState((current) => ({ ...current, error }));
     const stopMatch = subscribeMatch(
       matchId,
-      ({ data, fromCache }) =>
-        setState((current) => ({ ...current, match: data, stale: fromCache, error: null })),
-      onError,
+      ({ data, fromCache }) => {
+        setMatch(data);
+        setStale(fromCache);
+        setErrors((current) => ({ ...current, match: null }));
+      },
+      (error) => setErrors((current) => ({ ...current, match: error })),
     );
     const stopHands = subscribeHands(
       matchId,
-      (hands) => setState((current) => ({ ...current, hands })),
-      onError,
+      (next) => {
+        setHands(next);
+        setErrors((current) => ({ ...current, hands: null }));
+      },
+      (error) => setErrors((current) => ({ ...current, hands: error })),
     );
 
     return () => {
@@ -55,5 +73,5 @@ export function useMatch(matchId: string | undefined): MatchState {
     };
   }, [matchId]);
 
-  return state;
+  return { match, hands, stale, error: errors.match ?? errors.hands };
 }

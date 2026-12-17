@@ -1,0 +1,299 @@
+import MoreVert from '@mui/icons-material/MoreVert';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Chip from '@mui/material/Chip';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
+import { keyframes } from '@mui/material/styles';
+import Typography from '@mui/material/Typography';
+import { type ReactNode, useState } from 'react';
+
+import { givePlayerTurn, placeBid, startPlaying } from '~/data/matches';
+import { allowedBids, biddingOrder, bidsProblem, bidSum } from '~/domain/bidding';
+import { canPlaceOwnBid } from '~/domain/permissions';
+import { BidSumRule, type Hand, type MatchPlayer } from '~/domain/types';
+
+import { PlayingCard } from '../../../cards/PlayingCard';
+import { LiveAnnouncer } from '../../../components/LiveAnnouncer';
+import { NumberPicker } from '../../../components/NumberPicker';
+import { PlayerBadge } from '../../../components/PlayerBadge';
+import { useAction } from '../../../components/useAction';
+import { useDialog } from '../../../components/useDialog';
+import { t } from '../../../i18n/t';
+import { type MatchView } from '../types';
+import { HandHeader } from './HandHeader';
+import { OwnerHandMenu } from './OwnerHandMenu';
+import { RecordDialog } from './RecordDialog';
+
+const glow = keyframes`
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mui-palette-secondary-main) 45%, transparent); }
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--mui-palette-secondary-main) 0%, transparent); }
+`;
+
+function ruleHint(view: MatchView, hand: Hand, playerId: string, allowed: number[]): null | string {
+  const rule = view.match.settings.bidSumRule;
+
+  if (allowed.length === 0) {
+    return t('bidding.noneAllowed');
+  }
+
+  if (rule === BidSumRule.MUST_EQUAL && allowed.length === 1) {
+    return t('bidding.forced', { bid: allowed[0] ?? 0 });
+  }
+
+  if (rule === BidSumRule.MUST_NOT_EQUAL && allowed.length === hand.cardsPerHand) {
+    return t('bidding.forbidden', { bid: hand.cardsPerHand - bidSum(hand, playerId) });
+  }
+
+  return null;
+}
+
+function OwnBid({
+  view,
+  hand,
+  player,
+}: {
+  hand: Hand;
+  player: MatchPlayer;
+  view: MatchView;
+}): ReactNode {
+  const { pending, run } = useAction();
+  const allowed = allowedBids(hand, view.match.settings, player.id);
+  const [bid, setBid] = useState<null | number>(allowed.length === 1 ? (allowed[0] ?? null) : null);
+  const hint = ruleHint(view, hand, player.id, allowed);
+  // A bid picked before another bid changed the allowed values can't be sent.
+  const valid = bid !== null && allowed.includes(bid);
+
+  return (
+    <Box
+      sx={{
+        p: 2,
+        borderRadius: 4,
+        border: 2,
+        borderColor: 'secondary.main',
+        bgcolor: 'color-mix(in srgb, var(--mui-palette-secondary-main) 7%, transparent)',
+        animation: `${glow} 2.4s ease-in-out infinite`,
+      }}
+    >
+      <Typography variant="h4" component="p">
+        {t('bidding.yourTurn')}
+      </Typography>
+      <Typography sx={{ color: 'text.secondary' }}>{t('bidding.pick')}</Typography>
+      <NumberPicker
+        label={t('bidding.pick')}
+        max={hand.cardsPerHand}
+        value={bid}
+        onChange={setBid}
+        allowed={allowed}
+        suit="orange"
+      />
+      {hint && (
+        <Typography variant="body2" sx={{ color: 'text.secondary', mb: 1 }}>
+          {hint}
+        </Typography>
+      )}
+      <Button
+        variant="contained"
+        color="secondary"
+        size="large"
+        fullWidth
+        disabled={!valid}
+        loading={pending}
+        onClick={() => valid && run(() => placeBid(view.match.id, hand.id, player.id, bid))}
+      >
+        {t('bidding.submit')}
+      </Button>
+    </Box>
+  );
+}
+
+function BidRow({
+  view,
+  hand,
+  player,
+}: {
+  hand: Hand;
+  player: MatchPlayer;
+  view: MatchView;
+}): ReactNode {
+  const { pending, run } = useAction();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const dialogs = useDialog<'record'>();
+  const bid = hand.entries[player.id]?.bid ?? null;
+  const onTurn = hand.playerTurn === player.id;
+
+  return (
+    <ListItem
+      disableGutters
+      divider
+      sx={{
+        gap: 1.5,
+        py: 1.25,
+        px: 1,
+        bgcolor: onTurn
+          ? 'color-mix(in srgb, var(--mui-palette-secondary-main) 10%, transparent)'
+          : undefined,
+        transition: 'background-color 300ms ease',
+      }}
+    >
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <PlayerBadge player={player} isMe={player.id === view.me?.id} />
+      </Box>
+      <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
+        {hand.leadPlayer === player.id && (
+          <Chip size="small" variant="outlined" label={t('bidding.leadBadge')} />
+        )}
+        {onTurn && <Chip size="small" color="secondary" label={t('bidding.turnBadge')} />}
+      </Stack>
+      <PlayingCard
+        key={hand.id}
+        width={40}
+        value={bid ?? ''}
+        suit="orange"
+        faceDown={bid === null}
+        label={
+          bid === null
+            ? t('bidding.hidden', { name: player.name })
+            : t('bidding.bidOf', { name: player.name, bid })
+        }
+      />
+      {view.canManage && (
+        <>
+          <IconButton
+            size="small"
+            aria-label={`${t('common.more')}: ${player.name}`}
+            onClick={(event) => setAnchor(event.currentTarget)}
+          >
+            <MoreVert fontSize="small" />
+          </IconButton>
+          <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+            <MenuItem
+              onClick={() => {
+                setAnchor(null);
+                dialogs.open('record');
+              }}
+            >
+              {t('bidding.record')}
+            </MenuItem>
+            <MenuItem
+              disabled={onTurn}
+              onClick={() => {
+                setAnchor(null);
+                run(() => givePlayerTurn(view.match.id, hand.id, player.id));
+              }}
+            >
+              {t('bidding.giveTurn')}
+            </MenuItem>
+          </Menu>
+          {dialogs.dialog === 'record' && (
+            <RecordDialog
+              title={t('bidding.pickFor', { name: player.name })}
+              max={hand.cardsPerHand}
+              initial={bid}
+              allowed={allowedBids(hand, view.match.settings, player.id)}
+              pending={pending}
+              onClose={dialogs.close}
+              onSave={(value) => {
+                const closeThis = dialogs.closer();
+
+                run(() => placeBid(view.match.id, hand.id, player.id, value)).then(
+                  (ok) => ok && closeThis(),
+                );
+              }}
+            />
+          )}
+        </>
+      )}
+    </ListItem>
+  );
+}
+
+/**
+ * Bidding: players bid one at a time, from the lead player, clockwise.
+ */
+export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): ReactNode {
+  const { pending, run } = useAction();
+  const order = biddingOrder(hand)
+    .map((playerId) => view.playerById(playerId))
+    .filter((player): player is MatchPlayer => !!player);
+  const turnPlayer = hand.playerTurn ? view.playerById(hand.playerTurn) : undefined;
+  const problem = bidsProblem(hand, view.match.settings);
+  const sum = bidSum(hand);
+  const myTurn = canPlaceOwnBid(view.match, hand, view.user?.id);
+
+  let status = t('bidding.allPlaced');
+
+  if (turnPlayer) {
+    status =
+      turnPlayer.id === view.me?.id
+        ? t('bidding.yourTurn')
+        : t('bidding.turnOf', { name: turnPlayer.name });
+  }
+
+  return (
+    <Card>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <Stack spacing={2}>
+          <HandHeader hand={hand} title={t('bidding.title')} />
+          <LiveAnnouncer
+            message={
+              turnPlayer ? t('bidding.announce', { name: turnPlayer.name }) : t('bidding.allPlaced')
+            }
+          />
+          <Typography
+            variant="h5"
+            component="p"
+            sx={{ color: turnPlayer ? 'secondary.main' : 'success.main' }}
+          >
+            {status}
+          </Typography>
+
+          {myTurn && view.me && <OwnBid view={view} hand={hand} player={view.me} />}
+
+          <List disablePadding aria-label={t('bidding.title')}>
+            {order.map((player) => (
+              <BidRow key={player.id} view={view} hand={hand} player={player} />
+            ))}
+          </List>
+
+          <Typography
+            variant="body2"
+            sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+          >
+            {t('bidding.sum', { sum, tricks: hand.cardsPerHand })}
+          </Typography>
+
+          {view.canManage && (
+            <Stack spacing={1} sx={{ alignItems: { xs: 'stretch', sm: 'flex-end' } }}>
+              {problem && problem !== 'missingBids' && (
+                <Alert severity="warning">
+                  {t(`bidding.problem.${problem}`, { tricks: hand.cardsPerHand })}
+                </Alert>
+              )}
+              <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+                <OwnerHandMenu view={view} hand={hand} />
+                <Button
+                  variant="contained"
+                  size="large"
+                  disabled={!!problem}
+                  loading={pending}
+                  onClick={() => run(() => startPlaying(view.match.id, hand.id))}
+                  sx={{ flex: { xs: 1, sm: 'none' } }}
+                >
+                  {t('bidding.start')}
+                </Button>
+              </Stack>
+            </Stack>
+          )}
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}

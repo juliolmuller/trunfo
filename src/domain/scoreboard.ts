@@ -30,6 +30,20 @@ export function closedHands(hands: readonly Hand[]): Hand[] {
 }
 
 /**
+ * The players the scoreboard lists: everyone at the table, and anyone who left
+ * after being dealt into a hand, open or closed, so they stay visible as having
+ * left (docs/decisions.md, D13). Ranks are computed among these only.
+ */
+export function scoreboardPlayers(
+  players: readonly MatchPlayer[],
+  hands: ReadonlyArray<Pick<Hand, 'players'>>,
+): MatchPlayer[] {
+  const dealtIn = new Set(hands.flatMap((hand) => hand.players));
+
+  return players.filter((player) => player.active || dealtIn.has(player.id));
+}
+
+/**
  * The match scoreboard, computed from the recorded bids and tricks won, so a
  * corrected record is always reflected. Sorted by total score, then by seat.
  */

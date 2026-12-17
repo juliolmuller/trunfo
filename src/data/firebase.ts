@@ -20,11 +20,18 @@ export const usesEmulators =
 
 const EMULATOR_HOST = '127.0.0.1';
 
+/**
+ * The emulators keep each project's data apart. Development uses `demo-trunfo`;
+ * the end-to-end build uses its own project (`.env.emulator`), so the tests,
+ * which clear their data, never touch the development data.
+ */
+const EMULATOR_PROJECT = env.VITE_FIREBASE_EMULATOR_PROJECT ?? 'demo-trunfo';
+
 const config = usesEmulators
   ? {
       apiKey: 'demo-api-key',
-      authDomain: 'demo-trunfo.firebaseapp.com',
-      projectId: 'demo-trunfo',
+      authDomain: `${EMULATOR_PROJECT}.firebaseapp.com`,
+      projectId: EMULATOR_PROJECT,
       appId: 'demo-app',
     }
   : {

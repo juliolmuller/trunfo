@@ -38,18 +38,18 @@ The project uses [Bun](https://bun.sh). The Node.js version is pinned in [`.nvmr
 | Command | What it does |
 |---|---|
 | `bun install` | Installs dependencies and the Git hooks. |
-| `bun run dev` | Starts the Firebase Emulator Suite (with its UI) and the development server against it. Emulator data is kept in `.emulator-data/`. |
+| `bun run dev` | Starts the Firebase emulators (Auth and Firestore, UI on port 4000) and the development server on port 8080. Data is kept in `.emulator-data/` between runs. |
 | `bun run emulators` | Starts only the emulators. |
-| `bun run dev:prod` | Starts the development server against the real Firebase project. |
+| `bun run dev:prod` | Starts the development server against the real Firebase project in `.env.local`. |
 | `bun run build` | Type-checks and builds for production. |
 | `bun run lint` / `bun run lint:check` | Lints the code, with or without auto-fixing. |
 | `bun run typecheck` | Type-checks the code. |
 | `bun run test` | Runs the unit tests. |
 | `bun run test:rules` | Runs the Firestore security rules tests against the emulator. |
-| `bun run test:e2e` | Builds for the emulators and runs the end-to-end tests against them. |
+| `bun run test:e2e` | Builds the app for the emulators and runs the end-to-end tests in Chromium. |
 | `.agents/gates/verify.sh` | Runs every quality gate whose package script exists, the same way CI does. |
 
-Local development uses the Firebase Emulator Suite under the demo project `demo-trunfo`, which needs no credentials; the emulators need Java. Only `dev:prod` and production builds need a real project: copy [`.env.example`](./.env.example) to `.env.local` and fill in its values.
+Local development and every test run on the [Firebase Emulator Suite](https://firebase.google.com/docs/emulator-suite) under demo projects (`demo-trunfo` for development, `demo-trunfo-e2e` for the end-to-end tests, which clear it): no credentials needed, and production data is never touched. The emulators need Java 21 or later. Only `dev:prod` and production builds read the Firebase web config from `.env.local` (see [`.env.example`](./.env.example)).
 
 ## Keeping this harness up to date
 

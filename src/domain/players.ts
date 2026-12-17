@@ -49,8 +49,11 @@ export function joiningScore(match: Pick<Match, 'handsPlayed' | 'settings'>): nu
 }
 
 /**
- * Moves a player one seat up (`-1`) or down (`+1`) and returns the players with
- * renumbered seats, from 1, in the new order.
+ * Moves a player one place up (`-1`) or down (`+1`) among `players`, by
+ * swapping seats with their neighbor, and returns the players in the new order.
+ * Seats are swapped, not renumbered, so a player left out of `players` (one who
+ * left the table) keeps a seat no one else takes, and gets it back when they
+ * return.
  */
 export function movePlayer(
   players: readonly MatchPlayer[],
@@ -65,11 +68,13 @@ export function movePlayer(
     return ordered;
   }
 
-  const [moved] = ordered.splice(from, 1) as [MatchPlayer];
+  const moved = ordered[from] as MatchPlayer;
+  const neighbor = ordered[to] as MatchPlayer;
 
-  ordered.splice(to, 0, moved);
+  ordered[to] = { ...moved, seat: neighbor.seat };
+  ordered[from] = { ...neighbor, seat: moved.seat };
 
-  return ordered.map((player, index) => ({ ...player, seat: index + 1 }));
+  return ordered;
 }
 
 /**

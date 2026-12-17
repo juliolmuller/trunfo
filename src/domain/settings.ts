@@ -26,13 +26,28 @@ export function defaultCardsSequence(playerCount: number): number[] {
   return Array.from({ length: maxCardsPerHand(playerCount) }, (_, index) => index + 1);
 }
 
-export function defaultSettings(playerCount = MIN_PLAYERS): MatchSettings {
+/**
+ * The default settings. Without a number of players, as for a new match, the
+ * cards sequence is automatic, fixed when the match starts.
+ */
+export function defaultSettings(playerCount?: number): MatchSettings {
   return {
     zeroBidScores: false,
-    cardsSequence: defaultCardsSequence(playerCount),
+    autoSequence: playerCount === undefined,
+    cardsSequence: defaultCardsSequence(playerCount ?? MIN_PLAYERS),
     bidSumRule: BidSumRule.FREE,
     lateJoinStartingScore: 0,
   };
+}
+
+/**
+ * The settings with an automatic cards sequence fixed for `playerCount`
+ * players; a custom sequence stays as it is.
+ */
+export function resolveSequence(settings: MatchSettings, playerCount: number): MatchSettings {
+  return settings.autoSequence
+    ? { ...settings, autoSequence: false, cardsSequence: defaultCardsSequence(playerCount) }
+    : settings;
 }
 
 /**

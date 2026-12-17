@@ -27,6 +27,12 @@ export type BidSumRule = (typeof BidSumRule)[keyof typeof BidSumRule];
 export type PlayerKind = 'guest' | 'user';
 
 export interface MatchSettings {
+  /**
+   * `true` while the cards sequence follows the number of players (`1, 2, …,
+   * ⌊80 / j⌋`) and is not fixed yet: until the match starts, `cardsSequence`
+   * holds the two-player sequence, and starting the match replaces it.
+   */
+  autoSequence: boolean;
   bidSumRule: BidSumRule;
   cardsSequence: number[];
   lateJoinStartingScore: number;

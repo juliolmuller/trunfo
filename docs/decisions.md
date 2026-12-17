@@ -80,3 +80,57 @@ A `user` player has an account and places their own bids and results. A `guest` 
 **Date:** 2026-12-15 · **Status:** accepted
 
 `bid` and `tricksWon` are `null` until submitted. A player cannot change a value after submitting it. Only the owner can correct it, or hand the player another chance: in bidding by setting `playerTurn` back to them, in scoring by clearing their value. This keeps the table's moderation with the owner, as it was on paper.
+
+## D9. Store matches in Cloud Firestore
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+The rewrite keeps matches in Cloud Firestore instead of the Realtime Database used by the first app:
+
+- `matches/{matchId}` holds the match, its settings and its players, as a map keyed by player id, so one player changes with one targeted write.
+- `matches/{matchId}/hands/{handId}` holds each hand, with one entry (`bid`, `tricksWon`) per player.
+- `memberIds` lists the owner and the `user` players, so a user's matches come from one query.
+
+Firestore security rules can read the parent match from a hand, which is what the access rules need: only the player whose turn it is may bid, only once, and only within `0 ≤ a ≤ r`. Its offline cache gives the read-only, possibly out-of-date copy the architecture asks for. And the rewrite does not touch the first app's data while both exist.
+
+Scores are not stored. They are computed from the bids and tricks won of the closed hands every time, so a correction always shows up in the totals.
+
+## D10. Develop and test against the Firebase Emulator Suite
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+`bun run dev`, the security rules tests and the end-to-end tests all run on the Auth and Firestore emulators under the demo project `demo-trunfo`. Nobody needs credentials to work on the app, and no environment other than production talks to the production project.
+
+Google's sign-in popup needs Google's servers, even with the Auth emulator. Builds that use the emulators (and only those) expose `window.trunfoTest.signIn`, which signs in a fake Google account with an unsigned token that only the emulator accepts. End-to-end tests use it.
+
+## D11. Sign in with Google only
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+Facebook sign-in is dropped: it never worked in the first app, and few of the players still use Facebook. Google covers everyone at the table. Another provider can be added later without changing the data, since players are keyed by their Firebase user id.
+
+## D12. Use the Elfer Raus card as the visual identity
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+Trunfo is played with an Elfer Raus deck: four colors (red, green, orange, blue) of cards numbered 1 to 20. The app draws that card in SVG and uses it as its motif:
+
+- each player is shown by their **seat card**: their seat number, in a color that cycles through the four colors by seat;
+- bids and tricks won are cards that are dealt face down and **flip** when submitted;
+- the number pickers are rows of cards, and rule-forbidden values stay visible but disabled;
+- the hand's cards are dealt as a small fan, the podium shows the winners' cards, and loading is a card turning over.
+
+Motion is short and explains a change, and it is off under `prefers-reduced-motion`.
+
+## D13. Provisional answers to open questions
+
+**Date:** 2026-12-15 · **Status:** proposed
+
+The rewrite had to pick an answer for some open questions in the [rules](./rules.md#open-questions) and [requirements](./requirements.md#open-questions). Each one is easy to change:
+
+- **Zero bid score value:** 5 points, the value the table used so far (`ZERO_BID_POINTS`).
+- **Ownership transfer:** the new owner must be a `user` player of the match (a member).
+- **Players leaving mid-match:** a player removed after being dealt in stays on the scoreboard, marked as having left, and is no longer dealt in. The cards per hand are capped at `⌊80 / j⌋` for the players at the table.
+- **`mustEqual` with earlier bids:** a bid that would make the sum exceed `r` is not allowed, so the last player can always be forced to `r − Σa`. If an owner correction breaks this, no bid is allowed until the owner fixes an earlier one.
+- **Automatic cards sequence:** chosen at creation, it is fixed to `1, 2, …, ⌊80 / j⌋` when the owner starts the match and the number of players is known.
+- **Last hand:** closing the last hand of the cards sequence closes the match, and the button says so (*Encerrar a partida e o jogo*). Whether a closed match can be reopened is still open.

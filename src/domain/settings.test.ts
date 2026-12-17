@@ -7,6 +7,7 @@ import {
   MAX_SEQUENCE_LENGTH,
   maxCardsPerHand,
   parseCardsSequence,
+  resolveSequence,
 } from './settings';
 
 describe('maxCardsPerHand', () => {
@@ -40,10 +41,35 @@ describe('defaultSettings', () => {
   it('uses the defaults listed in the rules', () => {
     expect(defaultSettings(16)).toEqual({
       zeroBidScores: false,
+      autoSequence: false,
       cardsSequence: [1, 2, 3, 4, 5],
       bidSumRule: 'free',
       lateJoinStartingScore: 0,
     });
+  });
+
+  describe('for a new match, before the players are known', () => {
+    it('makes the cards sequence automatic', () => {
+      expect(defaultSettings()).toMatchObject({
+        autoSequence: true,
+        cardsSequence: defaultCardsSequence(2),
+      });
+    });
+  });
+});
+
+describe('resolveSequence', () => {
+  it('fixes an automatic sequence for the players at the table', () => {
+    expect(resolveSequence(defaultSettings(), 10)).toMatchObject({
+      autoSequence: false,
+      cardsSequence: [1, 2, 3, 4, 5, 6, 7, 8],
+    });
+  });
+
+  it('keeps a custom sequence', () => {
+    const custom = { ...defaultSettings(), autoSequence: false, cardsSequence: [3, 2, 1] };
+
+    expect(resolveSequence(custom, 10)).toBe(custom);
   });
 });
 

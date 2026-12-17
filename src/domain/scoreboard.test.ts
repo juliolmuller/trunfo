@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildHand, buildPlayer, buildPlayers } from '~/test/factories';
 
-import { closedHands, scoreboard } from './scoreboard';
+import { closedHands, scoreboard, scoreboardPlayers } from './scoreboard';
 
 const closedAt = new Date('2026-12-15T21:00:00Z');
 const settings = { zeroBidScores: false };
@@ -76,5 +76,36 @@ describe('scoreboard', () => {
 
       expect(rows.find((row) => row.player.id === 'p2')?.totalScore).toBe(15);
     });
+  });
+});
+
+describe('scoreboardPlayers', () => {
+  const [ana, bia, gil] = buildPlayers(3);
+  const gone = { ...gil!, active: false };
+
+  it('lists the players at the table', () => {
+    expect(scoreboardPlayers([ana!, bia!], [])).toEqual([ana, bia]);
+  });
+
+  it('keeps a player who left after being dealt into the open hand', () => {
+    const open = buildHand({ index: 0, cardsPerHand: 1, bids: [null, null, null] });
+
+    expect(scoreboardPlayers([ana!, bia!, gone], [open])).toContain(gone);
+  });
+
+  it('keeps a player who left after playing a closed hand', () => {
+    const closed = buildHand({
+      index: 0,
+      cardsPerHand: 1,
+      bids: [0, 0, 1],
+      tricksWon: [0, 0, 1],
+      closedAt: new Date(0),
+    });
+
+    expect(scoreboardPlayers([ana!, bia!, gone], [closed])).toContain(gone);
+  });
+
+  it('leaves out a player who left without being dealt in', () => {
+    expect(scoreboardPlayers([ana!, bia!, gone], [])).not.toContain(gone);
   });
 });

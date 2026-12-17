@@ -1,0 +1,184 @@
+import { type Browser, expect, type Page } from '@playwright/test';
+
+/**
+ * The end-to-end build's own emulator project (`.env.emulator`), apart from
+ * `demo-trunfo`, which `bun run dev` keeps between runs.
+ */
+const PROJECT = 'demo-trunfo-e2e';
+const FIRESTORE = 'http://127.0.0.1:8180';
+const AUTH = 'http://127.0.0.1:9099';
+
+/**
+ * Clears the end-to-end project in the emulators, so every test starts from an
+ * empty database. Only that project: development data is never cleared.
+ */
+export async function resetEmulators(): Promise<void> {
+  await Promise.all([
+    fetch(`${FIRESTORE}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, {
+      method: 'DELETE',
+    }),
+    fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' }),
+  ]);
+}
+
+declare global {
+  interface Window {
+    trunfoTest: { signIn: (name: string, email: string) => Promise<void> };
+  }
+}
+
+/**
+ * Signs in a fake Google account through the emulator build's test hook.
+ */
+export async function signIn(page: Page, name: string): Promise<void> {
+  await page.goto('/');
+  await page.waitForFunction(() => 'trunfoTest' in window);
+  await page.evaluate(
+    async ([displayName, email]) =>
+      window.trunfoTest.signIn(displayName as string, email as string),
+    [name, `${name.toLowerCase()}@example.com`],
+  );
+  await expect(page.getByRole('heading', { name: `Oi, ${name}!` })).toBeVisible();
+}
+
+/**
+ * A new browser context, as another person on another phone.
+ */
+export async function newPerson(browser: Browser, baseURL: string | undefined): Promise<Page> {
+  const context = await browser.newContext({
+    baseURL,
+    viewport: { width: 412, height: 915 },
+    locale: 'pt-BR',
+  });
+
+  return context.newPage();
+}
+
+export interface MatchOptions {
+  ownerPlays?: boolean;
+  rule?: 'Livre' | 'Soma deve ser igual' | 'Soma não pode ser igual';
+  sequence?: string;
+}
+
+/**
+ * Creates a match through the form and returns its URL.
+ */
+export async function createMatch(
+  page: Page,
+  name: string,
+  options: MatchOptions = {},
+): Promise<string> {
+  await page.getByRole('link', { name: 'Novo jogo' }).first().click();
+  await page.getByRole('textbox', { name: 'Nome do jogo' }).fill(name);
+
+  if (options.ownerPlays === false) {
+    await page.getByRole('switch', { name: 'Eu também vou jogar' }).uncheck();
+  }
+
+  if (options.rule) {
+    await page.getByRole('radio', { name: new RegExp(`^${options.rule}`) }).check();
+  }
+
+  if (options.sequence) {
+    await page.getByRole('radio', { name: 'Personalizada' }).check();
+    await page.getByRole('textbox', { name: 'Cartas em cada partida' }).fill(options.sequence);
+  }
+
+  await page.getByRole('button', { name: 'Criar jogo' }).click();
+  await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+
+  return page.url();
+}
+
+export async function addGuest(page: Page, name: string): Promise<void> {
+  await page.getByRole('textbox', { name: 'Nome do jogador' }).fill(name);
+  await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: name })).toBeVisible();
+}
+
+/**
+ * Picks a number card in a picker (bid or tricks won).
+ */
+export async function pick(page: Page, group: string, value: number): Promise<void> {
+  await page
+    .getByRole('radiogroup', { name: group })
+    .getByRole('radio', { name: String(value), exact: true })
+    .click();
+}
+
+/**
+ * The owner records a value for a player through the row's menu.
+ */
+export async function recordFor(
+  page: Page,
+  list: string,
+  player: string,
+  action: string,
+  value: number,
+): Promise<void> {
+  await page
+    .getByRole('list', { name: list })
+    .getByRole('button', { name: `Mais opções: ${player}` })
+    .click();
+  await page.getByRole('menuitem', { name: action }).click();
+
+  const dialog = page.getByRole('dialog');
+
+  await dialog.getByRole('radio', { name: String(value), exact: true }).click();
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await expect(dialog).toBeHidden();
+}
+
+export async function dealHand(page: Page, cards: number, lead?: string): Promise<void> {
+  await page.getByRole('button', { name: 'Dar as cartas' }).click();
+
+  const dialog = page.getByRole('dialog');
+  const shown = async (): Promise<number> =>
+    Number(
+      (await dialog.getByRole('img', { name: /cartas?$/ }).getAttribute('aria-label'))?.split(
+        ' ',
+      )[0],
+    );
+
+  while ((await shown()) < cards) {
+    await dialog.getByRole('button', { name: 'Mais uma carta' }).click();
+  }
+
+  while ((await shown()) > cards) {
+    await dialog.getByRole('button', { name: 'Menos uma carta' }).click();
+  }
+
+  if (lead) {
+    await dialog.getByRole('combobox', { name: 'Quem abre os palpites' }).click();
+    await page.getByRole('option', { name: lead }).click();
+  }
+
+  await dialog.getByRole('button', { name: 'Abrir palpites' }).click();
+  await expect(page.getByRole('heading', { name: 'Palpites' })).toBeVisible();
+}
+
+/**
+ * The total score shown for a player on the scoreboard.
+ */
+export function scoreRow(page: Page, player: string) {
+  return page
+    .getByRole('table', { name: 'Placar acumulado do jogo' })
+    .getByRole('row')
+    .filter({ hasText: player });
+}
+
+/**
+ * On phones the match page shows one section at a time; on wide screens every
+ * section is visible.
+ */
+export async function openTab(page: Page, name: 'Histórico' | 'Mesa' | 'Placar'): Promise<void> {
+  const tab = page.getByRole('tab', { name });
+
+  // While a dialog or menu closes, the page behind it is still hidden from assistive technology.
+  await expect(page.locator('[role="dialog"], [role="menu"]')).toHaveCount(0);
+
+  if (await tab.count()) {
+    await tab.click();
+    await expect(tab).toHaveAttribute('aria-selected', 'true');
+  }
+}

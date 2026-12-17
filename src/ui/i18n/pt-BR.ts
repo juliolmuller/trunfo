@@ -1,0 +1,310 @@
+/**
+ * Every text the player sees, in Brazilian Portuguese. Keys are in English and
+ * describe meaning, not wording. Table terms follow docs/glossary.md.
+ */
+export const ptBR = {
+  // App shell
+  'app.name': 'Trunfo',
+  'app.tagline': 'O placar do Trunfo em família',
+  'app.home': 'Início',
+  'app.skipToContent': 'Pular para o conteúdo',
+  'app.offline': 'Você está sem internet. O placar mostrado pode estar desatualizado.',
+  'app.offlineAction':
+    'Sem internet, o jogo fica só para consulta. Tente de novo quando a conexão voltar.',
+  'app.stale': 'Mostrando a última versão salva no aparelho. Atualizando…',
+  'app.update.available': 'Tem uma versão nova do Trunfo.',
+  'app.update.reload': 'Atualizar',
+  'app.update.later': 'Depois',
+  'app.offlineReady': 'O Trunfo já abre mesmo sem internet.',
+  'app.loading': 'Carregando…',
+  'app.error.title': 'Ops, essa tela deu problema',
+  'app.error.body': 'Algo deu errado aqui. Tente recarregar; se continuar, volte ao início.',
+  'app.error.reload': 'Recarregar',
+  'app.notFound.title': 'Essa página não existe',
+  'app.notFound.body': 'Confira o link ou volte ao início.',
+  'app.backHome': 'Voltar ao início',
+
+  // Theme
+  'theme.label': 'Aparência',
+  'theme.system': 'Automática',
+  'theme.light': 'Clara',
+  'theme.dark': 'Escura',
+
+  // Auth
+  'auth.signIn': 'Entrar com Google',
+  'auth.signOut': 'Sair',
+  'auth.signOutError': 'Não deu para sair agora. Tente de novo.',
+  'auth.account': 'Sua conta',
+  'auth.signInToPlay': 'Entre para criar jogos e dar seus palpites.',
+  'auth.signInError': 'Não deu para entrar agora. Tente de novo.',
+  'auth.popupClosed': 'A janela de login foi fechada antes de terminar.',
+
+  // Home
+  'home.hero.title': 'Chega de placar no papel.',
+  'home.hero.body':
+    'Palpites, rodadas feitas e pontos de cada partida, ao vivo no celular de todo mundo. O dono do jogo conduz a mesa; cada um dá o próprio palpite.',
+  'home.watchHint': 'Quer só acompanhar? Abra o link do jogo que te mandaram, sem precisar entrar.',
+  'home.greeting': 'Oi, {name}!',
+  'home.newMatch': 'Novo jogo',
+  'home.myMatches': 'Seus jogos',
+  'home.empty.title': 'Nenhum jogo por aqui ainda',
+  'home.empty.body': 'Crie um jogo e mande o link para a família entrar.',
+  'home.open.label': 'Abrir um jogo pelo link',
+  'home.open.placeholder': 'Cole o link ou o código do jogo',
+  'home.open.submit': 'Abrir',
+  'home.open.invalid': 'Não reconheci esse link.',
+  'home.loadError': 'Não deu para carregar seus jogos.',
+  'home.youOwn': 'Você é o dono',
+  'home.players_one': '{count} jogador',
+  'home.players_other': '{count} jogadores',
+
+  // Match status
+  'status.players joining': 'Recebendo jogadores',
+  'status.awaiting': 'Aguardando',
+  'status.bidding': 'Coleta de palpites',
+  'status.playing': 'Em jogo',
+  'status.scoring': 'Coleta de resultados',
+  'status.closed': 'Encerrado',
+
+  // New match
+  'newMatch.title': 'Novo jogo',
+  'newMatch.name': 'Nome do jogo',
+  'newMatch.namePlaceholder': 'Ex.: Natal na casa da vó',
+  'newMatch.nameRequired': 'Dê um nome ao jogo.',
+  'newMatch.ownerPlays': 'Eu também vou jogar',
+  'newMatch.ownerPlaysHint': 'Você entra como jogador no primeiro lugar da mesa.',
+  'newMatch.rules': 'Regras combinadas',
+  'newMatch.submit': 'Criar jogo',
+  'newMatch.error': 'Não deu para criar o jogo. Tente de novo.',
+
+  // Settings
+  'settings.bidSumRule': 'Regra da soma dos palpites',
+  'settings.bidSumRule.free': 'Livre',
+  'settings.bidSumRule.free.hint': 'Cada palpite vai de 0 ao número de cartas.',
+  'settings.bidSumRule.mustEqual': 'Soma deve ser igual',
+  'settings.bidSumRule.mustEqual.hint':
+    'A soma dos palpites tem que dar o número de cartas. O último palpite é obrigatório.',
+  'settings.bidSumRule.mustNotEqual': 'Soma não pode ser igual',
+  'settings.bidSumRule.mustNotEqual.hint':
+    'A soma dos palpites não pode dar o número de cartas. O último jogador tem um valor proibido.',
+  'settings.zeroBidScores': 'Acertar zero pontua',
+  'settings.zeroBidScores.hint': 'Quem palpita zero e acerta ganha {points} pontos.',
+  'settings.cardsSequence': 'Sequência de cartas por partida',
+  'settings.cardsSequence.auto': 'Automática: 1, 2, 3… até o máximo do baralho',
+  'settings.cardsSequence.autoTooFew':
+    'Com menos de 2 jogadores na mesa, não dá para montar a sequência automática. Use uma personalizada.',
+  'settings.cardsSequence.custom': 'Personalizada',
+  'settings.cardsSequence.customLabel': 'Cartas em cada partida',
+  'settings.cardsSequence.customHint': 'Separe por vírgulas. Use traço para intervalos: 1-8, 8-1',
+  'settings.cardsSequence.invalid': 'Use números de 1 a 40, separados por vírgula.',
+  'settings.lateJoinStartingScore': 'Pontuação inicial de quem entra no meio',
+  'settings.summary.sequence': 'Cartas: {sequence}',
+  'settings.title': 'Configurações do jogo',
+  'settings.save': 'Salvar',
+
+  // Match page
+  'match.notFound.title': 'Jogo não encontrado',
+  'match.notFound.body': 'Esse link pode estar errado, ou o jogo não existe mais.',
+  'match.loadError': 'Não deu para carregar o jogo. Confira sua conexão.',
+  'match.syncError':
+    'O jogo parou de atualizar. O que aparece aqui pode estar desatualizado; confira sua conexão e recarregue a página.',
+  'match.tabs.label': 'Seções do jogo',
+  'match.tabs.table': 'Mesa',
+  'match.tabs.scoreboard': 'Placar',
+  'match.tabs.history': 'Histórico',
+  'match.share': 'Compartilhar',
+  'match.share.title': 'Jogo de Trunfo: {name}',
+  'match.share.text': 'Entre no jogo e acompanhe o placar ao vivo:',
+  'match.share.copied': 'Link copiado!',
+  'match.ownerBadge': 'Dono do jogo',
+  'match.youAreOwner': 'Você é o dono deste jogo',
+  'match.handLabel': 'Partida {number}',
+  'match.cardsPerHand_one': '{count} carta',
+  'match.cardsPerHand_other': '{count} cartas',
+  'match.actionError': 'Não deu para salvar. Confira sua conexão e tente de novo.',
+  'match.watching': 'Você está acompanhando este jogo.',
+  'match.readOnly': 'Jogo encerrado. O placar fica disponível só para consulta.',
+
+  // Owner menu
+  'owner.menu': 'Ações do dono do jogo',
+  'owner.changeStatus': 'Mudar status',
+  'owner.changeStatus.title': 'Mudar o status do jogo',
+  'owner.changeStatus.hint':
+    'Use só para corrigir o andamento. O fluxo normal já muda o status sozinho.',
+  'owner.editSettings': 'Configurações',
+  'owner.transfer': 'Passar a posse',
+  'owner.transfer.title': 'Passar a posse do jogo',
+  'owner.transfer.body':
+    'O novo dono passa a conduzir a mesa. Você continua no jogo como jogador, se estiver jogando.',
+  'owner.transfer.label': 'Novo dono',
+  'owner.transfer.empty':
+    'Só jogadores com conta no app podem virar donos. Ainda não há nenhum além de você.',
+  'owner.transfer.submit': 'Passar a posse',
+  'owner.close': 'Encerrar o jogo',
+  'owner.statusStale':
+    'O jogo mudou enquanto isso. Feche esta janela, abra de novo para conferir e tente outra vez.',
+  'owner.statusInvalid':
+    'Não deu para mudar o status. Para começar, a mesa precisa de jogadores suficientes; para jogar, os palpites precisam estar completos e seguir a regra da soma.',
+  'owner.close.title': 'Encerrar o jogo?',
+  'owner.close.body':
+    'Depois de encerrado, ninguém mais registra palpites, resultados ou correções. O placar fica público para consulta.',
+  'owner.close.submit': 'Encerrar',
+  'owner.cancelHand': 'Cancelar esta partida',
+  'owner.cancelHand.title': 'Cancelar a partida?',
+  'owner.cancelHand.body':
+    'Os palpites e resultados desta partida serão descartados, e o jogo volta a aguardar a próxima partida.',
+  'owner.cancelHand.submit': 'Cancelar partida',
+
+  // Common
+  'common.cancel': 'Cancelar',
+  'common.confirm': 'Confirmar',
+  'common.close': 'Fechar',
+  'common.save': 'Salvar',
+  'common.edit': 'Editar',
+  'common.remove': 'Remover',
+  'common.you': 'você',
+  'common.more': 'Mais opções',
+
+  // Players
+  'players.title': 'Jogadores na mesa',
+  'players.count': '{count} de {max}',
+  'players.empty': 'Ninguém entrou ainda. Mande o link!',
+  'players.join': 'Entrar no jogo',
+  'players.joined': 'Você está no jogo!',
+  'players.joinError': 'Não deu para entrar no jogo.',
+  'players.signInToJoin': 'Entre com sua conta Google para participar.',
+  'players.addGuest': 'Adicionar jogador sem conta',
+  'players.addGuest.label': 'Nome do jogador',
+  'players.addGuest.hint':
+    'Para quem joga na mesa sem usar o app. Você registra os palpites e resultados dele.',
+  'players.addGuest.submit': 'Adicionar',
+  'players.addGuest.error': 'Não deu para adicionar {name}. Tente de novo.',
+  'players.addGuest.lateHint': 'Entra no meio do jogo com {score} pontos.',
+  'players.full': 'A mesa está cheia: o máximo é {max} jogadores.',
+  'players.seat': 'Lugar {seat}',
+  'players.kind.user': 'Joga pelo app',
+  'players.kind.guest': 'Jogador sem conta',
+  'players.left': 'Saiu do jogo',
+  'players.moveUp': 'Subir {name} na ordem da mesa',
+  'players.moveDown': 'Descer {name} na ordem da mesa',
+  'players.rename': 'Renomear',
+  'players.rename.title': 'Renomear jogador',
+  'players.remove': 'Tirar da mesa',
+  'players.remove.title': 'Tirar {name} da mesa?',
+  'players.remove.bodyPlayed':
+    'As partidas já jogadas continuam no placar. {name} não recebe cartas nas próximas.',
+  'players.remove.bodyNew': '{name} sai da lista de jogadores.',
+  'players.rejoin': 'Voltar para a mesa',
+  'players.manage': 'Gerenciar jogadores',
+  'players.tableOrderHint':
+    'A ordem da mesa é o sentido horário: é nela que os palpites são dados.',
+  'players.start': 'Começar o jogo',
+  'players.startHint_one': 'Falta {count} jogador para começar.',
+  'players.startHint_other': 'Faltam {count} jogadores para começar.',
+  'players.waitingOwner': 'Aguardando o dono do jogo começar.',
+
+  // Awaiting
+  'awaiting.title': 'Próxima partida',
+  'awaiting.firstTitle': 'Primeira partida',
+  'awaiting.summary': '{cards} · quem abre: {lead}',
+  'awaiting.deal': 'Dar as cartas',
+  'awaiting.waitingOwner': 'Aguardando o dono do jogo dar as cartas.',
+  'awaiting.lastDone':
+    'A sequência de cartas acabou. Você pode encerrar o jogo ou seguir com mais partidas.',
+  'deal.title': 'Partida {number}',
+  'deal.cardsPerHand': 'Cartas por jogador',
+  'deal.cardsPerHandHint': 'Com {players} jogadores, o máximo é {max}.',
+  'deal.decrease': 'Menos uma carta',
+  'deal.increase': 'Mais uma carta',
+  'deal.leadPlayer': 'Quem abre os palpites',
+  'deal.submit': 'Abrir palpites',
+  'deal.notEnoughPlayers': 'São necessários pelo menos {min} jogadores na mesa.',
+
+  // Bidding
+  'bidding.title': 'Palpites',
+  'bidding.turnOf': 'Vez de {name}',
+  'bidding.yourTurn': 'Sua vez de palpitar!',
+  'bidding.allPlaced': 'Todos palpitaram.',
+  'bidding.pick': 'Quantas rodadas você vai fazer?',
+  'bidding.pickFor': 'Palpite de {name}',
+  'bidding.submit': 'Confirmar palpite',
+  'bidding.forced': 'Pela regra, seu palpite tem que ser {bid}.',
+  'bidding.forbidden': 'Pela regra, você não pode palpitar {bid}.',
+  'bidding.noneAllowed':
+    'Os palpites anteriores já passam do número de cartas. O dono do jogo precisa corrigir algum.',
+  'bidding.sum': 'Soma dos palpites: {sum} de {tricks}',
+  'bidding.problem.missingBids': 'Faltam palpites.',
+  'bidding.problem.sumMustEqual': 'A soma dos palpites tem que dar {tricks}.',
+  'bidding.problem.sumMustNotEqual': 'A soma dos palpites não pode dar {tricks}.',
+  'bidding.start': 'Começar as rodadas',
+  'bidding.giveTurn': 'Dar a vez',
+  'bidding.record': 'Registrar palpite',
+  'bidding.waiting': 'Aguardando',
+  'bidding.bidOf': 'Palpite de {name}: {bid}',
+  'bidding.hidden': '{name} ainda não palpitou',
+  'bidding.leadBadge': 'Abre',
+  'bidding.turnBadge': 'Na vez',
+  'bidding.announce': 'Vez de {name} palpitar.',
+
+  // Playing
+  'playing.title': 'Cartas na mesa',
+  'playing.body':
+    'Boa partida! Quando a última rodada acabar, o dono do jogo abre a coleta de resultados.',
+  'playing.summary_one': '{count} rodada em jogo · palpites somam {sum}',
+  'playing.summary_other': '{count} rodadas em jogo · palpites somam {sum}',
+  'playing.collect': 'Coletar resultados',
+
+  // Scoring
+  'scoring.title': 'Resultados',
+  'scoring.pick': 'Quantas rodadas você fez?',
+  'scoring.pickFor': 'Rodadas feitas por {name}',
+  'scoring.submit': 'Confirmar resultado',
+  'scoring.sum': 'Rodadas informadas: {sum} de {tricks}',
+  'scoring.problem.missingResults': 'Faltam resultados.',
+  'scoring.problem.sumMismatch':
+    'As rodadas feitas somam {sum}, mas a partida teve {tricks}. Descubram na mesa quem se enganou e corrijam.',
+  'scoring.close': 'Encerrar a partida',
+  'scoring.closeLast': 'Encerrar a partida e o jogo',
+  'scoring.closeError':
+    'Não deu para encerrar. Se a sequência de cartas mudou, confira o botão e tente de novo.',
+  'scoring.record': 'Registrar resultado',
+  'scoring.clear': 'Liberar para informar de novo',
+  'scoring.pending': 'Aguardando',
+  'scoring.result': '{name}: palpitou {bid}, fez {tricks}',
+  'scoring.hit': 'Acertou!',
+  'scoring.missed': 'Errou por {diff}',
+
+  // Scoreboard
+  'scoreboard.title': 'Placar',
+  'scoreboard.caption': 'Placar acumulado do jogo',
+  'scoreboard.rank': 'Posição',
+  'scoreboard.player': 'Jogador',
+  'scoreboard.total': 'Total',
+  'scoreboard.lastHand': 'Última',
+  'scoreboard.bidsHit': 'Acertos',
+  'scoreboard.empty': 'O placar aparece depois da primeira partida.',
+  'scoreboard.points': '{score} pontos',
+  'scoreboard.rankLabel': '{rank}º lugar',
+  'scoreboard.scoreChanged': 'Placar atualizado. {name} lidera com {score} pontos.',
+
+  // History
+  'history.title': 'Histórico de partidas',
+  'history.empty': 'Nenhuma partida encerrada ainda.',
+  'history.bid': 'Palpite',
+  'history.tricksWon': 'Fez',
+  'history.score': 'Pontos',
+  'history.notDealt': 'Não jogou',
+  'history.edit': 'Corrigir',
+  'history.editTitle': 'Corrigir partida {number}',
+  'history.editHint': 'O placar é recalculado com os valores corrigidos.',
+  'history.sumMismatch': 'As rodadas feitas somam {sum}, mas a partida teve {tricks}.',
+  'history.missingValues': 'Preencha o palpite e as rodadas feitas de todos.',
+  'history.saveError':
+    'Não deu para salvar. Se alguém corrigiu esta mão ao mesmo tempo, feche e abra de novo para ver os valores atuais.',
+
+  // Closed
+  'closed.title': 'Fim de jogo!',
+  'closed.winner': '{name} venceu com {score} pontos',
+  'closed.tie': 'Empate na liderança com {score} pontos',
+  'closed.podium': 'Pódio',
+} as const;

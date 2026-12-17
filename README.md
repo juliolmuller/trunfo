@@ -1,100 +1,72 @@
-<h1 title="Move.It" align="center">
-  <img src="./public/favicon.ico" width="32px" alt="Trunfo" style="position: relative; top: 4px;" />
+<h1 align="center">
+  <img src="./public/img/icon.svg" width="32px" alt="" style="position: relative; top: 4px;" />
   Trunfo
 </h1>
 
-<!--
-<p align="center">
-  <a href="#trophy-lessons-learned">Lessons Learned</a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;
-  <a href="#rocket-technologies--resources">Technologies</a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;
-  <a href="#hammer-setting-up-the-environment">Environment Setup</a>&nbsp;&nbsp;&nbsp;|&nbsp;&nbsp;&nbsp;
-  <a href="#zap-features-implementations">Features</a>
-</p>
+<p align="center">The live scoreboard for Trunfo, the trick-taking card game we play with family.</p>
 
-<p align="center">
-  <img src="https://img.shields.io/static/v1?labelColor=000000&color=8257E5&label=created%20at&message=april%202021" alt="Creation Date" />
+The match owner runs the table from the app, players place their own bids and report their own results from their phones, and anyone with the link follows the scoreboard in real time. It is a PWA: install it from the browser and it opens like an app.
 
-  <img src="https://img.shields.io/github/last-commit/juliolmuller/podcastr?label=updated%20at&labelColor=000000&color=8257E5" alt="Update Date" />
+## Stack
 
-  <img src="https://img.shields.io/static/v1?labelColor=000000&color=8257E5&label=PRs&message=welcome" alt="Pull Requests Welcome" />
+React, TypeScript and [MUI](https://mui.com), built by [Vite](https://vite.dev) as a single-page app. [Firebase](https://firebase.google.com) provides Google sign-in and Cloud Firestore, with permissions enforced by [security rules](./firebase/firestore.rules). See the [architecture](./.agents/rules/architecture.md) and the [decision log](./docs/decisions.md).
 
-  <img src="https://img.shields.io/github/license/juliolmuller/podcastr?labelColor=000000&color=8257E5" alt="Project License" />
-</p>
--->
-
-## Modeling
-
-The main domains/entities of the project are structured like this:
-
-```ts
-interface User {
-  id: string
-  name: string
-  avatar: string
-}
-
-interface Player {
-  id: string
-  name: string
-  order: number
-  addedAt: Date
-  avatar: string
-  userId?: User['id']
-}
-
-enum MatchStatus {
-  AWAITING = 'awaiting',
-  CLOSED = 'closed',
-  PLAYERS_BIDDING = 'players bidding',
-  PLAYERS_JOINING = 'players joining',
-  PLAYING = 'playing',
-  REPORTING_TRICKS = 'reporting tricks',
-}
-
-interface Match {
-  id: string
-  name: string
-  scoringMode: 'standard' | 'simplified'
-  bidSumRule: 'free' | 'mustEqual' | 'mustNotEqual'
-  zeroBidScores: boolean
-  key: string
-  createdAt: Date
-  createdBy: User['id']
-  status: MatchStatus
-  players: Player[]
-  hands: Array<{
-    id: string
-    cardsPerHand: number
-    leadPlayer: Player['id']
-    playerTurn?: Player['id']
-    logs: Array<{
-      id: string
-      player: Player['id']
-      bid: number
-      tricksWon: number
-    }>
-  }>
-}
+```text
+src/
+├── domain/   Pure game logic: bidding, the bid sum rule, scoring, the scoreboard.
+├── data/     Firebase: authentication, reading and writing matches, live subscriptions.
+└── ui/       Pages and components, the MUI theme, the card artwork and the pt-BR texts.
+firebase/     Firestore security rules, indexes and their tests.
+e2e/          End-to-end journeys (Playwright).
 ```
+
+## Running locally
+
+You need [Bun](https://bun.sh), the Node.js version in [`.nvmrc`](./.nvmrc), and Java 21 or later for the Firebase emulators.
+
+```sh
+bun install
+bun run dev
+```
+
+`bun run dev` starts the Firebase Emulator Suite (Auth and Firestore) and the app at <http://localhost:8080>. The emulator UI at <http://localhost:4000> shows the data and the fake accounts. No Firebase project or credentials are needed, and production data is never touched. Data is kept in `.emulator-data/` between runs.
+
+To run against the real project, copy [`.env.example`](./.env.example) to `.env.local`, fill it in and run `bun run dev:prod`.
 
 ## Testing
 
-Unit and component tests use [Vitest](https://vitest.dev/) with [Testing Library](https://testing-library.com/):
-
 ```sh
-bun run test           # run the suite once
-bun run test:watch     # re-run on changes
-bun run test:coverage  # collect coverage into coverage/
+bun run test         # unit tests (Vitest, Better Specs style)
+bun run test:rules   # Firestore security rules, against the emulator
+bun run test:e2e     # builds the app and runs the journeys in Chromium against the emulators
 ```
 
-Test files live next to the code they cover (`*.test.ts` / `*.test.tsx`). The shared setup in `src/test/setup.ts` registers jest-dom matchers, React Testing Library cleanup and the `matchMedia` polyfill MUI needs under jsdom. Reusable builders for entities and context values live in `src/test/`.
+Before the first `test:e2e`, install the browser Playwright drives (CI does the same):
 
-Specs follow the [Better Specs](https://www.betterspecs.org/) style: the outer `describe` names the unit under test, nested `describe` blocks set the context ("when …") and each `it` states the expected behavior in the present tense. Assertions favor what a user can observe (roles, labels, visible text) over component internals.
+```sh
+bunx playwright install --with-deps chromium
+```
+
+The end-to-end tests use their own emulator project, `demo-trunfo-e2e`, and clear it before each journey; the development data in `demo-trunfo` is never touched.
+
+See [testing](./.agents/rules/testing.md) for the conventions.
+
+## Deploying
+
+The app is a static build (`bun run build`) served by any static host; Vercel rewrites every path to `index.html`. Firestore rules and indexes are deployed with the Firebase CLI:
+
+```sh
+bunx firebase deploy --only firestore --project <your-project-id>
+```
+
+Deploy the rules and indexes first and check them before releasing the app that needs them. The CLI doesn't wait for a new index to finish building, and the match list needs the one in `firebase/firestore.indexes.json`, so release the app only once the Firebase console lists that index as enabled. New rules accept the records older apps write, but older rules may refuse records the new app writes, such as new settings fields. So keep the new rules when rolling the app back, and don't restore older rules once the new app has written to the database. Rolling the app back only works to a build that runs on the current rules and data: the build before this rewrite does not, so a failed release of the rewrite needs a fix forward, or an earlier rewrite build checked against the current rules first.
+
+The matches of the first app stay in its Realtime Database. The rewrite reads only Firestore ([D9](./docs/decisions.md#d9-store-matches-in-cloud-firestore)), so those matches don't show in its match list.
 
 ## Documentation
 
-- [AGENTS.md](./AGENTS.md): how the project is structured and how to work on it, for people and AI agents. Detailed guidelines live in [`.agents/rules/`](./.agents/rules/).
-- [Game rules](./docs/rules.md): how Trunfo is played, how scores are computed and which settings a match can have.
-- [Glossary](./docs/glossary.md): Portuguese table terms mapped to the English names used in the code.
-- [Decision log](./docs/decisions.md): domain and project decisions, with their reasoning.
-- [Class diagram](./docs/class-diagram.drawio): the entities above, for [diagrams.net](https://app.diagrams.net).
+- [AGENTS.md](./AGENTS.md): how the project is structured and how to work on it, for people and AI agents.
+- [Requirements](./docs/requirements.md): what the app does and who can do what.
+- [Game rules](./docs/rules.md): how Trunfo is played and scored.
+- [Glossary](./docs/glossary.md): Portuguese table terms and their English code names.
+- [Decision log](./docs/decisions.md): decisions and their reasoning.

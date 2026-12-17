@@ -21,7 +21,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:rules": "firebase emulators:exec --project demo-trunfo --only firestore \"vitest run --config vitest.rules.config.ts\"",
-    "test:e2e": "bun run build:emulator && firebase emulators:exec --project demo-trunfo --only auth,firestore \"playwright test\""
+    "test:e2e": "bun run build:emulator && firebase emulators:exec --project demo-trunfo-e2e --only auth,firestore \"playwright test\""
   },
   "dependencies": {
     "@emotion/react": "^11.14.0",
