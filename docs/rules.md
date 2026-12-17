@@ -71,24 +71,24 @@ A player's **total score** is the sum of their hand scores over the match (plus 
 
 The players agree on these options when the match is created. They are stored in `MatchSettings`.
 
-| Setting                 | Default                | Options                               |
-| ----------------------- | ---------------------- | ------------------------------------- |
-| `zeroBidScores`         | `false`                | `true` / `false`                      |
-| `cardsSequence`         | `1, 2, 3, …, ⌊80 / j⌋` | any custom sequence                   |
-| `bidSumRule`            | `free`                 | `free` / `mustEqual` / `mustNotEqual` |
-| `lateJoinStartingScore` | `0`                    | any whole number                      |
+| Setting                 | Default | Options                               |
+| ----------------------- | ------- | ------------------------------------- |
+| `zeroBidScores`         | `false` | `true` / `false`                      |
+| `zeroBidPoints`         | `+5`    | `−20` to `+20`, in steps of `5`       |
+| `bidSumRule`            | `free`  | `free` / `mustEqual` / `mustNotEqual` |
+| `lateJoinStartingScore` | `0`     | any whole number                      |
+
+The settings can change until the first hand is dealt. From then on they are fixed; only the match name and its players can still change ([D13](./decisions.md#d13-answers-to-open-questions)). A canceled hand doesn't count: if the owner cancels the first hand, nobody has scored yet and the settings can change again until the next deal.
 
 ### Zero bid scores
 
-By default, hitting a bid of zero scores `0`. Some players prefer a variant in which hitting a zero bid earns points. When `zeroBidScores` is on, that variant applies.
+By default, hitting a bid of zero scores `0`. Some players prefer a variant in which hitting a zero bid earns points. When `zeroBidScores` is on, that variant applies, and a hit zero bid scores `zeroBidPoints`: from `−20` to `+20`, in steps of `5`.
 
-### Cards sequence
-
-> Superseded by [D13](./decisions.md#d13-answers-to-open-questions): there will be no cards sequence setting, and the owner picks the cards of each hand from a suggestion. This section describes the app until that is implemented.
+### Cards per hand
 
 The deck has **80 cards**, so each player can be dealt at most `⌊80 / j⌋` cards. For example, with 10 players the maximum is 8 cards per hand.
 
-By default, the first hand deals 1 card per player, and each following hand deals one more, until the maximum is reached: `1, 2, 3, …, ⌊80 / j⌋`. The sequence can be customized when the match is created.
+The owner picks the number of cards of each hand as they deal it. The app suggests one: 1 for the first hand, then the previous number plus the step between the last two hands (+1 after the first hand). At the maximum for the players at the table the suggestion stays there once and then turns back, and the same at 1: for example `7, 8 → 8` and `7, 8, 8 → 7`. There is no last hand: the match goes on until the owner closes it ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Bid sum rule
 

@@ -30,7 +30,7 @@ let env: RulesTestEnvironment;
 
 const settings = {
   zeroBidScores: false,
-  cardsSequence: [1, 2, 3],
+  zeroBidPoints: 5,
   bidSumRule: 'free',
   lateJoinStartingScore: 0,
 };
@@ -273,6 +273,41 @@ describe('matches', () => {
     it('does not let a match start with hands already played', async () => {
       await assertFails(setDoc(doc(db(OWNER), 'matches/new'), { ...newMatch(), handsPlayed: 3 }));
     });
+
+    it.each([-20, 0, 20])('accepts %d points for a hit zero bid', async (zeroBidPoints) => {
+      await assertSucceeds(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          settings: { ...settings, zeroBidScores: true, zeroBidPoints },
+        }),
+      );
+    });
+
+    it.each([-25, 25, 7, 2.5])('refuses %d points for a hit zero bid', async (zeroBidPoints) => {
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          settings: { ...settings, zeroBidPoints },
+        }),
+      );
+    });
+
+    it('refuses settings without the zero bid points', async () => {
+      const { zeroBidPoints: _, ...withoutPoints } = settings;
+
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), { ...newMatch(), settings: withoutPoints }),
+      );
+    });
+
+    it('refuses a cards sequence, which matches no longer keep', async () => {
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          settings: { ...settings, cardsSequence: [1, 2, 3] },
+        }),
+      );
+    });
   });
 
   describe('self join', () => {
@@ -447,6 +482,32 @@ describe('matches', () => {
 
     it('does not let a player change the status, even by calling the database directly', async () => {
       await assertFails(updateDoc(doc(db(ALICE), 'matches/m1'), { status: 'closed' }));
+    });
+
+    describe('settings', () => {
+      const changed = { 'settings.bidSumRule': 'mustEqual' };
+
+      it('lets the owner change them before the first deal', async () => {
+        await updateMatch({ currentHandId: null, handsPlayed: 0 });
+
+        await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), changed));
+      });
+
+      it('does not let the owner change them while the first hand is in progress', async () => {
+        await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), changed));
+      });
+
+      it('does not let the owner change them once a hand was played', async () => {
+        await updateMatch({ currentHandId: null, handsPlayed: 1 });
+
+        await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), changed));
+      });
+
+      it('still lets the owner rename the match once a hand was played', async () => {
+        await updateMatch({ currentHandId: null, handsPlayed: 1 });
+
+        await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { name: 'Réveillon' }));
+      });
     });
 
     it('lets the owner add a guest', async () => {
@@ -704,6 +765,42 @@ describe('hands', () => {
       await assertSucceeds(batch.commit());
     });
 
+    describe('cards per hand', () => {
+      async function deal(cardsPerHand: number) {
+        await seed('awaiting', { closedAt: joinedAt });
+        await updateMatch({ currentHandId: null, handsPlayed: 1 });
+
+        const ownerDb = db(OWNER);
+        const batch = writeBatch(ownerDb);
+
+        batch.set(doc(ownerDb, 'matches/m1/hands/h1'), {
+          index: 1,
+          cardsPerHand,
+          leadPlayer: 'g2',
+          playerTurn: 'g2',
+          players: [ALICE, 'g2'],
+          entries: {
+            [ALICE]: { bid: null, tricksWon: null },
+            g2: { bid: null, tricksWon: null },
+          },
+          bidSum: 0,
+          createdAt: serverTimestamp(),
+          closedAt: null,
+        });
+        batch.update(doc(ownerDb, 'matches/m1'), { status: 'bidding', currentHandId: 'h1' });
+
+        return batch.commit();
+      }
+
+      it('lets the owner deal the whole deck between the players', async () => {
+        await assertSucceeds(deal(40));
+      });
+
+      it('does not let the owner deal more cards than the deck has', async () => {
+        await assertFails(deal(41));
+      });
+    });
+
     it('does not let the owner deal a hand while another one is open', async () => {
       await seed('bidding');
 
@@ -791,6 +888,22 @@ describe('hands', () => {
 
       batch.update(doc(ownerDb, 'matches/m1/hands/h0'), { closedAt: serverTimestamp() });
       batch.update(doc(ownerDb, 'matches/m1'), { status: 'awaiting', currentHandId: null });
+
+      await assertFails(batch.commit());
+    });
+
+    it('does not let the owner close the match in the write that closes the hand', async () => {
+      await seed('scoring');
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.update(doc(ownerDb, 'matches/m1/hands/h0'), { closedAt: serverTimestamp() });
+      batch.update(doc(ownerDb, 'matches/m1'), {
+        status: 'closed',
+        currentHandId: null,
+        handsPlayed: 1,
+      });
 
       await assertFails(batch.commit());
     });

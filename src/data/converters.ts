@@ -1,6 +1,6 @@
 import { type DocumentData, Timestamp } from 'firebase/firestore';
 
-import { defaultSettings } from '~/domain/settings';
+import { defaultSettings, isValidZeroBidPoints } from '~/domain/settings';
 import {
   BidSumRule,
   type Hand,
@@ -43,10 +43,10 @@ function toSettings(value: unknown): MatchSettings {
   return {
     zeroBidScores:
       typeof data.zeroBidScores === 'boolean' ? data.zeroBidScores : fallback.zeroBidScores,
-    autoSequence: data.autoSequence === true,
-    cardsSequence: Array.isArray(data.cardsSequence)
-      ? data.cardsSequence.filter(Number.isInteger)
-      : fallback.cardsSequence,
+    zeroBidPoints:
+      typeof data.zeroBidPoints === 'number' && isValidZeroBidPoints(data.zeroBidPoints)
+        ? data.zeroBidPoints
+        : fallback.zeroBidPoints,
     bidSumRule: rules.includes(data.bidSumRule as string)
       ? (data.bidSumRule as BidSumRule)
       : fallback.bidSumRule,

@@ -5,7 +5,7 @@ import { buildHand, buildPlayer, buildPlayers } from '~/test/factories';
 import { closedHands, scoreboard, scoreboardPlayers } from './scoreboard';
 
 const closedAt = new Date('2026-12-15T21:00:00Z');
-const settings = { zeroBidScores: false };
+const settings = { zeroBidScores: false, zeroBidPoints: 5 };
 
 describe('closedHands', () => {
   it('keeps closed hands in play order', () => {
@@ -72,7 +72,7 @@ describe('scoreboard', () => {
 
   describe('with zeroBidScores', () => {
     it('scores hit zero bids', () => {
-      const rows = scoreboard(players, hands, { zeroBidScores: true });
+      const rows = scoreboard(players, hands, { zeroBidScores: true, zeroBidPoints: 5 });
 
       expect(rows.find((row) => row.player.id === 'p2')?.totalScore).toBe(15);
     });

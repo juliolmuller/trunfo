@@ -48,7 +48,7 @@ export function buildMatch(overrides: { playerCount?: number } & Partial<Match> 
     createdBy: 'owner-uid',
     createdAt: EPOCH,
     status: MatchStatus.AWAITING,
-    settings: defaultSettings(players.length),
+    settings: defaultSettings(),
     players,
     memberIds: ['owner-uid'],
     currentHandId: null,

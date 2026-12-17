@@ -27,15 +27,12 @@ export type BidSumRule = (typeof BidSumRule)[keyof typeof BidSumRule];
 export type PlayerKind = 'guest' | 'user';
 
 export interface MatchSettings {
-  /**
-   * `true` while the cards sequence follows the number of players (`1, 2, …,
-   * ⌊80 / j⌋`) and is not fixed yet: until the match starts, `cardsSequence`
-   * holds the two-player sequence, and starting the match replaces it.
-   */
-  autoSequence: boolean;
   bidSumRule: BidSumRule;
-  cardsSequence: number[];
   lateJoinStartingScore: number;
+  /**
+   * The points for a hit zero bid, used when `zeroBidScores` is on.
+   */
+  zeroBidPoints: number;
   zeroBidScores: boolean;
 }
 
