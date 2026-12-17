@@ -103,4 +103,14 @@ describe('canReportOwnTricks', () => {
   it('does not let a player outside the hand report', () => {
     expect(canReportOwnTricks(match, buildHand({ players: ['g2'] }), 'u1')).toBe(false);
   });
+
+  it('does not let a player who left report', () => {
+    const left = buildMatch({
+      status: 'scoring',
+      players: [{ ...players[0]!, active: false }, players[1]!],
+      currentHandId: 'hand-0',
+    });
+
+    expect(canReportOwnTricks(left, buildHand({ players: ['u1', 'g2'] }), 'u1')).toBe(false);
+  });
 });

@@ -4,11 +4,12 @@ import { buildHand, buildMatch, buildPlayer, buildPlayers } from '~/test/factori
 
 import {
   activePlayers,
+  hasRoomForPlayer,
   isLastHandOfSequence,
   isLateJoin,
+  joiningScore,
   movePlayer,
   nextLeadPlayer,
-  nextSeat,
   playerOfUser,
   suggestedCardsPerHand,
 } from './players';
@@ -22,18 +23,6 @@ describe('activePlayers', () => {
     ];
 
     expect(activePlayers(players).map((player) => player.seat)).toEqual([2, 3]);
-  });
-});
-
-describe('nextSeat', () => {
-  it('returns one after the highest seat', () => {
-    expect(nextSeat(buildPlayers(3))).toBe(4);
-  });
-
-  describe('without players', () => {
-    it('returns the first seat', () => {
-      expect(nextSeat([])).toBe(1);
-    });
   });
 });
 
@@ -60,8 +49,38 @@ describe('isLateJoin', () => {
     expect(isLateJoin(0)).toBe(false);
   });
 
-  it('is true once a hand was dealt', () => {
+  it('is true once a hand was played', () => {
     expect(isLateJoin(1)).toBe(true);
+  });
+});
+
+describe('hasRoomForPlayer', () => {
+  it('is true while fewer than 20 players are at the table', () => {
+    expect(hasRoomForPlayer(buildMatch({ playerCount: 19 }))).toBe(true);
+  });
+
+  it('is false with 20 players at the table', () => {
+    expect(hasRoomForPlayer(buildMatch({ playerCount: 20 }))).toBe(false);
+  });
+
+  it('does not count players who left', () => {
+    const players = buildPlayers(20).map((player, index) =>
+      index === 0 ? { ...player, active: false } : player,
+    );
+
+    expect(hasRoomForPlayer(buildMatch({ players }))).toBe(true);
+  });
+});
+
+describe('joiningScore', () => {
+  const settings = { ...buildMatch().settings, lateJoinStartingScore: -10 };
+
+  it('is 0 before the first hand', () => {
+    expect(joiningScore(buildMatch({ handsPlayed: 0, settings }))).toBe(0);
+  });
+
+  it('is the late join starting score once a hand was played', () => {
+    expect(joiningScore(buildMatch({ handsPlayed: 2, settings }))).toBe(-10);
   });
 });
 

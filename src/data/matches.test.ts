@@ -1,0 +1,602 @@
+import type * as firestore from 'firebase/firestore';
+import { type DocumentData } from 'firebase/firestore';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { MatchStatus } from '~/domain/types';
+import { buildMatch, buildPlayer } from '~/test/factories';
+
+import {
+  addGuest,
+  cancelHand,
+  closeHand,
+  correctEntries,
+  givePlayerTurn,
+  InvalidRecordError,
+  joinMatch,
+  MatchFullError,
+  placeBid,
+  rejoinPlayer,
+  removePlayer,
+  reportTricks,
+  StaleHandError,
+  startHand,
+  startPlaying,
+  transferOwnership,
+} from './matches';
+
+/**
+ * A small in-memory Firestore: enough of `runTransaction`, `doc`, `getDocs` and
+ * the field sentinels for the operations, which read the match and hand again
+ * in a transaction before they write.
+ */
+const store = new Map<string, DocumentData>();
+
+const DELETE = { sentinel: 'delete' };
+const NOW = { sentinel: 'serverTimestamp' };
+
+let nextId = 0;
+
+vi.mock('./firebase', () => ({ db: {} }));
+
+vi.mock('firebase/firestore', async (importOriginal) => {
+  const original = await importOriginal<typeof firestore>();
+
+  return {
+    ...original,
+    doc: (_dbOrRef: unknown, ...path: string[]) => {
+      const parent = (_dbOrRef as { path?: string }).path;
+      const full = path.length > 0 ? path.join('/') : `${parent}/new-${(nextId += 1)}`;
+
+      return { id: full.split('/').at(-1), path: full };
+    },
+    collection: (_db: unknown, ...path: string[]) => ({ path: path.join('/') }),
+    query: (ref: { path: string }, ...constraints: unknown[]) => ({ path: ref.path, constraints }),
+    where: (field: string, _op: string, value: unknown) => ({ field, value }),
+    limit: () => null,
+    getDocs: (queried: {
+      constraints: Array<{ field: string; value: unknown } | null>;
+      path: string;
+    }) => {
+      const docs = [...store.entries()].filter(([path, data]) => {
+        const inCollection =
+          path.startsWith(`${queried.path}/`) && !path.slice(queried.path.length + 1).includes('/');
+
+        return (
+          inCollection
+          && queried.constraints.every(
+            (constraint) =>
+              !constraint || (data[constraint.field] as unknown[]).includes(constraint.value),
+          )
+        );
+      });
+
+      return Promise.resolve({ empty: docs.length === 0, docs });
+    },
+    deleteField: () => DELETE,
+    serverTimestamp: () => NOW,
+    increment: (by: number) => ({ sentinel: 'increment', by }),
+    arrayRemove: (...values: unknown[]) => ({ sentinel: 'arrayRemove', values }),
+    arrayUnion: (...values: unknown[]) => ({ sentinel: 'arrayUnion', values }),
+    runTransaction: async (
+      _db: unknown,
+      run: (transaction: unknown) => Promise<unknown>,
+    ): Promise<unknown> => {
+      const writes: Array<[string, DocumentData | null, 'delete' | 'set' | 'update']> = [];
+      const result = await run({
+        get: (ref: { id: string; path: string }) =>
+          Promise.resolve({
+            id: ref.id,
+            exists: () => store.has(ref.path),
+            data: () => structuredClone(store.get(ref.path)),
+          }),
+        set: (ref: { path: string }, data: DocumentData) => writes.push([ref.path, data, 'set']),
+        update: (ref: { path: string }, changes: DocumentData) =>
+          writes.push([ref.path, changes, 'update']),
+        delete: (ref: { path: string }) => writes.push([ref.path, null, 'delete']),
+      });
+
+      for (const [path, changes, kind] of writes) {
+        if (kind === 'delete') {
+          store.delete(path);
+        } else if (kind === 'set') {
+          store.set(path, structuredClone(changes ?? {}));
+        } else {
+          store.set(path, applyChanges(store.get(path) ?? {}, changes ?? {}));
+        }
+      }
+
+      return result;
+    },
+  };
+});
+
+/**
+ * Applies an update with dotted field paths and the sentinels above.
+ */
+function applyChanges(data: DocumentData, changes: DocumentData): DocumentData {
+  const next = structuredClone(data);
+
+  for (const [path, value] of Object.entries(changes)) {
+    const keys = path.split('.');
+    const last = keys.pop() ?? '';
+    let target = next;
+
+    for (const key of keys) {
+      target = target[key] as DocumentData;
+    }
+
+    if (value === DELETE) {
+      delete target[last];
+    } else if (value?.sentinel === 'increment') {
+      target[last] = Number(target[last] ?? 0) + Number(value.by);
+    } else if (value?.sentinel === 'arrayRemove') {
+      target[last] = (target[last] as unknown[]).filter((item) => !value.values.includes(item));
+    } else if (value?.sentinel === 'arrayUnion') {
+      const items = (target[last] ?? []) as unknown[];
+
+      target[last] = [...items, ...value.values.filter((item: unknown) => !items.includes(item))];
+    } else {
+      target[last] = value;
+    }
+  }
+
+  return next;
+}
+
+function playerDoc(seat: number): DocumentData {
+  return {
+    kind: 'guest',
+    name: `Player ${seat}`,
+    userId: null,
+    photoURL: null,
+    seat,
+    startingScore: 0,
+    joinedAt: null,
+  };
+}
+
+function handDoc(overrides: DocumentData = {}): DocumentData {
+  return {
+    index: 0,
+    cardsPerHand: 3,
+    leadPlayer: 'p1',
+    playerTurn: 'p1',
+    players: ['p1', 'p2'],
+    entries: { p1: { bid: null, tricksWon: null }, p2: { bid: null, tricksWon: null } },
+    bidSum: 0,
+    createdAt: null,
+    closedAt: null,
+    ...overrides,
+  };
+}
+
+function storedHand(): DocumentData {
+  return store.get('matches/match-1/hands/h0') ?? {};
+}
+
+function storedMatch(): DocumentData {
+  return store.get('matches/match-1') ?? {};
+}
+
+/**
+ * Fills the table of `match-1` with 20 players, `p4` to `p23`, and keeps `p3`,
+ * who left.
+ */
+function seatTwenty(): void {
+  const players: Record<string, DocumentData> = { p3: playerDoc(3) };
+  const activePlayerIds: string[] = [];
+
+  for (let seat = 4; seat < 24; seat += 1) {
+    players[`p${seat}`] = playerDoc(seat);
+    activePlayerIds.push(`p${seat}`);
+  }
+
+  store.set('matches/match-1', { ...storedMatch(), players, activePlayerIds, lastSeat: 23 });
+}
+
+describe('player operations', () => {
+  beforeEach(() => {
+    store.clear();
+    store.set('matches/match-1', {
+      owner: 'owner-uid',
+      players: { p1: playerDoc(1), p2: playerDoc(2), p3: playerDoc(3) },
+      memberIds: ['owner-uid'],
+      activePlayerIds: ['p1', 'p2'],
+      lastSeat: 3,
+    });
+  });
+
+  describe('removePlayer', () => {
+    const match = buildMatch();
+    const player = buildPlayer({ id: 'p1', seat: 1 });
+
+    describe('when the player was dealt into a hand', () => {
+      beforeEach(() => {
+        store.set('matches/match-1/hands/h0', handDoc({ closedAt: new Date() }));
+      });
+
+      it('keeps the record, marked as having left, and counts them once', async () => {
+        await removePlayer(match, player);
+
+        expect(storedMatch().players.p1).toBeDefined();
+        expect(storedMatch().activePlayerIds).not.toContain('p1');
+        expect(storedMatch().activePlayerIds).toHaveLength(1);
+      });
+
+      it('counts the same player once when two removals use the same old snapshot', async () => {
+        await removePlayer(match, player);
+        await removePlayer(match, player);
+
+        expect(storedMatch().activePlayerIds).toHaveLength(1);
+      });
+    });
+
+    describe('when the player was never dealt in', () => {
+      it('deletes the record and counts them once, however many removals', async () => {
+        await removePlayer(match, player);
+        await removePlayer(match, player);
+
+        expect(storedMatch().players.p1).toBeUndefined();
+        expect(storedMatch().activePlayerIds).toHaveLength(1);
+      });
+
+      it('does not count a player who had already left', async () => {
+        await removePlayer(match, buildPlayer({ id: 'p3', seat: 3 }));
+
+        expect(storedMatch().players.p3).toBeUndefined();
+        expect(storedMatch().activePlayerIds).toHaveLength(2);
+      });
+
+      it('keeps the record while a hand is in progress', async () => {
+        store.set('matches/match-1', { ...storedMatch(), currentHandId: 'h9' });
+
+        await removePlayer(match, player);
+
+        expect(storedMatch().players.p1).toBeDefined();
+        expect(storedMatch().activePlayerIds).not.toContain('p1');
+      });
+
+      it('keeps the record when a hand was closed after the hands were read', async () => {
+        store.set('matches/match-1', { ...storedMatch(), handsPlayed: 1, currentHandId: null });
+
+        await removePlayer(match, player);
+
+        expect(storedMatch().players.p1).toBeDefined();
+        expect(storedMatch().activePlayerIds).not.toContain('p1');
+      });
+    });
+  });
+
+  describe('joinMatch', () => {
+    const user = { id: 'u9', name: 'Ana', photoURL: null };
+
+    it('seats the user after the last seat and counts them', async () => {
+      await joinMatch(buildMatch({ id: 'match-1' }), user);
+
+      expect(storedMatch().players.u9.seat).toBe(4);
+      expect(storedMatch().lastSeat).toBe(4);
+      expect(storedMatch().activePlayerIds).toHaveLength(3);
+      expect(storedMatch().memberIds).toContain('u9');
+    });
+
+    it('changes nothing when the user already joined', async () => {
+      await joinMatch(buildMatch({ id: 'match-1' }), user);
+      await joinMatch(buildMatch({ id: 'match-1' }), user);
+
+      expect(storedMatch().players.u9.seat).toBe(4);
+      expect(storedMatch().activePlayerIds).toHaveLength(3);
+    });
+
+    it('cuts a long account name to the longest name the rules accept', async () => {
+      await joinMatch(buildMatch({ id: 'match-1' }), { ...user, name: 'A'.repeat(50) });
+
+      expect(storedMatch().players.u9.name).toBe('A'.repeat(40));
+    });
+
+    it('refuses a 21st player', async () => {
+      seatTwenty();
+
+      await expect(joinMatch(buildMatch({ id: 'match-1' }), user)).rejects.toThrow(MatchFullError);
+      expect(storedMatch().players.u9).toBeUndefined();
+    });
+  });
+
+  describe('addGuest', () => {
+    it('seats each guest in a new seat', async () => {
+      await addGuest(buildMatch({ id: 'match-1' }), ' Bia ', 0);
+      await addGuest(buildMatch({ id: 'match-1' }), 'Caio', 0);
+
+      const seats = Object.values(storedMatch().players as Record<string, DocumentData>)
+        .map((stored) => stored.seat as number)
+        .sort((first, second) => first - second);
+
+      expect(seats).toEqual([1, 2, 3, 4, 5]);
+      expect(storedMatch().activePlayerIds).toHaveLength(4);
+    });
+  });
+
+  describe('transferOwnership', () => {
+    it('takes a former owner who does not play off the members', async () => {
+      store.set('matches/match-1', { ...storedMatch(), memberIds: ['owner-uid', 'u2'] });
+
+      await transferOwnership('match-1', 'u2');
+
+      expect(storedMatch().owner).toBe('u2');
+      expect(storedMatch().memberIds).toEqual(['u2']);
+    });
+
+    it('keeps a former owner who plays among the members', async () => {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        players: {
+          ...storedMatch().players,
+          'owner-uid': { ...playerDoc(4), kind: 'user', userId: 'owner-uid' },
+        },
+        memberIds: ['owner-uid', 'u2'],
+      });
+
+      await transferOwnership('match-1', 'u2');
+
+      expect(storedMatch().memberIds).toEqual(['owner-uid', 'u2']);
+    });
+  });
+
+  describe('rejoinPlayer', () => {
+    it('brings back a player who left and counts them', async () => {
+      await rejoinPlayer('match-1', 'p3');
+
+      expect(storedMatch().activePlayerIds).toContain('p3');
+      expect(storedMatch().activePlayerIds).toHaveLength(3);
+    });
+
+    it('counts a player brought back twice only once', async () => {
+      await rejoinPlayer('match-1', 'p3');
+      await rejoinPlayer('match-1', 'p3');
+
+      expect(storedMatch().activePlayerIds).toHaveLength(3);
+    });
+
+    it('refuses to bring back a player to a table of 20', async () => {
+      seatTwenty();
+
+      await expect(rejoinPlayer('match-1', 'p3')).rejects.toThrow(MatchFullError);
+      expect(storedMatch().activePlayerIds).not.toContain('p3');
+    });
+  });
+});
+
+describe('hand operations', () => {
+  beforeEach(() => {
+    store.clear();
+    store.set('matches/match-1', {
+      owner: 'owner-uid',
+      status: 'bidding',
+      settings: {
+        zeroBidScores: false,
+        cardsSequence: [3],
+        bidSumRule: 'mustNotEqual',
+        lateJoinStartingScore: 0,
+      },
+      players: { p1: playerDoc(1), p2: playerDoc(2) },
+      memberIds: ['owner-uid'],
+      currentHandId: 'h0',
+      handsPlayed: 0,
+      activePlayerIds: ['p1', 'p2'],
+      lastSeat: 2,
+    });
+    store.set('matches/match-1/hands/h0', handDoc());
+  });
+
+  describe('startHand', () => {
+    const newHand = { index: 1, cardsPerHand: 2, leadPlayer: 'p2', players: ['p1', 'p2'] };
+
+    function betweenHands(): void {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        status: 'awaiting',
+        currentHandId: null,
+        handsPlayed: 1,
+      });
+    }
+
+    it('refuses to deal while a hand is in progress', async () => {
+      await expect(startHand('match-1', newHand)).rejects.toThrow(StaleHandError);
+    });
+
+    it('deals a hand with no bids, points the match at it and opens the bidding', async () => {
+      betweenHands();
+
+      await startHand('match-1', newHand);
+
+      const handId = storedMatch().currentHandId as string;
+      const dealt = store.get(`matches/match-1/hands/${handId}`) ?? {};
+
+      expect(storedMatch().status).toBe('bidding');
+      expect(dealt.bidSum).toBe(0);
+      expect(dealt.playerTurn).toBe('p2');
+    });
+
+    it('refuses a late deal of a hand already played', async () => {
+      betweenHands();
+
+      await expect(startHand('match-1', { ...newHand, index: 0 })).rejects.toThrow(StaleHandError);
+    });
+
+    it('refuses a deal prepared before the players at the table changed', async () => {
+      betweenHands();
+      store.set('matches/match-1', { ...storedMatch(), activePlayerIds: ['p1'] });
+
+      await expect(startHand('match-1', newHand)).rejects.toThrow(StaleHandError);
+    });
+  });
+
+  describe('placeBid', () => {
+    it('records the bid, adds it to the bid sum and passes the turn on', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+
+      expect(storedHand().entries.p1.bid).toBe(2);
+      expect(storedHand().bidSum).toBe(2);
+      expect(storedHand().playerTurn).toBe('p2');
+    });
+
+    it('refuses a bid out of range', async () => {
+      await expect(placeBid('match-1', 'h0', 'p1', 4)).rejects.toThrow(InvalidRecordError);
+      await expect(placeBid('match-1', 'h0', 'p1', 1.5)).rejects.toThrow(InvalidRecordError);
+    });
+
+    it('refuses a last bid that breaks the bid sum rule', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+
+      await expect(placeBid('match-1', 'h0', 'p2', 1)).rejects.toThrow(InvalidRecordError);
+      expect(storedHand().entries.p2.bid).toBeNull();
+    });
+
+    it('ends the bidding turn after the last bid', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+      await placeBid('match-1', 'h0', 'p2', 0);
+
+      expect(storedHand().playerTurn).toBeNull();
+      expect(storedHand().bidSum).toBe(2);
+    });
+
+    it('refuses a bid once the bidding is over', async () => {
+      store.set('matches/match-1', { ...storedMatch(), status: 'playing' });
+
+      await expect(placeBid('match-1', 'h0', 'p1', 1)).rejects.toThrow(StaleHandError);
+    });
+
+    it('refuses a bid on a hand that is no longer the current one', async () => {
+      store.set('matches/match-1', { ...storedMatch(), currentHandId: 'h1' });
+
+      await expect(placeBid('match-1', 'h0', 'p1', 1)).rejects.toThrow(StaleHandError);
+    });
+  });
+
+  describe('startPlaying', () => {
+    it('refuses while bids are missing', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+
+      await expect(startPlaying('match-1', 'h0')).rejects.toThrow(StaleHandError);
+      expect(storedMatch().status).toBe('bidding');
+    });
+
+    it('refuses once the hand has moved on from bidding', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+      await placeBid('match-1', 'h0', 'p2', 0);
+      store.set('matches/match-1', { ...storedMatch(), status: 'scoring' });
+
+      await expect(startPlaying('match-1', 'h0')).rejects.toThrow(StaleHandError);
+      expect(storedMatch().status).toBe('scoring');
+    });
+
+    it('moves on to playing once the bids are complete and follow the rule', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+      await placeBid('match-1', 'h0', 'p2', 0);
+      await startPlaying('match-1', 'h0');
+
+      expect(storedMatch().status).toBe('playing');
+    });
+  });
+
+  describe('givePlayerTurn', () => {
+    it('clears the bid of the player and takes it off the bid sum', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+      await givePlayerTurn('match-1', 'h0', 'p1');
+
+      expect(storedHand().entries.p1.bid).toBeNull();
+      expect(storedHand().bidSum).toBe(0);
+      expect(storedHand().playerTurn).toBe('p1');
+    });
+
+    it('leaves the bids alone once play started', async () => {
+      await placeBid('match-1', 'h0', 'p1', 2);
+      store.set('matches/match-1', { ...storedMatch(), status: 'playing' });
+
+      await expect(givePlayerTurn('match-1', 'h0', 'p1')).rejects.toThrow(StaleHandError);
+      expect(storedHand().entries.p1.bid).toBe(2);
+    });
+  });
+
+  describe('reportTricks', () => {
+    it('records the tricks won', async () => {
+      await reportTricks('match-1', 'h0', 'p1', 2);
+
+      expect(storedHand().entries.p1.tricksWon).toBe(2);
+    });
+
+    it('refuses a result out of range', async () => {
+      await expect(reportTricks('match-1', 'h0', 'p1', 4)).rejects.toThrow(InvalidRecordError);
+    });
+  });
+
+  describe('closeHand', () => {
+    it('refuses while bids are missing, even with the tricks adding up', async () => {
+      store.set(
+        'matches/match-1/hands/h0',
+        handDoc({ entries: { p1: { bid: 1, tricksWon: 2 }, p2: { bid: null, tricksWon: 1 } } }),
+      );
+
+      await expect(closeHand('match-1', 'h0', MatchStatus.AWAITING)).rejects.toThrow(
+        StaleHandError,
+      );
+    });
+
+    it('closes a complete hand, clears the pointer and counts the hand', async () => {
+      store.set(
+        'matches/match-1/hands/h0',
+        handDoc({ entries: { p1: { bid: 1, tricksWon: 2 }, p2: { bid: 1, tricksWon: 1 } } }),
+      );
+
+      await closeHand('match-1', 'h0', MatchStatus.AWAITING);
+
+      expect(storedHand().closedAt).toBe(NOW);
+      expect(storedMatch().currentHandId).toBeNull();
+      expect(storedMatch().handsPlayed).toBe(1);
+    });
+  });
+
+  describe('cancelHand', () => {
+    it('discards the current hand and clears the pointer', async () => {
+      await cancelHand('match-1', 'h0');
+
+      expect(store.has('matches/match-1/hands/h0')).toBe(false);
+      expect(storedMatch().currentHandId).toBeNull();
+    });
+  });
+
+  describe('correctEntries', () => {
+    beforeEach(() => {
+      store.set(
+        'matches/match-1/hands/h0',
+        handDoc({
+          entries: { p1: { bid: 1, tricksWon: 2 }, p2: { bid: 1, tricksWon: 1 } },
+          bidSum: 2,
+          closedAt: new Date(),
+        }),
+      );
+    });
+
+    it('saves a correction that keeps a closed hand adding up, and its bid sum', async () => {
+      await correctEntries('match-1', 'h0', {
+        p1: { bid: 2, tricksWon: 1 },
+        p2: { bid: 0, tricksWon: 2 },
+      });
+
+      expect(storedHand().entries.p1).toEqual({ bid: 2, tricksWon: 1 });
+      expect(storedHand().bidSum).toBe(2);
+    });
+
+    it('refuses a correction that breaks a closed hand', async () => {
+      await expect(
+        correctEntries('match-1', 'h0', { p1: { bid: 1, tricksWon: 0 } }),
+      ).rejects.toThrow(InvalidRecordError);
+      expect(storedHand().entries.p1.tricksWon).toBe(2);
+    });
+
+    it('refuses a record out of range', async () => {
+      await expect(
+        correctEntries('match-1', 'h0', { p1: { bid: 9, tricksWon: 2 } }),
+      ).rejects.toThrow(InvalidRecordError);
+    });
+  });
+});

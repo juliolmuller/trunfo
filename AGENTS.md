@@ -39,9 +39,11 @@ The project uses [Bun](https://bun.sh). The Node.js version is pinned in [`.nvmr
 |---|---|
 | `bun install` | Installs dependencies and the Git hooks. |
 | `bun run dev` | Starts the Firebase emulators (Auth and Firestore, UI on port 4000) and the development server on port 8080. Data is kept in `.emulator-data/` between runs. |
+| `bun run emulators` | Starts only the emulators. |
 | `bun run dev:prod` | Starts the development server against the real Firebase project in `.env.local`. |
 | `bun run build` | Type-checks and builds for production. |
-| `bun run lint` | Lints and auto-fixes the code. |
+| `bun run lint` / `bun run lint:check` | Lints the code, with or without auto-fixing. |
+| `bun run typecheck` | Type-checks the code. |
 | `bun run test` | Runs the unit tests. |
 | `bun run test:rules` | Runs the Firestore security rules tests against the emulator. |
 | `bun run test:e2e` | Builds the app for the emulators and runs the end-to-end tests in Chromium. |

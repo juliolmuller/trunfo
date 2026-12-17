@@ -58,7 +58,17 @@ export interface Match {
   createdAt: Date;
   createdBy: string;
   currentHandId: null | string;
+  /**
+   * How many hands were closed. A player who joins once it is above 0 is a late
+   * joiner.
+   */
+  handsPlayed: number;
   id: string;
+  /**
+   * The highest seat ever given. The next player to join takes the seat after
+   * it, so two players never share a seat.
+   */
+  lastSeat: number;
   /**
    * The user ids of the owner and of every `user` player.
    */

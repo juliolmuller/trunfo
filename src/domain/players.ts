@@ -1,3 +1,4 @@
+import { MAX_PLAYERS } from './settings';
 import { type Hand, type Match, type MatchPlayer } from './types';
 
 /**
@@ -9,8 +10,12 @@ export function activePlayers(players: readonly MatchPlayer[]): MatchPlayer[] {
     .sort((first, second) => first.seat - second.seat);
 }
 
-export function nextSeat(players: readonly MatchPlayer[]): number {
-  return players.reduce((highest, player) => Math.max(highest, player.seat), 0) + 1;
+/**
+ * Whether one more player can sit at the table: at most `MAX_PLAYERS` are
+ * active. Players who left don't count.
+ */
+export function hasRoomForPlayer(match: Pick<Match, 'players'>): boolean {
+  return activePlayers(match.players).length < MAX_PLAYERS;
 }
 
 /**
@@ -29,10 +34,18 @@ export function playerOfUser(
 
 /**
  * Whether a player joining now is a late joiner: the first hand has already
- * been dealt.
+ * been played.
  */
-export function isLateJoin(handsDealt: number): boolean {
-  return handsDealt > 0;
+export function isLateJoin(handsPlayed: number): boolean {
+  return handsPlayed > 0;
+}
+
+/**
+ * The score a player joining now starts with: 0, or `lateJoinStartingScore`
+ * once a hand was played.
+ */
+export function joiningScore(match: Pick<Match, 'handsPlayed' | 'settings'>): number {
+  return isLateJoin(match.handsPlayed) ? match.settings.lateJoinStartingScore : 0;
 }
 
 /**

@@ -35,13 +35,14 @@ A change is done only when every gate passes. Gates are deterministic: they pass
 | --------------------- | ---------------------------------------- | ----------------------- |
 | Commit message format | commitlint                               | every commit (Git hook) |
 | Lint of staged files  | ESLint via lint-staged                   | every commit (Git hook) |
-| Type check            | `tsc`                                    | every push (Git hook)   |
+| Type check            | `bun run typecheck`                      | every push (Git hook), `verify.sh`, CI |
 | Lint                  | `bun run lint:check` (or `bun run lint`) | `verify.sh`, CI         |
 | Unit tests            | `bun run test`                           | `verify.sh`, CI         |
-| End-to-end tests      | `bun run test:e2e`                       | `verify.sh`, CI         |
-| Production build      | `bun run build`                          | `verify.sh`, CI         |
+| Security rules tests  | `bun run test:rules` (needs Java)        | `verify.sh`, CI         |
+| End-to-end tests      | `bun run test:e2e`                       | `verify.sh`             |
+| Production build      | `bun run build`                          | `verify.sh`             |
 
-[`.agents/gates/verify.sh`](../gates/verify.sh) runs all the repository-wide gates in order and stops at the first failure. It runs each package script only if it exists, so it keeps working while the test setup is being added. Run it before opening or updating a pull request.
+[`.agents/gates/verify.sh`](../gates/verify.sh) runs all the repository-wide gates in order and stops at the first failure. It runs each package script only if it exists, so it keeps working while the test setup is being added. CI runs the same gates except the end-to-end tests and the build, which join it once the app shell is in place. Run it before opening or updating a pull request.
 
 Rules:
 
