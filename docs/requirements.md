@@ -21,7 +21,7 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 
 The scoreboard is public so that anyone at the table can audit the match, even without an account.
 
-A match is reached only by its link. The app lists only the matches the user owns or takes part in, and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but no one can list matches other than their own.
+A match is reached only by its link. The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but no one can list matches other than their own.
 
 ## Match owner
 
@@ -119,7 +119,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - `playerTurn` is not used.
 - The owner can close the hand only when every player has reported and the reported tricks add up to the number of tricks in the hand: `Σg = r`.
 - If they don't add up, the app blocks closing the hand. The table sorts out offline who reported the wrong number, and the owner corrects it.
-- When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`, or to `CLOSED` if it was the last hand.
+- When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`. There is no last hand: only the owner closes the match ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Locking submitted values
 
