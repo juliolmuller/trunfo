@@ -336,21 +336,63 @@ service cloud.firestore {
             && after[field] <= resource.data.cardsPerHand;
         }
 
+        // Under `mustEqual`, the bid may fill in the bids left that are forced
+        // (docs/decisions.md#d13-answers-to-open-questions): 0 for everyone left
+        // once the bids reach the tricks, or `r − Σa` for the one player left.
+        // The rules have no loops, so the entries are counted instead of checked
+        // one by one: every entry that was empty (no bid, no tricks) is filled
+        // now, those are exactly the ones this write changed, and each of them
+        // but the bidder's own now holds the forced bid. More than one fill only
+        // when it is 0, so `bidSum` grows by `forced` per fill and still adds up.
+        function fillsForcedBids(fills, forced, own) {
+          let before = resource.data.entries.values();
+          let after = request.resource.data.entries.values();
+          let empty = {'bid': null, 'tricksWon': null};
+          let filled = {'bid': forced, 'tricksWon': null};
+          return parentMatch().settings.bidSumRule == 'mustEqual'
+            && forced >= 0
+            && (forced == 0 || fills.size() == 1)
+            && fills.hasOnly(resource.data.players)
+            && !after.hasAny([empty])
+            && before.size() - before.removeAll([empty]).size() == fills.size() + 1
+            && (after.size() - after.removeAll([filled]).size())
+              - (before.size() - before.removeAll([filled]).size())
+              == fills.size() + (own == forced ? 1 : 0);
+        }
+
+        // Only this player's bid changed in their own entry, from missing to a
+        // bid from 0 to the tricks.
+        function ownBidPlaced() {
+          let before = resource.data.entries[uid()];
+          let after = request.resource.data.entries[uid()];
+          return after.keys().hasOnly(['bid', 'tricksWon'])
+            && after.tricksWon == before.tricksWon
+            && before.bid == null
+            && after.bid is int
+            && after.bid >= 0
+            && after.bid <= resource.data.cardsPerHand;
+        }
+
         // A user player places their own bid on their turn, adds it to `bidSum`, and
         // passes the turn to the next player round the table who has not bid yet, or
-        // to nobody once every player has bid.
+        // to nobody once every player has bid. Under `mustEqual` the same write may
+        // fill in the forced bids left (fillsForcedBids).
         function isOwnBid() {
           let next = request.resource.data.playerTurn;
           let players = resource.data.players;
+          let fills = request.resource.data.entries.diff(resource.data.entries).affectedKeys().difference([uid()].toSet());
+          let forced = resource.data.cardsPerHand - resource.data.bidSum - request.resource.data.entries[uid()].bid;
           return signedIn()
             && parentMatch().status == 'bidding'
             && isCurrentHand()
             && isActiveUserPlayer()
             && resource.data.playerTurn == uid()
             && changedKeys().hasOnly(['entries', 'playerTurn', 'bidSum'])
-            && onlyOwnEntryField('bid', 'tricksWon')
-            && request.resource.data.bidSum == resource.data.bidSum + request.resource.data.entries[uid()].bid
-            && next == nextToBid(players, request.resource.data.entries, players.size(), seatOf(players, players.size(), uid()))
+            && ownBidPlaced()
+            && request.resource.data.bidSum == resource.data.bidSum + request.resource.data.entries[uid()].bid + forced * fills.size()
+            && (fills.size() == 0
+              ? next == nextToBid(players, request.resource.data.entries, players.size(), seatOf(players, players.size(), uid()))
+              : next == null && fillsForcedBids(fills, forced, request.resource.data.entries[uid()].bid))
             && bidSumRuleHolds(request.resource.data, parentMatch().settings.bidSumRule, next == null);
         }
 

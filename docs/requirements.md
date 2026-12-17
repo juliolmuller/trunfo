@@ -2,7 +2,7 @@
 
 This document describes what the app should do, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
 
-> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them except the public list of match events and part of the answers settled in [D13](./decisions.md#d13-answers-to-open-questions): the `mustEqual` bid limits, removing players and ownership transfer offers are still to come. The app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
+> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them except the public list of match events and part of the answers settled in [D13](./decisions.md#d13-answers-to-open-questions): removing players and ownership transfer offers are still to come. The app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
 
 ## Purpose
 
@@ -106,6 +106,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - Only the player whose turn it is can submit a bid. The app unlocks the bid control for that player alone.
 - After a player submits, the turn passes to the next player in table order who has not bid yet, skipping bids already submitted. When every player has bid, `playerTurn` is cleared.
 - The owner can set `playerTurn` to any player at any time, and can record a bid for any player.
+- Under `mustEqual`, the bids that can only take one value are filled in by the app in the same write as the bid that forces them: `0` for everyone left once the bids reach `r`, and `r − Σa` for the last player, who is never asked ([D13](./decisions.md#d13-answers-to-open-questions)).
 - The match can move to `PLAYING` only when every player has a bid and the bids follow the match's [bid sum rule](./rules.md#bid-sum-rule).
 
 ### Playing

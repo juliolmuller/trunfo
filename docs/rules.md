@@ -95,7 +95,7 @@ The owner picks the number of cards of each hand as they deal it. The app sugges
 Let `Σa` be the sum of all bids in a hand. The three options are mutually exclusive:
 
 - **`free`** (default): no restriction on `Σa`. Each bid only has to be between `0` and `r`.
-- **`mustEqual`**: the sum of bids must equal the number of tricks, `Σa = r`. Bids can never add up to more than `r`, and the last player to bid is forced to bid the difference, `r − Σa` of the previous bids.
+- **`mustEqual`**: the sum of bids must equal the number of tricks, `Σa = r`. Bids can never add up to more than `r`, and the last player to bid is forced to bid the difference, `r − Σa` of the previous bids. Once the bids reach `r`, everyone still to bid is forced to bid `0`. The app fills in forced bids by itself ([D13](./decisions.md#d13-answers-to-open-questions)).
 - **`mustNotEqual`**: the sum of bids must **not** equal the number of tricks, `Σa ≠ r`. It must end up above or below `r`, so the last player to bid cannot pick the value that would make the sum equal `r`.
 
 ### Late joiners

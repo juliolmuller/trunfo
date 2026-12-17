@@ -23,6 +23,7 @@ import {
   allowedBids,
   bidsProblem,
   bidSum,
+  forcedBids,
   isValidBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
@@ -627,8 +628,10 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
 /**
  * Records a bid. When it is the bid of the player whose turn it is, it must
  * follow the bid sum rule and the turn passes on in the same write; otherwise
- * (the owner recording out of turn) the turn stays where it is. The hand's
- * `bidSum`, which the security rules check, is updated with it.
+ * (the owner recording out of turn) the turn stays where it is. Under
+ * `mustEqual`, the bids left that are forced (`forcedBids`) are filled in by
+ * the same write, which ends the bidding. The hand's `bidSum`, which the
+ * security rules check, is updated with it.
  */
 export async function placeBid(
   matchId: string,
@@ -654,17 +657,28 @@ export async function placeBid(
     }
 
     const entry = hand.entries[playerId];
-    const updated = {
+    const placed = {
       ...hand,
       entries: { ...hand.entries, [playerId]: { bid, tricksWon: entry?.tricksWon ?? null } },
     };
-    const changes: DocumentData = {
-      [`entries.${playerId}.bid`]: bid,
-      bidSum: bidSum(updated),
-    };
+    // Under `mustEqual`, the bids left that can only take one value are filled
+    // in with this one, so those players aren't asked.
+    const forced = forcedBids(placed, match.settings);
+    const updated = { ...placed, entries: { ...placed.entries } };
+    const changes: DocumentData = { [`entries.${playerId}.bid`]: bid };
 
-    if (inTurn) {
-      changes.playerTurn = nextPlayerTurn(updated, playerId);
+    for (const [forcedId, forcedBid] of Object.entries(forced)) {
+      updated.entries[forcedId] = {
+        bid: forcedBid,
+        tricksWon: updated.entries[forcedId]?.tricksWon ?? null,
+      };
+      changes[`entries.${forcedId}.bid`] = forcedBid;
+    }
+
+    changes.bidSum = bidSum(updated);
+
+    if (inTurn || Object.keys(forced).length > 0) {
+      changes.playerTurn = allBidsPlaced(updated) ? null : nextPlayerTurn(updated, playerId);
     }
 
     transaction.update(handRef(matchId, handId), changes);
