@@ -82,7 +82,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
                   size="large"
                   loading={pending}
                   onClick={() =>
-                    run(() => joinMatch(match, user, view.hands.length), {
+                    run(() => joinMatch(match, user), {
                       error: t('players.joinError'),
                     })
                   }

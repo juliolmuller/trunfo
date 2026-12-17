@@ -224,9 +224,7 @@ function PlayerActions({
         pending={pending}
         onClose={() => setRemoving(false)}
         onConfirm={() =>
-          run(() => removePlayer(view.match, player, wasDealtIn)).then(
-            (ok) => ok && setRemoving(false),
-          )
+          run(() => removePlayer(view.match, player)).then((ok) => ok && setRemoving(false))
         }
       />
     </Stack>
