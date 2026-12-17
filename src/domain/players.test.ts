@@ -5,13 +5,11 @@ import { buildHand, buildMatch, buildPlayer, buildPlayers } from '~/test/factori
 import {
   activePlayers,
   hasRoomForPlayer,
-  isLastHandOfSequence,
   isLateJoin,
   joiningScore,
   movePlayer,
   nextLeadPlayer,
   playerOfUser,
-  suggestedCardsPerHand,
 } from './players';
 import { type MatchPlayer } from './types';
 
@@ -160,29 +158,5 @@ describe('nextLeadPlayer', () => {
     it('returns null', () => {
       expect(nextLeadPlayer([], null)).toBeNull();
     });
-  });
-});
-
-describe('suggestedCardsPerHand', () => {
-  it('follows the cards sequence', () => {
-    expect(suggestedCardsPerHand([1, 2, 3], 1, 10)).toBe(2);
-  });
-
-  it('repeats the last value after the sequence ends', () => {
-    expect(suggestedCardsPerHand([1, 2, 3], 7, 10)).toBe(3);
-  });
-
-  it('never exceeds the maximum for the players at the table', () => {
-    expect(suggestedCardsPerHand([1, 9], 1, 8)).toBe(8);
-  });
-});
-
-describe('isLastHandOfSequence', () => {
-  it('is true for the last value of the sequence', () => {
-    expect(isLastHandOfSequence([1, 2, 3], 2)).toBe(true);
-  });
-
-  it('is false before it', () => {
-    expect(isLastHandOfSequence([1, 2, 3], 1)).toBe(false);
   });
 });

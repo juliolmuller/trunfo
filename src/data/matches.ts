@@ -29,11 +29,11 @@ import {
 import { activePlayers, hasRoomForPlayer, joiningScore } from '~/domain/players';
 import { isValidTricks, scoringProblem } from '~/domain/reporting';
 import {
+  areSettingsLocked,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   maxCardsPerHand,
   MIN_PLAYERS,
-  resolveSequence,
 } from '~/domain/settings';
 import {
   type Hand,
@@ -393,10 +393,10 @@ export async function saveSeats(matchId: string, players: readonly MatchPlayer[]
 }
 
 /**
- * Saves the match name and settings. An automatic cards sequence only stands
- * while players are joining: once the match has started, it is fixed for the
- * players at the table as read in the transaction, so a save sent before the
- * start and landing after it can't bring the joining placeholder back.
+ * Saves the match name and settings. The settings are fixed from the first hand
+ * dealt on, as read in the transaction, so a save sent before the deal and
+ * landing after it throws `SettingsLockedError` instead of changing the rules
+ * of a hand in progress.
  */
 export async function updateMatchDetails(
   matchId: string,
@@ -404,19 +404,12 @@ export async function updateMatchDetails(
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
-    const changes: DocumentData = { ...details };
 
-    if (details.settings && match.status !== MatchStatus.PLAYERS_JOINING) {
-      const playerCount = activePlayers(match.players).length;
-
-      if (details.settings.autoSequence && playerCount < MIN_PLAYERS) {
-        throw new InvalidRecordError('Too few players to work out an automatic sequence.');
-      }
-
-      changes.settings = resolveSequence(details.settings, playerCount);
+    if (details.settings && areSettingsLocked(match)) {
+      throw new SettingsLockedError();
     }
 
-    transaction.update(matchRef(matchId), changes);
+    transaction.update(matchRef(matchId), { ...details });
   });
 }
 
@@ -430,10 +423,9 @@ export type SeenState = Pick<Match, 'currentHandId' | 'handsPlayed' | 'status'>;
  * Sets the status by hand, or closes the match. It runs in a transaction, so it
  * fails offline instead of queuing, and throws `StaleHandError` when the
  * status, the current hand or the hands played changed since the owner saw
- * them. Leaving the joining starts the match as `startMatch` does, fixing an
- * automatic sequence for the players at the table. Playing needs a current hand
- * whose bids are complete and keep the bid sum rule, as when the owner starts
- * the play. Both throw `InvalidRecordError` otherwise.
+ * them. Leaving the joining needs the players `startMatch` needs. Playing needs
+ * a current hand whose bids are complete and keep the bid sum rule, as when the
+ * owner starts the play. Both throw `InvalidRecordError` otherwise.
  */
 export async function setStatus(
   matchId: string,
@@ -459,13 +451,9 @@ export async function setStatus(
       && status !== MatchStatus.PLAYERS_JOINING
       && status !== MatchStatus.CLOSED
     ) {
-      const playerCount = activePlayers(match.players).length;
-
-      if (playerCount < MIN_PLAYERS) {
+      if (activePlayers(match.players).length < MIN_PLAYERS) {
         throw new InvalidRecordError('Not enough players at the table.');
       }
-
-      changes.settings = resolveSequence(match.settings, playerCount);
     }
 
     if (status === MatchStatus.PLAYING && match.status !== MatchStatus.PLAYING) {
@@ -536,13 +524,12 @@ export class StaleHandError extends Error {
 }
 
 /**
- * Thrown when the cards sequence changed after the owner confirmed closing a
- * hand, so the hand would now end the match, or no longer would.
+ * Thrown when settings are saved once a hand has been dealt, which fixes them.
  */
-export class SequenceChangedError extends Error {
-  public constructor(message = 'The cards sequence changed in the meantime.') {
+export class SettingsLockedError extends Error {
+  public constructor(message = 'The settings are fixed once a hand has been dealt.') {
     super(message);
-    this.name = 'SequenceChangedError';
+    this.name = 'SettingsLockedError';
   }
 }
 
@@ -864,17 +851,10 @@ export async function correctEntries(
 
 /**
  * Closes the current hand, so it counts on the scoreboard, and moves the match
- * on: to the next deal, or to its end when this was the last hand of the cards
- * sequence. Both the records and the sequence are read as stored. The owner
- * says which outcome they confirmed (`endsMatch`); if a sequence saved
- * meanwhile changes it, nothing is written, so a click to close the hand never
- * ends the match, nor the other way round.
+ * on to the next deal. Only the owner ends the match, by closing it: there is
+ * no automatic last hand (docs/decisions.md#d13-answers-to-open-questions).
  */
-export async function closeHand(
-  matchId: string,
-  handId: string,
-  endsMatch: boolean,
-): Promise<void> {
+export async function closeHand(matchId: string, handId: string): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const { match, hand } = await currentHandIn(transaction, matchId, handId);
 
@@ -886,18 +866,12 @@ export async function closeHand(
       throw new StaleHandError('The hand results changed in the meantime.');
     }
 
-    const last = hand.index + 1 >= match.settings.cardsSequence.length;
-
-    if (last !== endsMatch) {
-      throw new SequenceChangedError();
-    }
-
     transaction.update(handRef(matchId, handId), {
       closedAt: serverTimestamp(),
       playerTurn: null,
     });
     transaction.update(matchRef(matchId), {
-      status: last ? MatchStatus.CLOSED : MatchStatus.AWAITING,
+      status: MatchStatus.AWAITING,
       currentHandId: null,
       handsPlayed: increment(1),
     });
@@ -916,10 +890,8 @@ export async function cancelHand(matchId: string, handId: string): Promise<void>
 }
 
 /**
- * Closes the joining phase: the match is in progress and, when the cards
- * sequence is automatic, it is fixed for the players at the table. Both are
- * read in the transaction, so a player who joined at the last moment counts and
- * settings saved meanwhile are kept.
+ * Closes the joining phase: the match is in progress. The players are read in
+ * the transaction, so a player who joined at the last moment counts.
  */
 export async function startMatch(matchId: string): Promise<void> {
   await runTransaction(db, async (transaction) => {
@@ -933,9 +905,6 @@ export async function startMatch(matchId: string): Promise<void> {
       throw new StaleHandError('Not enough players at the table.');
     }
 
-    transaction.update(matchRef(matchId), {
-      status: MatchStatus.AWAITING,
-      settings: resolveSequence(match.settings, activePlayers(match.players).length),
-    });
+    transaction.update(matchRef(matchId), { status: MatchStatus.AWAITING });
   });
 }

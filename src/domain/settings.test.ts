@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  defaultCardsSequence,
+  areSettingsLocked,
   defaultSettings,
-  formatCardsSequence,
-  MAX_SEQUENCE_LENGTH,
+  isValidZeroBidPoints,
   maxCardsPerHand,
-  parseCardsSequence,
-  resolveSequence,
+  suggestCardsPerHand,
 } from './settings';
 
 describe('maxCardsPerHand', () => {
@@ -31,122 +29,79 @@ describe('maxCardsPerHand', () => {
   });
 });
 
-describe('defaultCardsSequence', () => {
-  it('goes from 1 up to the maximum cards per hand', () => {
-    expect(defaultCardsSequence(10)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-  });
-});
-
 describe('defaultSettings', () => {
   it('uses the defaults listed in the rules', () => {
-    expect(defaultSettings(16)).toEqual({
+    expect(defaultSettings()).toEqual({
       zeroBidScores: false,
-      autoSequence: false,
-      cardsSequence: [1, 2, 3, 4, 5],
+      zeroBidPoints: 5,
       bidSumRule: 'free',
       lateJoinStartingScore: 0,
     });
   });
+});
 
-  describe('for a new match, before the players are known', () => {
-    it('makes the cards sequence automatic', () => {
-      expect(defaultSettings()).toMatchObject({
-        autoSequence: true,
-        cardsSequence: defaultCardsSequence(2),
-      });
-    });
+describe('isValidZeroBidPoints', () => {
+  it.each([-20, -5, 0, 5, 20])('accepts %d', (points) => {
+    expect(isValidZeroBidPoints(points)).toBe(true);
+  });
+
+  it.each([-25, 25, 3, 2.5, Number.NaN])('rejects %d', (points) => {
+    expect(isValidZeroBidPoints(points)).toBe(false);
   });
 });
 
-describe('resolveSequence', () => {
-  it('fixes an automatic sequence for the players at the table', () => {
-    expect(resolveSequence(defaultSettings(), 10)).toMatchObject({
-      autoSequence: false,
-      cardsSequence: [1, 2, 3, 4, 5, 6, 7, 8],
-    });
+describe('areSettingsLocked', () => {
+  it('is false before the first hand is dealt', () => {
+    expect(areSettingsLocked({ handsPlayed: 0, currentHandId: null })).toBe(false);
   });
 
-  it('keeps a custom sequence', () => {
-    const custom = { ...defaultSettings(), autoSequence: false, cardsSequence: [3, 2, 1] };
-
-    expect(resolveSequence(custom, 10)).toBe(custom);
-  });
-});
-
-describe('parseCardsSequence', () => {
-  it('reads comma separated values', () => {
-    expect(parseCardsSequence('1, 2, 3')).toEqual([1, 2, 3]);
+  it('is true while the first hand is in progress', () => {
+    expect(areSettingsLocked({ handsPlayed: 0, currentHandId: 'h0' })).toBe(true);
   });
 
-  it('expands ascending and descending ranges', () => {
-    expect(parseCardsSequence('1-3, 3-1')).toEqual([1, 2, 3, 3, 2, 1]);
-  });
-
-  it('accepts spaces and semicolons as separators', () => {
-    expect(parseCardsSequence('2 4;6')).toEqual([2, 4, 6]);
-  });
-
-  describe('with invalid text', () => {
-    it('returns null for an empty text', () => {
-      expect(parseCardsSequence('  ')).toBeNull();
-    });
-
-    it('returns null for words', () => {
-      expect(parseCardsSequence('1, dois')).toBeNull();
-    });
-
-    it('returns null for zero cards', () => {
-      expect(parseCardsSequence('0, 1')).toBeNull();
-    });
-
-    it('returns null above the 40 cards two players can get', () => {
-      expect(parseCardsSequence('41')).toBeNull();
-    });
-
-    it('returns null for a range that ends above 40 cards', () => {
-      expect(parseCardsSequence('1-1000000000')).toBeNull();
-    });
-
-    it('returns null for a range that starts above 40 cards', () => {
-      expect(parseCardsSequence('18014398509481984-1')).toBeNull();
-    });
-
-    it('returns null for a range that starts at zero', () => {
-      expect(parseCardsSequence('0-3')).toBeNull();
-    });
-
-    it('returns null for a malformed range', () => {
-      expect(parseCardsSequence('1-2-3')).toBeNull();
-    });
-  });
-
-  describe('with the length limit', () => {
-    it('accepts a sequence of exactly 200 hands', () => {
-      expect(parseCardsSequence('1-40, 40-1, 1-40, 40-1, 1-40')).toHaveLength(MAX_SEQUENCE_LENGTH);
-    });
-
-    it('returns null for a sequence longer than 200 hands', () => {
-      expect(parseCardsSequence('1-40, 40-1, 1-40, 40-1, 1-40, 1')).toBeNull();
-    });
+  it('is true once a hand was played', () => {
+    expect(areSettingsLocked({ handsPlayed: 1, currentHandId: null })).toBe(true);
   });
 });
 
-describe('formatCardsSequence', () => {
-  it('collapses runs of three or more', () => {
-    expect(formatCardsSequence([1, 2, 3, 4, 5])).toBe('1-5');
+describe('suggestCardsPerHand', () => {
+  describe('for the first hand', () => {
+    it('suggests one card', () => {
+      expect(suggestCardsPerHand([], 8)).toBe(1);
+    });
   });
 
-  it('collapses descending runs', () => {
-    expect(formatCardsSequence([1, 2, 3, 3, 2, 1])).toBe('1-3, 3-1');
+  describe('after a single hand', () => {
+    it('adds one card', () => {
+      expect(suggestCardsPerHand([3], 8)).toBe(4);
+    });
   });
 
-  it('keeps short runs as single values', () => {
-    expect(formatCardsSequence([1, 2, 5])).toBe('1, 2, 5');
+  it('repeats the step between the last two hands', () => {
+    expect(suggestCardsPerHand([1, 3], 8)).toBe(5);
+    expect(suggestCardsPerHand([6, 5], 8)).toBe(4);
   });
 
-  it('round-trips through parseCardsSequence', () => {
-    const sequence = [1, 2, 3, 4, 8, 8, 7, 6];
+  describe('at the maximum', () => {
+    it('stays there once', () => {
+      expect(suggestCardsPerHand([7, 8], 8)).toBe(8);
+    });
 
-    expect(parseCardsSequence(formatCardsSequence(sequence))).toEqual(sequence);
+    it('then turns back', () => {
+      expect(suggestCardsPerHand([7, 8, 8], 8)).toBe(7);
+    });
+  });
+
+  describe('at one card', () => {
+    it('stays there once, then turns up', () => {
+      expect(suggestCardsPerHand([2, 1], 8)).toBe(1);
+      expect(suggestCardsPerHand([2, 1, 1], 8)).toBe(2);
+    });
+  });
+
+  describe('when the table grew and the maximum dropped', () => {
+    it('keeps the suggestion within the maximum', () => {
+      expect(suggestCardsPerHand([9, 10], 8)).toBe(8);
+    });
   });
 });

@@ -57,7 +57,11 @@ export async function newPerson(browser: Browser, baseURL: string | undefined): 
 export interface MatchOptions {
   ownerPlays?: boolean;
   rule?: 'Livre' | 'Soma deve ser igual' | 'Soma não pode ser igual';
-  sequence?: string;
+  /**
+   * Turns on scoring for a hit zero bid, with these points (−20 to +20, in
+   * steps of 5, from the default of +5).
+   */
+  zeroBidPoints?: number;
 }
 
 /**
@@ -79,9 +83,19 @@ export async function createMatch(
     await page.getByRole('radio', { name: new RegExp(`^${options.rule}`) }).check();
   }
 
-  if (options.sequence) {
-    await page.getByRole('radio', { name: 'Personalizada' }).check();
-    await page.getByRole('textbox', { name: 'Cartas em cada partida' }).fill(options.sequence);
+  if (options.zeroBidPoints !== undefined) {
+    await page.getByRole('switch', { name: 'Acertar zero pontua' }).check();
+
+    const slider = page.getByRole('slider', { name: /^Pontos por acertar zero/ });
+    const steps = (options.zeroBidPoints - 5) / 5;
+
+    await slider.focus();
+
+    for (let step = 0; step < Math.abs(steps); step += 1) {
+      await slider.press(steps > 0 ? 'ArrowRight' : 'ArrowLeft');
+    }
+
+    await expect(slider).toHaveAttribute('aria-valuenow', String(options.zeroBidPoints));
   }
 
   await page.getByRole('button', { name: 'Criar jogo' }).click();

@@ -23,13 +23,15 @@ service cloud.firestore {
       return value in ['players joining', 'awaiting', 'bidding', 'playing', 'scoring', 'closed'];
     }
 
+    // A hit zero bid scores `zeroBidPoints` when `zeroBidScores` is on: −20 to
+    // +20 in steps of 5 (docs/decisions.md#d13-answers-to-open-questions).
     function validSettings(settings) {
-      return settings.keys().hasOnly(['zeroBidScores', 'autoSequence', 'cardsSequence', 'bidSumRule', 'lateJoinStartingScore'])
+      return settings.keys().hasOnly(['zeroBidScores', 'zeroBidPoints', 'bidSumRule', 'lateJoinStartingScore'])
         && settings.zeroBidScores is bool
-        && settings.get('autoSequence', false) is bool
-        && settings.cardsSequence is list
-        && settings.cardsSequence.size() >= 1
-        && settings.cardsSequence.size() <= 200
+        && settings.zeroBidPoints is int
+        && settings.zeroBidPoints >= -20
+        && settings.zeroBidPoints <= 20
+        && settings.zeroBidPoints % 5 == 0
         && settings.bidSumRule in ['free', 'mustEqual', 'mustNotEqual']
         && settings.lateJoinStartingScore is int;
     }
@@ -191,12 +193,22 @@ service cloud.firestore {
             && resource.data.status != 'players joining');
       }
 
+      // The settings are fixed from the first hand dealt on: a hand was played
+      // or one is in progress (docs/decisions.md#d13-answers-to-open-questions).
+      function keepsLockedSettings() {
+        return request.resource.data.settings == resource.data.settings
+          || (resource.data.handsPlayed == 0
+            && resource.data.currentHandId == null
+            && request.resource.data.currentHandId == null);
+      }
+
       // The owner runs an open match. `createdBy` and `createdAt` never change.
       // A new owner must already be a member (the owner or a `user` player).
       allow update: if isOwner()
         && resource.data.status != 'closed'
         && validMatchShape(request.resource.data)
         && !changedKeys().hasAny(['createdBy', 'createdAt'])
+        && keepsLockedSettings()
         && (request.resource.data.owner == resource.data.owner
           || request.resource.data.owner in resource.data.memberIds)
         && addsAtMostOneValidGuest()
@@ -253,7 +265,8 @@ service cloud.firestore {
         function validHandShape(data) {
           return data.keys().hasOnly(['index', 'cardsPerHand', 'leadPlayer', 'playerTurn', 'players', 'entries', 'bidSum', 'createdAt', 'closedAt'])
             && data.index is int && data.index >= 0
-            && data.cardsPerHand is int && data.cardsPerHand >= 1 && data.cardsPerHand <= 40
+            && data.cardsPerHand is int && data.cardsPerHand >= 1
+            && data.cardsPerHand * data.players.size() <= 80
             && data.leadPlayer in data.players
             && (data.playerTurn == null || data.playerTurn in data.players)
             && data.players is list

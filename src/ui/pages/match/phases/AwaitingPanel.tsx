@@ -1,6 +1,5 @@
 import Add from '@mui/icons-material/Add';
 import Remove from '@mui/icons-material/Remove';
-import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -16,8 +15,8 @@ import Typography from '@mui/material/Typography';
 import { type ReactNode, useState } from 'react';
 
 import { startHand } from '~/data/matches';
-import { activePlayers, nextLeadPlayer, suggestedCardsPerHand } from '~/domain/players';
-import { maxCardsPerHand, MIN_PLAYERS } from '~/domain/settings';
+import { activePlayers, nextLeadPlayer } from '~/domain/players';
+import { maxCardsPerHand, MIN_PLAYERS, suggestCardsPerHand } from '~/domain/settings';
 
 import { CardFan } from '../../../cards/CardFan';
 import { PlayingCard } from '../../../cards/PlayingCard';
@@ -40,7 +39,11 @@ function useNextHand(view: MatchView): {
     index,
     max,
     playerCount: players.length,
-    cardsPerHand: suggestedCardsPerHand(view.match.settings.cardsSequence, index, max),
+    // The hands come in index order; only closed ones count for the suggestion.
+    cardsPerHand: suggestCardsPerHand(
+      view.hands.filter((hand) => hand.closedAt !== null).map((hand) => hand.cardsPerHand),
+      max,
+    ),
     leadPlayer: nextLeadPlayer(view.match.players, view.hands.at(-1) ?? null),
   };
 }
@@ -142,7 +145,6 @@ export function AwaitingPanel({ view }: { view: MatchView }): ReactNode {
   const [dealing, setDealing] = useState(false);
   const next = useNextHand(view);
   const lead = next.leadPlayer ? view.playerById(next.leadPlayer) : undefined;
-  const sequenceDone = next.index >= view.match.settings.cardsSequence.length;
   const enoughPlayers = next.playerCount >= MIN_PLAYERS;
 
   return (
@@ -171,11 +173,6 @@ export function AwaitingPanel({ view }: { view: MatchView }): ReactNode {
               })}
             </Typography>
           </Stack>
-          {sequenceDone && view.canManage && (
-            <Alert severity="info" variant="outlined" sx={{ textAlign: 'left' }}>
-              {t('awaiting.lastDone')}
-            </Alert>
-          )}
           {view.canManage ? (
             <>
               <Button

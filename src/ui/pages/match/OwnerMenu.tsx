@@ -3,6 +3,7 @@ import MoreVert from '@mui/icons-material/MoreVert';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import SyncAltOutlined from '@mui/icons-material/SyncAltOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
+import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
@@ -23,12 +24,12 @@ import {
   InvalidRecordError,
   type SeenState,
   setStatus,
+  SettingsLockedError,
   StaleHandError,
   transferOwnership,
   updateMatchDetails,
 } from '~/data/matches';
-import { activePlayers } from '~/domain/players';
-import { MAX_NAME_LENGTH } from '~/domain/settings';
+import { areSettingsLocked, MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
 
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -122,11 +123,7 @@ function SettingsDialog({ view, onClose, closer }: DialogProps): ReactNode {
   const { pending, run } = useAction();
   const [name, setName] = useState(view.match.name);
   const [draft, setDraft] = useState(() => draftFromSettings(view.match.settings));
-  const joining = view.match.status === MatchStatus.PLAYERS_JOINING;
-  const settings = settingsFromDraft(
-    draft,
-    joining ? undefined : activePlayers(view.match.players).length,
-  );
+  const locked = areSettingsLocked(view.match);
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm" fullScreen={fullScreen}>
@@ -140,7 +137,13 @@ function SettingsDialog({ view, onClose, closer }: DialogProps): ReactNode {
             error={!name.trim()}
             slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
           />
-          <SettingsFields value={draft} onChange={setDraft} sequenceError={!settings} />
+          {locked ? (
+            <Alert severity="info" variant="outlined">
+              {t('settings.lockedAfterStart')}
+            </Alert>
+          ) : (
+            <SettingsFields value={draft} onChange={setDraft} />
+          )}
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
@@ -148,17 +151,19 @@ function SettingsDialog({ view, onClose, closer }: DialogProps): ReactNode {
         <Button
           variant="contained"
           loading={pending}
-          disabled={!settings || !name.trim()}
+          disabled={!name.trim()}
           onClick={() => {
-            if (!settings) {
-              return;
-            }
-
             const closeThis = closer();
+            const details = locked
+              ? { name: name.trim() }
+              : { name: name.trim(), settings: settingsFromDraft(draft) };
 
-            run(() => updateMatchDetails(view.match.id, { name: name.trim(), settings })).then(
-              (ok) => ok && closeThis(),
-            );
+            run(() => updateMatchDetails(view.match.id, details), {
+              error: (error) =>
+                error instanceof SettingsLockedError
+                  ? t('settings.lockedError')
+                  : t('match.actionError'),
+            }).then((ok) => ok && closeThis());
           }}
         >
           {t('settings.save')}

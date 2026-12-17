@@ -7,11 +7,10 @@ import { type HandEntry, type MatchSettings } from './types';
 export const POINTS_PER_TRICK = 10;
 
 /**
- * Points for hitting a bid of zero when `zeroBidScores` is on. The value is
- * still an open question in docs/rules.md; 5 is the value the table used so
- * far.
+ * The settings that score a hit zero bid: `zeroBidPoints` when `zeroBidScores`
+ * is on, otherwise 0 like any other hit of no tricks.
  */
-export const ZERO_BID_POINTS = 5;
+export type ZeroBidSettings = Pick<MatchSettings, 'zeroBidPoints' | 'zeroBidScores'>;
 
 /**
  * The hand score of one player, as defined in docs/rules.md#scoring.
@@ -19,11 +18,11 @@ export const ZERO_BID_POINTS = 5;
 export function handScore(
   bid: number,
   tricksWon: number,
-  settings: Pick<MatchSettings, 'zeroBidScores'> = { zeroBidScores: false },
+  settings: ZeroBidSettings = { zeroBidScores: false, zeroBidPoints: 0 },
 ): number {
   if (bid === tricksWon) {
     if (bid === 0 && settings.zeroBidScores) {
-      return ZERO_BID_POINTS;
+      return settings.zeroBidPoints;
     }
 
     return tricksWon * POINTS_PER_TRICK;
@@ -35,10 +34,7 @@ export function handScore(
 /**
  * The hand score of an entry, or `null` while its bid or result is missing.
  */
-export function entryScore(
-  entry: HandEntry | undefined,
-  settings: Pick<MatchSettings, 'zeroBidScores'>,
-): null | number {
+export function entryScore(entry: HandEntry | undefined, settings: ZeroBidSettings): null | number {
   if (!entry || entry.bid === null || entry.tricksWon === null) {
     return null;
   }

@@ -48,7 +48,7 @@ export function NewMatchPage(): ReactNode {
     event.preventDefault();
     setSubmitted(true);
 
-    if (!name.trim() || !settings) {
+    if (!name.trim()) {
       return;
     }
 
@@ -105,11 +105,7 @@ export function NewMatchPage(): ReactNode {
             <Typography variant="h4" component="h2">
               {t('newMatch.rules')}
             </Typography>
-            <SettingsFields
-              value={draft}
-              onChange={setDraft}
-              sequenceError={submitted && !settings}
-            />
+            <SettingsFields value={draft} onChange={setDraft} />
             <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
               <Button type="submit" variant="contained" size="large" loading={pending}>
                 {t('newMatch.submit')}

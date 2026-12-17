@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { entryScore, handScore, isBidHit, ZERO_BID_POINTS } from './scoring';
+import { entryScore, handScore, isBidHit } from './scoring';
 
 describe('handScore', () => {
   describe('when the bid is hit', () => {
@@ -16,13 +16,17 @@ describe('handScore', () => {
   describe('when a bid of zero is hit', () => {
     describe('without zeroBidScores', () => {
       it('returns zero', () => {
-        expect(handScore(0, 0, { zeroBidScores: false })).toBe(0);
+        expect(handScore(0, 0, { zeroBidScores: false, zeroBidPoints: 10 })).toBe(0);
       });
     });
 
     describe('with zeroBidScores', () => {
       it('returns the zero bid points', () => {
-        expect(handScore(0, 0, { zeroBidScores: true })).toBe(ZERO_BID_POINTS);
+        expect(handScore(0, 0, { zeroBidScores: true, zeroBidPoints: 15 })).toBe(15);
+      });
+
+      it('returns negative zero bid points', () => {
+        expect(handScore(0, 0, { zeroBidScores: true, zeroBidPoints: -20 })).toBe(-20);
       });
     });
   });
@@ -37,13 +41,13 @@ describe('handScore', () => {
     });
 
     it('ignores zeroBidScores', () => {
-      expect(handScore(0, 1, { zeroBidScores: true })).toBe(-10);
+      expect(handScore(0, 1, { zeroBidScores: true, zeroBidPoints: 5 })).toBe(-10);
     });
   });
 });
 
 describe('entryScore', () => {
-  const settings = { zeroBidScores: false };
+  const settings = { zeroBidScores: false, zeroBidPoints: 5 };
 
   describe('without an entry', () => {
     it('returns null', () => {

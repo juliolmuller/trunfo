@@ -50,7 +50,7 @@ export function scoreboardPlayers(
 export function scoreboard(
   players: readonly MatchPlayer[],
   hands: readonly Hand[],
-  settings: Pick<MatchSettings, 'zeroBidScores'>,
+  settings: Pick<MatchSettings, 'zeroBidPoints' | 'zeroBidScores'>,
 ): ScoreboardRow[] {
   const closed = closedHands(hands);
 

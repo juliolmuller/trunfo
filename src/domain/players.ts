@@ -101,24 +101,3 @@ export function nextLeadPlayer(
 
   return (next as MatchPlayer).id;
 }
-
-/**
- * The cards per hand suggested for hand number `handIndex` (from 0), following
- * the cards sequence.
- */
-export function suggestedCardsPerHand(
-  cardsSequence: readonly number[],
-  handIndex: number,
-  maxCards: number,
-): number {
-  const fromSequence = cardsSequence[handIndex] ?? cardsSequence.at(-1) ?? 1;
-
-  return Math.max(1, Math.min(fromSequence, maxCards));
-}
-
-/**
- * Whether `handIndex` (from 0) is the last hand of the cards sequence.
- */
-export function isLastHandOfSequence(cardsSequence: readonly number[], handIndex: number): boolean {
-  return handIndex >= cardsSequence.length - 1;
-}

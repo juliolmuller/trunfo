@@ -21,7 +21,7 @@ test('the owner creates a match with its settings and adds guest players', async
   await signIn(page, 'Ana');
   await createMatch(page, 'Natal na casa da vó', {
     rule: 'Soma não pode ser igual',
-    sequence: '1-3, 3-1',
+    zeroBidPoints: -10,
   });
 
   await expect(page.getByText('Recebendo jogadores').first()).toBeVisible();
@@ -34,8 +34,10 @@ test('the owner creates a match with its settings and adds guest players', async
   await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
   await page.getByRole('menuitem', { name: 'Configurações' }).click();
   await expect(page.getByRole('radio', { name: /^Soma não pode ser igual/ })).toBeChecked();
-  await expect(page.getByRole('textbox', { name: 'Cartas em cada partida' })).toHaveValue(
-    '1-3, 3-1',
+  await expect(page.getByRole('switch', { name: 'Acertar zero pontua' })).toBeChecked();
+  await expect(page.getByRole('slider', { name: /^Pontos por acertar zero/ })).toHaveAttribute(
+    'aria-valuenow',
+    '-10',
   );
 });
 
@@ -143,8 +145,16 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
     await expect(scoreRow(person, 'Vó Lurdes')).toContainText('−10');
   }
 
+  // The next hand suggests one card more than the last one, and the rules are
+  // fixed now: only the name can still change.
   await openTab(page, 'Mesa');
   await expect(page.getByRole('heading', { name: 'Próxima partida' })).toBeVisible();
+  await expect(page.getByText(/^3 cartas · quem abre/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Configurações' }).click();
+  await expect(page.getByText(/as regras ficam como estão/)).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Livre/ })).toBeHidden();
 });
 
 test('a spectator without an account follows a match live', async ({ page, browser, baseURL }) => {

@@ -1,4 +1,4 @@
-import { BidSumRule, type MatchSettings } from './types';
+import { BidSumRule, type Match, type MatchSettings } from './types';
 
 /**
  * The Elfer Raus deck used for Trunfo: four colors of cards numbered 1 to 20.
@@ -20,116 +20,64 @@ export function maxCardsPerHand(playerCount: number): number {
 }
 
 /**
- * `1, 2, 3, …, ⌊80 / j⌋`.
+ * The points for a hit zero bid, when `zeroBidScores` is on, go from −20 to +20
+ * in steps of 5 (docs/decisions.md#d13-answers-to-open-questions).
  */
-export function defaultCardsSequence(playerCount: number): number[] {
-  return Array.from({ length: maxCardsPerHand(playerCount) }, (_, index) => index + 1);
+export const ZERO_BID_POINTS_MIN = -20;
+export const ZERO_BID_POINTS_MAX = 20;
+export const ZERO_BID_POINTS_STEP = 5;
+export const DEFAULT_ZERO_BID_POINTS = 5;
+
+export function isValidZeroBidPoints(points: number): boolean {
+  return (
+    Number.isInteger(points)
+    && points >= ZERO_BID_POINTS_MIN
+    && points <= ZERO_BID_POINTS_MAX
+    && points % ZERO_BID_POINTS_STEP === 0
+  );
 }
 
 /**
- * The default settings. Without a number of players, as for a new match, the
- * cards sequence is automatic, fixed when the match starts.
+ * The settings of a new match.
  */
-export function defaultSettings(playerCount?: number): MatchSettings {
+export function defaultSettings(): MatchSettings {
   return {
     zeroBidScores: false,
-    autoSequence: playerCount === undefined,
-    cardsSequence: defaultCardsSequence(playerCount ?? MIN_PLAYERS),
+    zeroBidPoints: DEFAULT_ZERO_BID_POINTS,
     bidSumRule: BidSumRule.FREE,
     lateJoinStartingScore: 0,
   };
 }
 
 /**
- * The settings with an automatic cards sequence fixed for `playerCount`
- * players; a custom sequence stays as it is.
+ * Whether the settings are fixed: they are from the first hand dealt on, while
+ * the name and the players can still change
+ * (docs/decisions.md#d13-answers-to-open-questions).
  */
-export function resolveSequence(settings: MatchSettings, playerCount: number): MatchSettings {
-  return settings.autoSequence
-    ? { ...settings, autoSequence: false, cardsSequence: defaultCardsSequence(playerCount) }
-    : settings;
+export function areSettingsLocked(match: Pick<Match, 'currentHandId' | 'handsPlayed'>): boolean {
+  return match.handsPlayed > 0 || match.currentHandId !== null;
 }
 
 /**
- * The most hands a cards sequence can list. The security rules enforce the same
- * limit.
+ * The cards per hand suggested for the next hand, from the cards per hand of
+ * the hands played so far, in order: 1 for the first hand, then the last number
+ * plus the step between the last two hands (+1 after a single hand). At the
+ * maximum for the players at the table the suggestion stays there once, then
+ * the step turns back (7, 8 → 8; 7, 8, 8 → 7), and the same at 1.
  */
-export const MAX_SEQUENCE_LENGTH = 200;
+export function suggestCardsPerHand(played: readonly number[], maxCards: number): number {
+  const last = played.at(-1);
 
-/**
- * Parses a cards sequence typed by a person, such as `1, 2, 3` or `1-5, 5-1`.
- * Returns `null` when the text is not a valid sequence.
- */
-export function parseCardsSequence(text: string): null | number[] {
-  const parts = text
-    .split(/[,;\s]+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-
-  if (parts.length === 0) {
-    return null;
+  if (last === undefined) {
+    return 1;
   }
 
-  const maxForTwoPlayers = maxCardsPerHand(MIN_PLAYERS);
-  const isCardCount = (value: number) =>
-    Number.isInteger(value) && value >= 1 && value <= maxForTwoPlayers;
-  const sequence: number[] = [];
+  const before = played.at(-2);
+  let step = before === undefined ? 1 : last - before;
 
-  for (const part of parts) {
-    const range = /^(\d+)-(\d+)$/.exec(part);
-
-    if (range) {
-      const from = Number(range[1]);
-      const to = Number(range[2]);
-
-      // Check the ends first, so a range like `1-1000000000` is never expanded.
-      if (!isCardCount(from) || !isCardCount(to)) {
-        return null;
-      }
-
-      const step = from <= to ? 1 : -1;
-
-      for (let value = from; value !== to + step; value += step) {
-        sequence.push(value);
-      }
-    } else if (/^\d+$/.test(part) && isCardCount(Number(part))) {
-      sequence.push(Number(part));
-    } else {
-      return null;
-    }
-
-    if (sequence.length > MAX_SEQUENCE_LENGTH) {
-      return null;
-    }
+  if (step === 0) {
+    step = last >= maxCards ? -1 : 1;
   }
 
-  return sequence;
-}
-
-/**
- * Formats a sequence compactly, collapsing runs: `[1, 2, 3, 5]` → `1-3, 5`.
- */
-export function formatCardsSequence(sequence: readonly number[]): string {
-  const parts: string[] = [];
-  let start = 0;
-
-  for (let index = 1; index <= sequence.length; index += 1) {
-    const first = sequence[start] as number;
-    const previous = sequence[index - 1] as number;
-    const current = sequence[index];
-    const step = previous - (sequence[index - 2] ?? previous);
-    const continues =
-      current !== undefined
-      && Math.abs(current - previous) === 1
-      && (index - start === 1 || current - previous === step);
-
-    if (!continues) {
-      parts.push(
-        index - start >= 3 ? `${first}-${previous}` : sequence.slice(start, index).join(', '),
-      );
-      start = index;
-    }
-  }
-
-  return parts.join(', ');
+  return Math.max(1, Math.min(last + step, maxCards));
 }

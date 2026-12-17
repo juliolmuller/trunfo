@@ -16,7 +16,6 @@ import { type ReactNode, useState } from 'react';
 import { closeHand, reportTricks } from '~/data/matches';
 import { biddingOrder } from '~/domain/bidding';
 import { canReportOwnTricks } from '~/domain/permissions';
-import { isLastHandOfSequence } from '~/domain/players';
 import { scoringProblem, tricksWonSum } from '~/domain/reporting';
 import { entryScore, isBidHit } from '~/domain/scoring';
 import { type Hand, type MatchPlayer } from '~/domain/types';
@@ -197,7 +196,6 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
     .filter((player): player is MatchPlayer => !!player);
   const problem = scoringProblem(hand);
   const sum = tricksWonSum(hand);
-  const last = isLastHandOfSequence(view.match.settings.cardsSequence, hand.index);
   const canReport = canReportOwnTricks(view.match, hand, view.user?.id);
 
   return (
@@ -234,13 +232,13 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 disabled={!!problem}
                 loading={pending}
                 onClick={() =>
-                  run(() => closeHand(view.match.id, hand.id, last), {
+                  run(() => closeHand(view.match.id, hand.id), {
                     error: t('scoring.closeError'),
                   })
                 }
                 sx={{ flex: { xs: 1, sm: 'none' } }}
               >
-                {last ? t('scoring.closeLast') : t('scoring.close')}
+                {t('scoring.close')}
               </Button>
             </Stack>
           )}

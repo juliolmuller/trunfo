@@ -2,7 +2,7 @@
 
 This document describes what the app should do, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
 
-> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them except two, still to come: the public list of match events, and the answers settled in [D13](./decisions.md#d13-answers-to-open-questions). The app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
+> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them except the public list of match events and part of the answers settled in [D13](./decisions.md#d13-answers-to-open-questions): the `mustEqual` bid limits, removing players and ownership transfer offers are still to come. The app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
 
 ## Purpose
 
@@ -33,11 +33,11 @@ A match is reached only by its link. The app lists only the matches the user own
 
 The owner can:
 
-- change the match settings;
+- change the match settings, until the first hand is dealt; after that, only the name ([D13](./decisions.md#d13-answers-to-open-questions));
 - change the match status, while the match is not closed;
 - add, edit and remove players;
 - set the players' order at the table;
-- set the number of cards (`cardsPerHand`) of each hand;
+- set the number of cards (`cardsPerHand`) of each hand, starting from the app's suggestion ([rules](./rules.md#cards-per-hand));
 - set the player who opens the bidding (`leadPlayer`) of each hand;
 - start and end hands;
 - set whose turn it is (`playerTurn`);

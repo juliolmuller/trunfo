@@ -88,15 +88,12 @@ export const ptBR = {
   'settings.bidSumRule.mustNotEqual.hint':
     'A soma dos palpites não pode dar o número de cartas. O último jogador tem um valor proibido.',
   'settings.zeroBidScores': 'Acertar zero pontua',
-  'settings.zeroBidScores.hint': 'Quem palpita zero e acerta ganha {points} pontos.',
-  'settings.cardsSequence': 'Sequência de cartas por partida',
-  'settings.cardsSequence.auto': 'Automática: 1, 2, 3… até o máximo do baralho',
-  'settings.cardsSequence.autoTooFew':
-    'Com menos de 2 jogadores na mesa, não dá para montar a sequência automática. Use uma personalizada.',
-  'settings.cardsSequence.custom': 'Personalizada',
-  'settings.cardsSequence.customLabel': 'Cartas em cada partida',
-  'settings.cardsSequence.customHint': 'Separe por vírgulas. Use traço para intervalos: 1-8, 8-1',
-  'settings.cardsSequence.invalid': 'Use números de 1 a 40, separados por vírgula.',
+  'settings.zeroBidScores.hint': 'Desligado, quem palpita zero e acerta não ganha pontos.',
+  'settings.zeroBidPoints': 'Pontos por acertar zero: {points}',
+  'settings.lockedAfterStart':
+    'O jogo já começou: as regras ficam como estão. Só o nome ainda pode mudar.',
+  'settings.lockedError':
+    'Uma partida começou enquanto você editava, e as regras ficaram fixas. Só o nome ainda pode mudar.',
   'settings.lateJoinStartingScore': 'Pontuação inicial de quem entra no meio',
   'settings.summary.sequence': 'Cartas: {sequence}',
   'settings.title': 'Configurações do jogo',
@@ -209,8 +206,6 @@ export const ptBR = {
   'awaiting.summary': '{cards} · quem abre: {lead}',
   'awaiting.deal': 'Dar as cartas',
   'awaiting.waitingOwner': 'Aguardando o dono do jogo dar as cartas.',
-  'awaiting.lastDone':
-    'A sequência de cartas acabou. Você pode encerrar o jogo ou seguir com mais partidas.',
   'deal.title': 'Partida {number}',
   'deal.cardsPerHand': 'Cartas por jogador',
   'deal.cardsPerHandHint': 'Com {players} jogadores, o máximo é {max}.',
@@ -264,9 +259,7 @@ export const ptBR = {
   'scoring.problem.sumMismatch':
     'As rodadas feitas somam {sum}, mas a partida teve {tricks}. Descubram na mesa quem se enganou e corrijam.',
   'scoring.close': 'Encerrar a partida',
-  'scoring.closeLast': 'Encerrar a partida e o jogo',
-  'scoring.closeError':
-    'Não deu para encerrar. Se a sequência de cartas mudou, confira o botão e tente de novo.',
+  'scoring.closeError': 'Não deu para encerrar a partida. Confira os resultados e tente de novo.',
   'scoring.record': 'Registrar resultado',
   'scoring.clear': 'Liberar para informar de novo',
   'scoring.pending': 'Aguardando',

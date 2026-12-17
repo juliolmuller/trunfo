@@ -67,4 +67,20 @@ describe('matchFromDoc', () => {
 
     expect(match.players[0]?.photoURL).toBeNull();
   });
+
+  describe('settings', () => {
+    it('reads the zero bid points', () => {
+      const match = matchFromDoc('match-1', {
+        settings: { zeroBidScores: true, zeroBidPoints: -15 },
+      });
+
+      expect(match.settings).toMatchObject({ zeroBidScores: true, zeroBidPoints: -15 });
+    });
+
+    it('falls back to the default points when the stored ones are invalid', () => {
+      const match = matchFromDoc('match-1', { settings: { zeroBidPoints: 7 } });
+
+      expect(match.settings.zeroBidPoints).toBe(5);
+    });
+  });
 });

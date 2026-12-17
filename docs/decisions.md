@@ -124,9 +124,9 @@ Motion is short and explains a change, and it is off under `prefers-reduced-moti
 
 ## D13. Answers to open questions
 
-**Date:** 2026-12-15 · **Updated:** 2026-12-17 · **Status:** accepted, not yet implemented
+**Date:** 2026-12-15 · **Updated:** 2026-12-17 · **Status:** accepted, partly implemented
 
-The rewrite first picked provisional answers for some open questions in the [rules](./rules.md#open-questions) and [requirements](./requirements.md#open-questions). Ju settled them as follows. The app on `rewrite/from-scratch` still follows the provisional answers until a later PR implements these.
+The rewrite first picked provisional answers for some open questions in the [rules](./rules.md#open-questions) and [requirements](./requirements.md#open-questions). Ju settled them as follows. The app on `rewrite/from-scratch` implements the zero bid score value, the settings after the start, the cards per hand and the last hand; the other answers are still to come, and until then the app follows the provisional ones.
 
 - **Zero bid score value:** `zeroBidScores` stays as a switch, off by default (a hit zero bid earns nothing). When it is on, a slider sets the points, from −20 to +20 in steps of 5.
 - **Settings after the start:** once the first hand has started, only the match name and its players can change. The other settings are fixed.
