@@ -19,7 +19,14 @@ import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useState } from 'react';
 
-import { type SeenState, setStatus, transferOwnership, updateMatchDetails } from '~/data/matches';
+import {
+  InvalidRecordError,
+  type SeenState,
+  setStatus,
+  StaleHandError,
+  transferOwnership,
+  updateMatchDetails,
+} from '~/data/matches';
 import { activePlayers } from '~/domain/players';
 import { MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
@@ -41,6 +48,22 @@ interface DialogProps {
   closer: () => () => void;
   onClose: () => void;
   view: MatchView;
+}
+
+/**
+ * The message for a failed status change: the match moved on, the change isn't
+ * valid now, or anything else, such as the connection.
+ */
+function statusError(error: unknown): string {
+  if (error instanceof StaleHandError) {
+    return t('owner.statusStale');
+  }
+
+  if (error instanceof InvalidRecordError) {
+    return t('owner.statusInvalid');
+  }
+
+  return t('match.actionError');
 }
 
 function seenState(view: MatchView): SeenState {
@@ -82,7 +105,7 @@ function StatusDialog({ view, onClose, closer }: DialogProps): ReactNode {
             const closeThis = closer();
 
             run(() => setStatus(view.match.id, status, seen), {
-              error: t('owner.statusError'),
+              error: statusError,
             }).then((ok) => ok && closeThis());
           }}
         >
@@ -281,7 +304,7 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
           const closeThis = dialogs.closer();
 
           run(() => setStatus(view.match.id, MatchStatus.CLOSED, closingSeen), {
-            error: t('owner.statusError'),
+            error: statusError,
           }).then((ok) => ok && closeThis());
         }}
       />

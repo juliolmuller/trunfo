@@ -3,6 +3,14 @@ import { useCallback, useState } from 'react';
 import { t } from '../i18n/t';
 import { useFeedback } from './Feedback';
 
+export interface ActionOptions {
+  /**
+   * The message for a failure, or a function picking it from the error.
+   */
+  error?: ((error: unknown) => string) | string;
+  success?: string;
+}
+
 /**
  * Runs a write and tracks whether it is pending. A failure is logged for
  * developers and shown to the player in Portuguese. Offline, the match on the
@@ -12,16 +20,13 @@ import { useFeedback } from './Feedback';
  */
 export function useAction(): {
   pending: boolean;
-  run: (
-    action: () => Promise<unknown>,
-    options?: { error?: string; success?: string },
-  ) => Promise<boolean>;
+  run: (action: () => Promise<unknown>, options?: ActionOptions) => Promise<boolean>;
 } {
   const { notify } = useFeedback();
   const [pending, setPending] = useState(false);
 
   const run = useCallback(
-    async (action: () => Promise<unknown>, options: { error?: string; success?: string } = {}) => {
+    async (action: () => Promise<unknown>, options: ActionOptions = {}) => {
       if (!navigator.onLine) {
         notify(t('app.offlineAction'), 'error');
 
@@ -40,7 +45,10 @@ export function useAction(): {
         return true;
       } catch (error) {
         console.error('[action] failed', error);
-        notify(options.error ?? t('match.actionError'), 'error');
+
+        const message = typeof options.error === 'function' ? options.error(error) : options.error;
+
+        notify(message ?? t('match.actionError'), 'error');
 
         return false;
       } finally {

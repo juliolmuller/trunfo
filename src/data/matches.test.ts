@@ -937,6 +937,31 @@ describe('setStatus', () => {
     expect(storedMatch().status).toBe('awaiting');
   });
 
+  describe('out of the joining', () => {
+    it('fixes an automatic sequence for the players at the table, as starting does', async () => {
+      await setStatus('match-1', MatchStatus.AWAITING, joining);
+
+      expect(storedMatch().status).toBe(MatchStatus.AWAITING);
+      expect(storedMatch().settings.autoSequence).toBe(false);
+      expect(storedMatch().settings.cardsSequence).toHaveLength(26);
+    });
+
+    it('refuses with too few players at the table', async () => {
+      store.set('matches/match-1', { ...storedMatch(), activePlayerIds: ['p1'] });
+
+      await expect(setStatus('match-1', MatchStatus.AWAITING, joining)).rejects.toThrow(
+        InvalidRecordError,
+      );
+      expect(storedMatch().status).toBe(MatchStatus.PLAYERS_JOINING);
+    });
+
+    it('closes without fixing the sequence', async () => {
+      await setStatus('match-1', MatchStatus.CLOSED, joining);
+
+      expect(storedMatch().settings.autoSequence).toBe(true);
+    });
+  });
+
   describe('to playing', () => {
     const bidding = { status: MatchStatus.BIDDING, currentHandId: 'h0', handsPlayed: 0 };
 
@@ -962,6 +987,32 @@ describe('setStatus', () => {
 
       expect(storedMatch().status).toBe(MatchStatus.PLAYING);
       expect(storedHand().playerTurn).toBeNull();
+    });
+
+    it.each([
+      ['mustNotEqual', [1, 0, 2]],
+      ['mustEqual', [1, 0, 1]],
+    ])('refuses complete bids that break the %s rule', async (bidSumRule, bids) => {
+      const [p1, p2, p3] = bids.map((bid) => ({ bid, tricksWon: null }));
+
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        settings: { ...storedMatch().settings, bidSumRule },
+      });
+      store.set(
+        'matches/match-1/hands/h0',
+        handDoc({
+          players: ['p1', 'p2', 'p3'],
+          entries: { p1, p2, p3 },
+          bidSum: bids.reduce((sum, bid) => sum + bid, 0),
+        }),
+      );
+
+      await expect(setStatus('match-1', MatchStatus.PLAYING, bidding)).rejects.toThrow(
+        InvalidRecordError,
+      );
+      expect(storedMatch().status).toBe('bidding');
+      expect(storedHand().playerTurn).toBe('p1');
     });
 
     it('refuses while a bid is missing', async () => {

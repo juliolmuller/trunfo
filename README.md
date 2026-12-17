@@ -59,7 +59,9 @@ The app is a static build (`bun run build`) served by any static host; Vercel re
 bunx firebase deploy --only firestore --project <your-project-id>
 ```
 
-Deploy the rules first and check them before releasing the app that needs them. New rules accept the records older apps write, but older rules may refuse records the new app writes, such as new settings fields. So keep the new rules when rolling the app back, and don't restore older rules once the new app has written to the database. Rolling the app back only works to a build that runs on the current rules and data: the build before this rewrite does not, so a failed release of the rewrite needs a fix forward, or an earlier rewrite build checked against the current rules first.
+Deploy the rules and indexes first and check them before releasing the app that needs them. The CLI doesn't wait for a new index to finish building, and the match list needs the one in `firebase/firestore.indexes.json`, so release the app only once the Firebase console lists that index as enabled. New rules accept the records older apps write, but older rules may refuse records the new app writes, such as new settings fields. So keep the new rules when rolling the app back, and don't restore older rules once the new app has written to the database. Rolling the app back only works to a build that runs on the current rules and data: the build before this rewrite does not, so a failed release of the rewrite needs a fix forward, or an earlier rewrite build checked against the current rules first.
+
+The matches of the first app stay in its Realtime Database. The rewrite reads only Firestore ([D9](./docs/decisions.md#d9-store-matches-in-cloud-firestore)), so those matches don't show in its match list.
 
 ## Documentation
 

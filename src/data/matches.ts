@@ -14,7 +14,6 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  setDoc,
   type Transaction,
   where,
 } from 'firebase/firestore';
@@ -155,19 +154,23 @@ export async function createMatch(
 ): Promise<string> {
   const ref = doc(matchesRef());
 
-  await setDoc(ref, {
-    name: name.trim(),
-    owner: owner.id,
-    createdBy: owner.id,
-    createdAt: serverTimestamp(),
-    status: MatchStatus.PLAYERS_JOINING,
-    settings,
-    players: ownerPlays ? { [owner.id]: userPlayerDoc(owner, 1, 0) } : {},
-    memberIds: [owner.id],
-    currentHandId: null,
-    handsPlayed: 0,
-    activePlayerIds: ownerPlays ? [owner.id] : [],
-    lastSeat: ownerPlays ? 1 : 0,
+  // A transaction, so creating fails offline instead of queuing: a queued
+  // creation could land after the owner tried again, as a second match.
+  await runTransaction(db, async (transaction) => {
+    transaction.set(ref, {
+      name: name.trim(),
+      owner: owner.id,
+      createdBy: owner.id,
+      createdAt: serverTimestamp(),
+      status: MatchStatus.PLAYERS_JOINING,
+      settings,
+      players: ownerPlays ? { [owner.id]: userPlayerDoc(owner, 1, 0) } : {},
+      memberIds: [owner.id],
+      currentHandId: null,
+      handsPlayed: 0,
+      activePlayerIds: ownerPlays ? [owner.id] : [],
+      lastSeat: ownerPlays ? 1 : 0,
+    });
   });
 
   return ref.id;
@@ -427,9 +430,10 @@ export type SeenState = Pick<Match, 'currentHandId' | 'handsPlayed' | 'status'>;
  * Sets the status by hand, or closes the match. It runs in a transaction, so it
  * fails offline instead of queuing, and throws `StaleHandError` when the
  * status, the current hand or the hands played changed since the owner saw
- * them. Playing needs a current hand whose bids are complete and keep the bid
- * sum rule, as when the owner starts the play (`InvalidRecordError`
- * otherwise).
+ * them. Leaving the joining starts the match as `startMatch` does, fixing an
+ * automatic sequence for the players at the table. Playing needs a current hand
+ * whose bids are complete and keep the bid sum rule, as when the owner starts
+ * the play. Both throw `InvalidRecordError` otherwise.
  */
 export async function setStatus(
   matchId: string,
@@ -447,6 +451,23 @@ export async function setStatus(
       throw new StaleHandError('The match changed in the meantime.');
     }
 
+    const changes: DocumentData = { status };
+
+    // Leaving the joining by hand starts the match as `startMatch` does.
+    if (
+      match.status === MatchStatus.PLAYERS_JOINING
+      && status !== MatchStatus.PLAYERS_JOINING
+      && status !== MatchStatus.CLOSED
+    ) {
+      const playerCount = activePlayers(match.players).length;
+
+      if (playerCount < MIN_PLAYERS) {
+        throw new InvalidRecordError('Not enough players at the table.');
+      }
+
+      changes.settings = resolveSequence(match.settings, playerCount);
+    }
+
     if (status === MatchStatus.PLAYING && match.status !== MatchStatus.PLAYING) {
       const hand = match.currentHandId
         ? await handIn(transaction, matchId, match.currentHandId)
@@ -459,7 +480,7 @@ export async function setStatus(
       transaction.update(handRef(matchId, hand.id), { playerTurn: null });
     }
 
-    transaction.update(matchRef(matchId), { status });
+    transaction.update(matchRef(matchId), changes);
   });
 }
 
