@@ -112,7 +112,8 @@ export function allowedBids(
  * placed add up to `r`, every player still to bid must bid 0; and when one
  * player is left, their bid can only be `r − Σa`. Returns the forced bid of
  * each player still to bid, or an empty record while their bids are still open
- * (and under the other rules).
+ * (and under the other rules, or when one of them already has tricks
+ * recorded).
  */
 export function forcedBids(
   hand: Pick<Hand, 'cardsPerHand' | 'entries' | 'players'>,
@@ -124,8 +125,13 @@ export function forcedBids(
 
   const waiting = hand.players.filter((playerId) => !hasBid(hand, playerId));
   const left = hand.cardsPerHand - bidSum(hand);
+  // An entry the owner gave tricks before its bid is not one the security
+  // rules let a fill reach, so its player bids as usual.
+  const untouched = waiting.every(
+    (playerId) => (hand.entries[playerId]?.tricksWon ?? null) === null,
+  );
 
-  if (waiting.length === 0 || left < 0 || (left > 0 && waiting.length > 1)) {
+  if (waiting.length === 0 || !untouched || left < 0 || (left > 0 && waiting.length > 1)) {
     return {};
   }
 
