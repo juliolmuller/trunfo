@@ -2,7 +2,7 @@
 
 This document describes what the app should do, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
 
-> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them with three exceptions. The public list of match events and the owner adding users as players are still to come (for now users join by themselves and the owner adds guests). And a player removed after being dealt in keeps their records and stays listed in those hands, as proposed in [D13](./decisions.md#d13-provisional-answers-to-open-questions), until that decision is settled; the app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
+> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them except two, still to come: the public list of match events, and the answers settled in [D13](./decisions.md#d13-answers-to-open-questions). The app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
 
 ## Purpose
 
@@ -21,7 +21,7 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 
 The scoreboard is public so that anyone at the table can audit the match, even without an account.
 
-A match is reached only by its link. The app lists only the matches the user owns or takes part in, and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but no one can list matches other than their own.
+A match is reached only by its link. The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`. Listing a pending offer to someone who isn't a member yet needs a rule change, which comes with the ownership transfer part of D13.
 
 ## Match owner
 
@@ -91,9 +91,9 @@ The owner can set any status by hand. The rules below say what the app checks wh
 
 - Users can join a match by themselves only while it is `PLAYERS_JOINING`.
 - At most 20 players can be at the table; players who left don't count. Joining, adding a player or bringing one back is refused while 20 are at the table, and the security rules enforce this.
-- The owner can add players, of either kind, in any status before `CLOSED`. A player added after the first hand is a late joiner and starts with `lateJoinStartingScore`.
+- The owner can add `guest` players in any status before `CLOSED`. A `user` player always joins by themselves, so no one is put in a match without agreeing ([D14](./decisions.md#d14-users-join-matches-by-themselves)). A player added or joining after the first hand is a late joiner and starts with `lateJoinStartingScore`.
 - Between hands, the owner can move the match back to `PLAYERS_JOINING` to change the players: users can join by themselves again, and the owner can add, remove and reorder players. When the players are set, the owner resumes the match, which goes back to `AWAITING`.
-- Hands already played keep their records. Each hand lists only the current players who took part in it: a player who joined later is not in earlier hands, and a removed player is no longer listed.
+- Hands already played keep their records. Each hand lists only the players dealt into it: a player who joined later is not in earlier hands, and a player removed later stays listed in the hands they played, marked as having left ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Starting a hand
 
@@ -119,7 +119,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - `playerTurn` is not used.
 - The owner can close the hand only when every player has reported and the reported tricks add up to the number of tricks in the hand: `Σg = r`.
 - If they don't add up, the app blocks closing the hand. The table sorts out offline who reported the wrong number, and the owner corrects it.
-- When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`, or to `CLOSED` if it was the last hand.
+- When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`. There is no last hand: only the owner closes the match ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Locking submitted values
 
@@ -140,6 +140,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 
 ## Open questions
 
+Ownership transfer is settled in [D13](./decisions.md#d13-answers-to-open-questions).
+
 - **Audit trail:** whether owner corrections to past hands should be listed as match events, so anyone can see what changed and who changed it.
 - **Reopening:** whether a closed match can be reopened by the owner.
-- **Ownership transfer:** whether the new owner must be a `user` player in the match, or can be any user.

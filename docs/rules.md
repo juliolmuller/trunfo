@@ -84,6 +84,8 @@ By default, hitting a bid of zero scores `0`. Some players prefer a variant in w
 
 ### Cards sequence
 
+> Superseded by [D13](./decisions.md#d13-answers-to-open-questions): there will be no cards sequence setting, and the owner picks the cards of each hand from a suggestion. This section describes the app until that is implemented.
+
 The deck has **80 cards**, so each player can be dealt at most `⌊80 / j⌋` cards. For example, with 10 players the maximum is 8 cards per hand.
 
 By default, the first hand deals 1 card per player, and each following hand deals one more, until the maximum is reached: `1, 2, 3, …, ⌊80 / j⌋`. The sequence can be customized when the match is created.
@@ -102,9 +104,6 @@ Players may join a match in progress. A late joiner starts with `lateJoinStartin
 
 ## Open questions
 
-These points are not settled yet and should be decided before they are implemented:
+These points are not settled yet and should be decided before they are implemented. The zero bid score value, players leaving and `mustEqual` with earlier bids are settled in [D13](./decisions.md#d13-answers-to-open-questions).
 
-- **Zero bid score value:** how many points a hit zero bid earns when `zeroBidScores` is on. The current code awards `5`.
 - **Simplified scoring:** the current code has a `simplified` scoring mode (`+10` for any hit, `−10` for any miss). It is not part of the rules above, so it is unclear whether it should stay as a setting.
-- **Players leaving or joining mid-match:** how the cards sequence adapts when `j` changes and `⌊80 / j⌋` changes with it, and what happens to a leaving player's score.
-- **`mustEqual` with earlier bids:** what happens if earlier players' bids already add up to `r` or more before the last player bids.

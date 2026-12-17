@@ -32,7 +32,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Português | English (code) | Meaning |
 |---|---|---|
 | Acertar zero pontua | `zeroBidScores` | Whether hitting a bid of zero earns points. Off by default. |
-| Sequência de cartas por partida | `cardsSequence` | Cards dealt per hand, hand by hand. Defaults to `1, 2, 3, …, ⌊80 / j⌋`. |
+| Sequência de cartas por partida | `cardsSequence` | Cards dealt per hand, hand by hand. Defaults to `1, 2, 3, …, ⌊80 / j⌋`. Superseded by [D13](./decisions.md#d13-answers-to-open-questions), which replaces it with a choice per hand. |
 | Regra da soma dos palpites | `bidSumRule` | `free`, `mustEqual` (sum of bids must equal `r`) or `mustNotEqual` (sum of bids must not equal `r`). |
 | Pontuação inicial de quem entra no meio | `lateJoinStartingScore` | Starting score of a player who joins a match in progress. `0` by default. |
 
