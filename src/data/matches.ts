@@ -377,8 +377,31 @@ export async function updateMatchDetails(
   });
 }
 
-export async function setStatus(matchId: string, status: MatchStatus): Promise<void> {
-  await updateDoc(matchRef(matchId), { status });
+/**
+ * The match state the owner saw when they chose a status, which a status change
+ * is bound to.
+ */
+export type SeenState = Pick<Match, 'currentHandId' | 'status'>;
+
+/**
+ * Sets the status by hand, or closes the match. It runs in a transaction, so it
+ * fails offline instead of queuing, and throws `StaleHandError` when the status
+ * or the current hand changed since the owner saw them.
+ */
+export async function setStatus(
+  matchId: string,
+  status: MatchStatus,
+  seen: SeenState,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+
+    if (match.status !== seen.status || match.currentHandId !== seen.currentHandId) {
+      throw new StaleHandError('The match changed in the meantime.');
+    }
+
+    transaction.update(matchRef(matchId), { status });
+  });
 }
 
 /**

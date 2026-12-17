@@ -19,7 +19,7 @@ import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useState } from 'react';
 
-import { setStatus, transferOwnership, updateMatchDetails } from '~/data/matches';
+import { type SeenState, setStatus, transferOwnership, updateMatchDetails } from '~/data/matches';
 import { activePlayers } from '~/domain/players';
 import { MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
@@ -43,9 +43,15 @@ interface DialogProps {
   view: MatchView;
 }
 
+function seenState(view: MatchView): SeenState {
+  return { status: view.match.status, currentHandId: view.match.currentHandId };
+}
+
 function StatusDialog({ view, onClose, closer }: DialogProps): ReactNode {
   const { pending, run } = useAction();
   const [status, setValue] = useState<MatchStatus>(view.match.status);
+  // The state the owner saw on opening, which the change is bound to.
+  const [seen] = useState(() => seenState(view));
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
@@ -73,7 +79,9 @@ function StatusDialog({ view, onClose, closer }: DialogProps): ReactNode {
           onClick={() => {
             const closeThis = closer();
 
-            run(() => setStatus(view.match.id, status)).then((ok) => ok && closeThis());
+            run(() => setStatus(view.match.id, status, seen), {
+              error: t('owner.statusError'),
+            }).then((ok) => ok && closeThis());
           }}
         >
           {t('common.save')}
@@ -193,9 +201,16 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
   const { dialog } = dialogs;
   const { pending, run } = useAction();
   const closed = view.match.status === MatchStatus.CLOSED;
+  // The state the owner saw on asking to close, which closing is bound to.
+  const [closingSeen, setClosingSeen] = useState(() => seenState(view));
 
   const open = (key: DialogKey): void => {
     setAnchor(null);
+
+    if (key === 'close') {
+      setClosingSeen(seenState(view));
+    }
+
     dialogs.open(key);
   };
 
@@ -263,7 +278,9 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
         onConfirm={() => {
           const closeThis = dialogs.closer();
 
-          run(() => setStatus(view.match.id, MatchStatus.CLOSED)).then((ok) => ok && closeThis());
+          run(() => setStatus(view.match.id, MatchStatus.CLOSED, closingSeen), {
+            error: t('owner.statusError'),
+          }).then((ok) => ok && closeThis());
         }}
       />
     </>

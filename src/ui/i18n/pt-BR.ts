@@ -141,6 +141,8 @@ export const ptBR = {
     'Só jogadores com conta no app podem virar donos. Ainda não há nenhum além de você.',
   'owner.transfer.submit': 'Passar a posse',
   'owner.close': 'Encerrar o jogo',
+  'owner.statusError':
+    'Não deu para salvar. Se o jogo andou enquanto isso, confira e tente de novo.',
   'owner.close.title': 'Encerrar o jogo?',
   'owner.close.body':
     'Depois de encerrado, ninguém mais registra palpites, resultados ou correções. O placar fica público para consulta.',

@@ -20,6 +20,7 @@ import {
   removePlayer,
   reportTricks,
   SequenceChangedError,
+  setStatus,
   StaleHandError,
   startHand,
   startMatch,
@@ -857,5 +858,33 @@ describe('updateMatchDetails', () => {
     await updateMatchDetails('match-1', { settings });
 
     expect(storedMatch().settings.cardsSequence).toEqual([5, 5]);
+  });
+});
+
+describe('setStatus', () => {
+  beforeEach(seatThreeWhileJoining);
+
+  const joining = { status: MatchStatus.PLAYERS_JOINING, currentHandId: null };
+
+  it('sets the status when the match is as the owner saw it', async () => {
+    await setStatus('match-1', MatchStatus.CLOSED, joining);
+
+    expect(storedMatch().status).toBe(MatchStatus.CLOSED);
+  });
+
+  it('refuses when the status changed since the owner saw it', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'awaiting' });
+
+    await expect(setStatus('match-1', MatchStatus.CLOSED, joining)).rejects.toThrow(StaleHandError);
+    expect(storedMatch().status).toBe('awaiting');
+  });
+
+  it('refuses when a new hand started since the owner saw the match', async () => {
+    const seen = { status: MatchStatus.BIDDING, currentHandId: 'h0' };
+
+    store.set('matches/match-1', { ...storedMatch(), status: 'bidding', currentHandId: 'h1' });
+
+    await expect(setStatus('match-1', MatchStatus.CLOSED, seen)).rejects.toThrow(StaleHandError);
+    expect(storedMatch().status).toBe('bidding');
   });
 });
