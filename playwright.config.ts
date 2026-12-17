@@ -5,8 +5,11 @@ import { defineConfig, devices } from '@playwright/test';
  * browser against the Firebase Emulator Suite. Use `bun run test:e2e`, which
  * builds, starts the emulators and runs these tests.
  *
- * Set `E2E_BASE_URL` to run against a server that is already up (for example
- * `bun run dev`), and `E2E_CHROMIUM_PATH` to use a Chromium already installed.
+ * Set `E2E_BASE_URL` to run against a server of that same build that is already
+ * up (`bun run build:emulator && bun run preview`), with the emulators started
+ * for its project (`demo-trunfo-e2e`). Not `bun run dev`: that app uses the
+ * development project, which the tests don't clear between journeys. Set
+ * `E2E_CHROMIUM_PATH` to use a Chromium already installed.
  */
 const baseURL = process.env.E2E_BASE_URL ?? 'http://127.0.0.1:4173';
 const executablePath = process.env.E2E_CHROMIUM_PATH;

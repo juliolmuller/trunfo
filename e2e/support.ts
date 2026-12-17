@@ -1,11 +1,16 @@
 import { type Browser, expect, type Page } from '@playwright/test';
 
-const PROJECT = 'demo-trunfo';
+/**
+ * The end-to-end build's own emulator project (`.env.emulator`), apart from
+ * `demo-trunfo`, which `bun run dev` keeps between runs.
+ */
+const PROJECT = 'demo-trunfo-e2e';
 const FIRESTORE = 'http://127.0.0.1:8180';
 const AUTH = 'http://127.0.0.1:9099';
 
 /**
- * Clears the emulators, so every test starts from an empty database.
+ * Clears the end-to-end project in the emulators, so every test starts from an
+ * empty database. Only that project: development data is never cleared.
  */
 export async function resetEmulators(): Promise<void> {
   await Promise.all([

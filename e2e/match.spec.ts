@@ -77,6 +77,8 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
   await signIn(bruno, 'Bruno');
   await bruno.goto(url);
   await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  // Wait for Bruno's seat before adding the guest, so the seat order is fixed.
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
   await addGuest(page, 'Vó Lurdes');
   await page.getByRole('button', { name: 'Começar o jogo' }).click();
 

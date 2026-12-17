@@ -49,7 +49,7 @@ The project uses [Bun](https://bun.sh). The Node.js version is pinned in [`.nvmr
 | `bun run test:e2e` | Builds the app for the emulators and runs the end-to-end tests in Chromium. |
 | `.agents/gates/verify.sh` | Runs every quality gate whose package script exists, the same way CI does. |
 
-Local development and every test run on the [Firebase Emulator Suite](https://firebase.google.com/docs/emulator-suite) under the demo project `demo-trunfo`: no credentials needed, and production data is never touched. The emulators need Java 21 or later. Only `dev:prod` and production builds read the Firebase web config from `.env.local` (see [`.env.example`](./.env.example)).
+Local development and every test run on the [Firebase Emulator Suite](https://firebase.google.com/docs/emulator-suite) under demo projects (`demo-trunfo` for development, `demo-trunfo-e2e` for the end-to-end tests, which clear it): no credentials needed, and production data is never touched. The emulators need Java 21 or later. Only `dev:prod` and production builds read the Firebase web config from `.env.local` (see [`.env.example`](./.env.example)).
 
 ## Keeping this harness up to date
 

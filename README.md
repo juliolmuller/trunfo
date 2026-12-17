@@ -41,6 +41,14 @@ bun run test:rules   # Firestore security rules, against the emulator
 bun run test:e2e     # builds the app and runs the journeys in Chromium against the emulators
 ```
 
+Before the first `test:e2e`, install the browser Playwright drives (CI does the same):
+
+```sh
+bunx playwright install --with-deps chromium
+```
+
+The end-to-end tests use their own emulator project, `demo-trunfo-e2e`, and clear it before each journey; the development data in `demo-trunfo` is never touched.
+
 See [testing](./.agents/rules/testing.md) for the conventions.
 
 ## Deploying
