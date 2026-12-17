@@ -102,9 +102,6 @@ Players may join a match in progress. A late joiner starts with `lateJoinStartin
 
 ## Open questions
 
-These points are not settled yet and should be decided before they are implemented:
+These points are not settled yet and should be decided before they are implemented. The zero bid score value, players leaving and `mustEqual` with earlier bids are settled in [D13](./decisions.md#d13-answers-to-open-questions).
 
-- **Zero bid score value:** how many points a hit zero bid earns when `zeroBidScores` is on. The current code awards `5`.
 - **Simplified scoring:** the current code has a `simplified` scoring mode (`+10` for any hit, `−10` for any miss). It is not part of the rules above, so it is unclear whether it should stay as a setting.
-- **Players leaving or joining mid-match:** how the cards sequence adapts when `j` changes and `⌊80 / j⌋` changes with it, and what happens to a leaving player's score.
-- **`mustEqual` with earlier bids:** what happens if earlier players' bids already add up to `r` or more before the last player bids.
