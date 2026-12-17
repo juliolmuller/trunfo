@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithTheme } from '~/test/render';
@@ -61,13 +62,27 @@ describe('NumberPicker', () => {
     });
 
     it('moves the focus to the value picked with the arrow keys', async () => {
-      renderWithTheme(
-        <NumberPicker label="Palpite" max={3} value={0} onChange={vi.fn()} allowed={[0, 2, 3]} />,
-      );
+      function StatefulPicker() {
+        const [value, setValue] = useState<null | number>(0);
+
+        return (
+          <NumberPicker
+            label="Palpite"
+            max={3}
+            value={value}
+            onChange={setValue}
+            allowed={[0, 2, 3]}
+          />
+        );
+      }
+
+      renderWithTheme(<StatefulPicker />);
       screen.getByRole('radio', { name: '0' }).focus();
       await userEvent.keyboard('{ArrowRight}');
 
+      expect(screen.getByRole('radio', { name: '2' })).toHaveAttribute('aria-checked', 'true');
       expect(screen.getByRole('radio', { name: '2' })).toHaveFocus();
+      expect(screen.getByRole('radio', { name: '2' })).toHaveAttribute('tabindex', '0');
     });
 
     it('keeps a tab stop on the first allowed value when the selected one is no longer allowed', () => {
