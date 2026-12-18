@@ -1155,6 +1155,22 @@ describe('hands', () => {
           await assertFails(bidAndFill(2, { g2: 0, g3: 0 }, 2));
         });
 
+        it('does not let a fill skip a seat with tricks but no bid', async () => {
+          await seed('bidding', {
+            players: [ALICE, 'g2', 'g3', 'g4'],
+            cardsPerHand: 3,
+            bidSum: 1,
+            entries: {
+              [ALICE]: { bid: null, tricksWon: null },
+              g2: { bid: null, tricksWon: 1 },
+              g3: { bid: 1, tricksWon: null },
+              g4: { bid: null, tricksWon: null },
+            },
+          });
+          await updateMatch({ 'settings.bidSumRule': 'mustEqual' });
+          await assertFails(bidAndFill(1, { g4: 1 }, 3));
+        });
+
         it.each(['free', 'mustNotEqual'])('does not fill in bids under %s', async (rule) => {
           await seedThree(null, rule);
           await assertFails(bidAndFill(3, { g2: 0, g3: 0 }, 3));

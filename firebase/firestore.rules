@@ -311,6 +311,11 @@ service cloud.firestore {
             : null;
         }
 
+        // Every one of the `n` players of a hand holds a bid. Unrolled, like seatOf.
+        function everyoneBid(players, entries, n) {
+          return (n <= 0 || entries[players[0]].bid != null) && (n <= 1 || entries[players[1]].bid != null) && (n <= 2 || entries[players[2]].bid != null) && (n <= 3 || entries[players[3]].bid != null) && (n <= 4 || entries[players[4]].bid != null) && (n <= 5 || entries[players[5]].bid != null) && (n <= 6 || entries[players[6]].bid != null) && (n <= 7 || entries[players[7]].bid != null) && (n <= 8 || entries[players[8]].bid != null) && (n <= 9 || entries[players[9]].bid != null) && (n <= 10 || entries[players[10]].bid != null) && (n <= 11 || entries[players[11]].bid != null) && (n <= 12 || entries[players[12]].bid != null) && (n <= 13 || entries[players[13]].bid != null) && (n <= 14 || entries[players[14]].bid != null) && (n <= 15 || entries[players[15]].bid != null) && (n <= 16 || entries[players[16]].bid != null) && (n <= 17 || entries[players[17]].bid != null) && (n <= 18 || entries[players[18]].bid != null) && (n <= 19 || entries[players[19]].bid != null);
+        }
+
         // The bids respect the match's bid sum rule (docs/rules.md). `bidSum` is
         // kept on the hand because the rules can't add up the entries: under
         // `mustEqual` the bids never pass the tricks and end equal to them; under
@@ -342,7 +347,9 @@ service cloud.firestore {
         // The rules have no loops, so the entries are counted instead of checked
         // one by one: every entry that was empty (no bid, no tricks) is filled
         // now, those are exactly the ones this write changed, and each of them
-        // but the bidder's own now holds the forced bid. More than one fill only
+        // but the bidder's own now holds the forced bid. isOwnBid also requires
+        // every seat to hold a bid afterwards, so a seat left without a bid but
+        // with tricks recorded can't be skipped by the count. More than one fill only
         // when it is 0, so `bidSum` grows by `forced` per fill and still adds up.
         function fillsForcedBids(fills, forced, own) {
           let before = resource.data.entries.values();
@@ -392,7 +399,9 @@ service cloud.firestore {
             && request.resource.data.bidSum == resource.data.bidSum + request.resource.data.entries[uid()].bid + forced * fills.size()
             && (fills.size() == 0
               ? next == nextToBid(players, request.resource.data.entries, players.size(), seatOf(players, players.size(), uid()))
-              : next == null && fillsForcedBids(fills, forced, request.resource.data.entries[uid()].bid))
+              : next == null
+                && everyoneBid(players, request.resource.data.entries, players.size())
+                && fillsForcedBids(fills, forced, request.resource.data.entries[uid()].bid))
             && bidSumRuleHolds(request.resource.data, parentMatch().settings.bidSumRule, next == null);
         }
 
