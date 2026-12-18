@@ -185,30 +185,12 @@ function MatchCard({
 function MyMatches({ userId }: { userId: string }): ReactNode {
   const own = useMyMatches(userId);
   const offers = useOfferedMatches(userId);
-  // Either list failing to load doesn't hide the other: the failure shows as a
-  // notice above what did load.
+  // Each list shows as soon as it loads, and either one failing doesn't hide
+  // the other: the failure shows as a notice above what did load.
   const offered = offers.error ? [] : offers.matches;
   const offeredIds = new Set(offered?.map((match) => match.id));
   const matches = own.error ? [] : own.matches?.filter((match) => !offeredIds.has(match.id));
-
-  // Both lists must load, or the offers fail, before the page can say there is
-  // nothing, so a pending offer never goes unseen.
-  if (!matches || !offered) {
-    return (
-      <Grid container spacing={2}>
-        {[0, 1, 2].map((key) => (
-          <Grid key={key} size={{ xs: 12, sm: 6, lg: 4 }}>
-            <Skeleton variant="rounded" height={120} />
-          </Grid>
-        ))}
-      </Grid>
-    );
-  }
-
-  // Without the user's own matches, the page can't say there are none.
-  if (own.error && offered.length === 0) {
-    return <Alert severity="error">{t('home.loadError')}</Alert>;
-  }
+  const loading = !matches || !offered;
 
   const notices = (
     <>
@@ -217,7 +199,14 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
     </>
   );
 
-  if (matches.length === 0 && offered.length === 0) {
+  // Both lists must load, or the offers fail, before the page can say there is
+  // nothing, so a pending offer never goes unseen. Without the user's own
+  // matches, the page can't say there are none.
+  if (!loading && matches.length === 0 && offered.length === 0) {
+    if (own.error) {
+      return <Stack spacing={2}>{notices}</Stack>;
+    }
+
     return (
       <Stack spacing={2}>
         {notices}
@@ -245,16 +234,22 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
     <Stack spacing={2}>
       {notices}
       <Grid container spacing={2}>
-        {offered.map((match) => (
+        {offered?.map((match) => (
           <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
             <MatchCard match={match} userId={userId} offered />
           </Grid>
         ))}
-        {matches.map((match) => (
+        {matches?.map((match) => (
           <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
             <MatchCard match={match} userId={userId} />
           </Grid>
         ))}
+        {loading
+          && [0, 1, 2].map((key) => (
+            <Grid key={`loading-${key}`} size={{ xs: 12, sm: 6, lg: 4 }}>
+              <Skeleton variant="rounded" height={120} />
+            </Grid>
+          ))}
       </Grid>
     </Stack>
   );
