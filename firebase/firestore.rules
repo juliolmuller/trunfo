@@ -74,6 +74,7 @@ service cloud.firestore {
           && data.handsPlayed >= 0
           && data.activePlayerIds is list
           && data.activePlayerIds.size() <= 20
+          && data.activePlayerIds.size() == data.activePlayerIds.toSet().size()
           && data.players.keys().hasAll(data.activePlayerIds)
           && data.lastSeat is int
           && data.lastSeat >= 0;
@@ -82,10 +83,12 @@ service cloud.firestore {
       // A player joins in the seat after `lastSeat` and is added to
       // `activePlayerIds`, the players at the table. That list holds at most 20
       // (validMatchShape), so no write, a join or bringing someone back, can
-      // seat a 21st player (docs/rules.md).
+      // seat a 21st player (docs/rules.md). Each player is in it once, so the
+      // list counts the players at the table.
       function takesNextSeat(id, player) {
         return player.seat == resource.data.lastSeat + 1
           && request.resource.data.lastSeat == player.seat
+          && request.resource.data.activePlayerIds.size() == request.resource.data.activePlayerIds.toSet().size()
           && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([id].toSet());
       }
 
@@ -115,18 +118,21 @@ service cloud.firestore {
       }
 
       // A user whose record stayed after they were removed comes back to the
-      // table on their own, while players are joining (docs/rules.md#players-leaving).
-      // Their record, seat and score are kept; only `activePlayerIds` changes.
+      // table on their own, while players are joining between hands
+      // (docs/rules.md#players-leaving). Their record, seat and score are kept;
+      // only `activePlayerIds` changes, by their id alone.
       function isSelfReturn() {
         let player = resource.data.players[uid()];
         return signedIn()
           && resource.data.status == 'players joining'
+          && resource.data.currentHandId == null
           && changedKeys().hasOnly(['activePlayerIds'])
           && uid() in resource.data.players
           && player.kind == 'user'
           && player.userId == uid()
           && !(uid() in resource.data.activePlayerIds)
           && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([uid()].toSet())
+          && request.resource.data.activePlayerIds.size() == resource.data.activePlayerIds.size() + 1
           && request.resource.data.activePlayerIds.size() <= 20;
       }
 
@@ -231,11 +237,12 @@ service cloud.firestore {
         let returning = after.difference(before).intersection(resource.data.players.keys().toSet());
         return (before.difference(after).size() == 0
             || (resource.data.currentHandId == null && request.resource.data.currentHandId == null))
-          && (returning.size() == 0 || resource.data.status == 'players joining');
+          && (returning.size() == 0
+            || (resource.data.status == 'players joining' && resource.data.currentHandId == null));
       }
 
-      // A player record keeps who it is once added: its `kind`, `userId` and
-      // `joinedAt` never change (D14). The rules can't loop over the map, so the
+      // A player record keeps who it is once added: only its `name` and `seat`
+      // change, so `kind`, `userId`, `joinedAt` and `startingScore` never do (D14). The rules can't loop over the map, so the
       // owner edits only the records of players at the table, at most 20
       // (`activePlayerIds`), and at most two at once, as a rename or swapping
       // two seats does; the rules check each player at the table in turn.
@@ -263,9 +270,7 @@ service cloud.firestore {
       }
 
       function keepsPlayerIdentity(before, after) {
-        return after.kind == before.kind
-          && after.userId == before.userId
-          && after.joinedAt == before.joinedAt;
+        return after.diff(before).affectedKeys().hasOnly(['name', 'seat']);
       }
 
       // The owner runs an open match. `createdBy` and `createdAt` never change.

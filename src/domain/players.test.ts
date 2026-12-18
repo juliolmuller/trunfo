@@ -38,12 +38,20 @@ describe('canRemovePlayers', () => {
 });
 
 describe('canBringBackPlayers', () => {
-  it('is true while players are joining', () => {
-    expect(canBringBackPlayers({ status: MatchStatus.PLAYERS_JOINING })).toBe(true);
+  it('is true while players are joining between hands', () => {
+    expect(canBringBackPlayers({ status: MatchStatus.PLAYERS_JOINING, currentHandId: null })).toBe(
+      true,
+    );
+  });
+
+  it('is false while a hand is in progress', () => {
+    expect(canBringBackPlayers({ status: MatchStatus.PLAYERS_JOINING, currentHandId: 'h1' })).toBe(
+      false,
+    );
   });
 
   it('is false once the match is under way', () => {
-    expect(canBringBackPlayers({ status: MatchStatus.AWAITING })).toBe(false);
+    expect(canBringBackPlayers({ status: MatchStatus.AWAITING, currentHandId: null })).toBe(false);
   });
 });
 

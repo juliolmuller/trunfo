@@ -469,8 +469,10 @@ describe('player operations', () => {
   });
 
   describe('saveSeats', () => {
+    const seen = [buildPlayer({ id: 'p1', seat: 1 }), buildPlayer({ id: 'p2', seat: 2 })];
+
     it('saves the seats of the records the owner saw', async () => {
-      await saveSeats('match-1', [
+      await saveSeats('match-1', seen, [
         buildPlayer({ id: 'p2', seat: 1 }),
         buildPlayer({ id: 'p1', seat: 2 }),
       ]);
@@ -485,8 +487,36 @@ describe('player operations', () => {
         buildPlayer({ id: 'p1', seat: 2, joinedAt: new Date(0) }),
       ];
 
-      await expect(saveSeats('match-1', order)).rejects.toThrow(StalePlayerError);
+      await expect(saveSeats('match-1', seen, order)).rejects.toThrow(StalePlayerError);
       expect(storedMatch().players.p1.seat).toBe(1);
+    });
+
+    it('refuses an order made before a player came back to the table', async () => {
+      store.set('matches/match-1', { ...storedMatch(), activePlayerIds: ['p1', 'p2', 'p3'] });
+
+      await expect(
+        saveSeats('match-1', seen, [
+          buildPlayer({ id: 'p2', seat: 1 }),
+          buildPlayer({ id: 'p1', seat: 2 }),
+        ]),
+      ).rejects.toThrow(StalePlayerError);
+      expect(storedMatch().players.p1.seat).toBe(1);
+    });
+
+    it('refuses an order made before the seats changed', async () => {
+      const players = storedMatch().players;
+
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        players: { ...players, p1: { ...players.p1, seat: 2 }, p2: { ...players.p2, seat: 1 } },
+      });
+
+      await expect(
+        saveSeats('match-1', seen, [
+          buildPlayer({ id: 'p2', seat: 1 }),
+          buildPlayer({ id: 'p1', seat: 2 }),
+        ]),
+      ).rejects.toThrow(StalePlayerError);
     });
   });
 

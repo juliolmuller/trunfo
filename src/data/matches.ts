@@ -429,16 +429,34 @@ export async function rejoinPlayer(matchId: string, playerId: string): Promise<v
 
 /**
  * Saves the seats of every player, after the owner reorders the table. Bound to
- * the records the owner saw, so a stale order can't seat a player who was
- * removed and joined again under the same id.
+ * the table the owner saw (`seen`: who sat where, and which records), so a
+ * stale order can't land after someone came back, left or moved meanwhile.
  */
-export async function saveSeats(matchId: string, players: readonly MatchPlayer[]): Promise<void> {
+export async function saveSeats(
+  matchId: string,
+  seen: readonly MatchPlayer[],
+  players: readonly MatchPlayer[],
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
+    const table = activePlayers(match.players);
+    const ordered = activePlayers(seen);
+    const unchanged =
+      table.length === ordered.length
+      && table.every((player, index) => {
+        const saw = ordered[index];
+
+        return (
+          !!saw
+          && player.id === saw.id
+          && player.seat === saw.seat
+          && player.joinedAt.getTime() === saw.joinedAt.getTime()
+        );
+      });
     const changes: DocumentData = {};
 
     for (const player of players) {
-      if (!sameRecord(match, player)) {
+      if (!unchanged || !sameRecord(match, player)) {
         throw new StalePlayerError();
       }
 

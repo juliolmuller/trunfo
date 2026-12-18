@@ -143,9 +143,9 @@ function PlayerActions({
   const wasDealtIn = view.hands.some((hand) => hand.players.includes(player.id));
 
   const move = (offset: -1 | 1): void => {
-    run(() =>
-      saveSeats(view.match.id, movePlayer(activePlayers(view.match.players), player.id, offset)),
-    );
+    const seen = activePlayers(view.match.players);
+
+    run(() => saveSeats(view.match.id, seen, movePlayer(seen, player.id, offset)));
   };
 
   return (

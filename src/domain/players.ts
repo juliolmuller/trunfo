@@ -29,10 +29,10 @@ export function canRemovePlayers(match: Pick<Match, 'currentHandId'>): boolean {
 /**
  * Whether a player who left can come back now: only while the match is open to
  * players again (`PLAYERS_JOINING`,
- * docs/decisions.md#d13-answers-to-open-questions).
+ * docs/decisions.md#d13-answers-to-open-questions) and between hands.
  */
-export function canBringBackPlayers(match: Pick<Match, 'status'>): boolean {
-  return match.status === MatchStatus.PLAYERS_JOINING;
+export function canBringBackPlayers(match: Pick<Match, 'currentHandId' | 'status'>): boolean {
+  return match.status === MatchStatus.PLAYERS_JOINING && match.currentHandId === null;
 }
 
 /**
