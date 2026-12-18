@@ -27,7 +27,13 @@ import {
   isValidBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
-import { activePlayers, hasRoomForPlayer, joiningScore } from '~/domain/players';
+import {
+  activePlayers,
+  canBringBackPlayers,
+  canRemovePlayers,
+  hasRoomForPlayer,
+  joiningScore,
+} from '~/domain/players';
 import { isValidTricks, scoringProblem } from '~/domain/reporting';
 import {
   areSettingsLocked,
@@ -202,7 +208,25 @@ async function addPlayerInTransaction(
     const snapshot = await transaction.get(matchRef(matchId));
     const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
 
-    if (match.players.some((player) => player.id === playerId)) {
+    const existing = match.players.find((player) => player.id === playerId);
+
+    if (existing) {
+      // A user removed earlier comes back with the record they kept, only on
+      // their own and while players are joining (docs/rules.md#players-leaving).
+      if (existing.active || existing.kind !== 'user' || memberId !== playerId) {
+        return;
+      }
+
+      if (!canBringBackPlayers(match)) {
+        throw new PlayersNotJoiningError();
+      }
+
+      if (!hasRoomForPlayer(match)) {
+        throw new MatchFullError();
+      }
+
+      transaction.update(matchRef(matchId), { activePlayerIds: arrayUnion(playerId) });
+
       return;
     }
 
@@ -227,7 +251,8 @@ async function addPlayerInTransaction(
 
 /**
  * Adds the signed-in user as a player, with the starting score the security
- * rules require, read from the match as it is now.
+ * rules require, read from the match as it is now. A user who was removed but
+ * kept their record comes back to the table with it instead.
  */
 export async function joinMatch(match: Match, user: User): Promise<void> {
   await addPlayerInTransaction(
@@ -315,12 +340,35 @@ async function wasDealtIn(matchId: string, playerId: string): Promise<boolean> {
 }
 
 /**
- * Removes a player. One who was dealt into a hand, as the hands stored say,
- * stays on the scoreboard, marked as having left, so past hands still add up.
- * The match is read again in a transaction, so two removals at once count the
- * player only once; a hand dealt since the hands were read keeps the record.
- * Nothing happens when the record is no longer the one shown (`joinedAt`): the
- * player was removed and joined again meanwhile.
+ * Thrown when the owner removes a player while a hand is dealt: players leave
+ * only between hands (docs/decisions.md#d13-answers-to-open-questions).
+ */
+export class HandInProgressError extends Error {
+  public constructor(message = 'Players leave only between hands.') {
+    super(message);
+    this.name = 'HandInProgressError';
+  }
+}
+
+/**
+ * Thrown when the owner brings back a player who left while the match is not
+ * open to players (`PLAYERS_JOINING`).
+ */
+export class PlayersNotJoiningError extends Error {
+  public constructor(message = 'Players come back only while players are joining.') {
+    super(message);
+    this.name = 'PlayersNotJoiningError';
+  }
+}
+
+/**
+ * Removes a player, only between hands (`HandInProgressError`). One who was
+ * dealt into a hand, as the hands stored say, stays on the scoreboard, marked
+ * as having left, so past hands still add up. The match is read again in a
+ * transaction, so two removals at once count the player only once; a hand
+ * closed since the hands were read keeps the record. Nothing happens when the
+ * record is no longer the one shown (`joinedAt`): the player was removed and
+ * joined again meanwhile.
  */
 export async function removePlayer(match: Match, player: MatchPlayer): Promise<void> {
   const dealtIn = await wasDealtIn(match.id, player.id);
@@ -329,11 +377,14 @@ export async function removePlayer(match: Match, player: MatchPlayer): Promise<v
     const snapshot = await transaction.get(matchRef(match.id));
     const current = matchFromDoc(snapshot.id, snapshot.data() ?? {});
     const stored = sameRecord(current, player);
-    const keepRecord =
-      dealtIn || current.currentHandId !== null || current.handsPlayed !== match.handsPlayed;
+    const keepRecord = dealtIn || current.handsPlayed !== match.handsPlayed;
 
     if (!stored || (keepRecord && !stored.active)) {
       return;
+    }
+
+    if (!canRemovePlayers(current)) {
+      throw new HandInProgressError();
     }
 
     const changes: DocumentData = { activePlayerIds: arrayRemove(stored.id) };
@@ -351,7 +402,8 @@ export async function removePlayer(match: Match, player: MatchPlayer): Promise<v
 }
 
 /**
- * Brings back a player who left, if the table has room for them.
+ * Brings back a player who left, only while the match is open to players
+ * (`PlayersNotJoiningError`) and if the table has room for them.
  */
 export async function rejoinPlayer(matchId: string, playerId: string): Promise<void> {
   await runTransaction(db, async (transaction) => {
@@ -361,6 +413,10 @@ export async function rejoinPlayer(matchId: string, playerId: string): Promise<v
 
     if (!player || player.active) {
       return;
+    }
+
+    if (!canBringBackPlayers(match)) {
+      throw new PlayersNotJoiningError();
     }
 
     if (!hasRoomForPlayer(match)) {

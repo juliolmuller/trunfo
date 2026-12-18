@@ -17,6 +17,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
+import ListItemText from '@mui/material/ListItemText';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -24,9 +25,19 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { type FormEvent, type ReactNode, useState } from 'react';
 
-import { addGuest, rejoinPlayer, removePlayer, renamePlayer, saveSeats } from '~/data/matches';
+import {
+  addGuest,
+  HandInProgressError,
+  PlayersNotJoiningError,
+  rejoinPlayer,
+  removePlayer,
+  renamePlayer,
+  saveSeats,
+} from '~/data/matches';
 import {
   activePlayers,
+  canBringBackPlayers,
+  canRemovePlayers,
   hasRoomForPlayer,
   isLateJoin,
   joiningScore,
@@ -167,40 +178,54 @@ function PlayerActions({
         <MoreHoriz fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
-        <MenuItem
-          onClick={() => {
-            setAnchor(null);
-            setTarget(player);
-            setName(player.name);
-            dialogs.open('rename');
-          }}
-        >
-          {t('players.rename')}
-        </MenuItem>
+        {player.active && (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              setTarget(player);
+              setName(player.name);
+              dialogs.open('rename');
+            }}
+          >
+            {t('players.rename')}
+          </MenuItem>
+        )}
         {player.active ? (
           <MenuItem
             sx={{ color: 'error.main' }}
+            disabled={!canRemovePlayers(view.match)}
             onClick={() => {
               setAnchor(null);
               setTarget(player);
               dialogs.open('remove');
             }}
           >
-            {t('players.remove')}
+            <ListItemText
+              primary={t('players.remove')}
+              secondary={
+                canRemovePlayers(view.match) ? undefined : t('players.remove.betweenHands')
+              }
+            />
           </MenuItem>
         ) : (
           <MenuItem
-            disabled={!hasRoomForPlayer(view.match)}
+            disabled={!canBringBackPlayers(view.match) || !hasRoomForPlayer(view.match)}
             onClick={() => {
               setAnchor(null);
               run(() => rejoinPlayer(view.match.id, player.id), {
-                error: hasRoomForPlayer(view.match)
-                  ? undefined
-                  : t('players.full', { max: MAX_PLAYERS }),
+                error: (error) =>
+                  error instanceof PlayersNotJoiningError
+                    ? t('players.rejoin.whileJoining')
+                    : t('players.full', { max: MAX_PLAYERS }),
               });
             }}
           >
-            {t('players.rejoin')}
+            <ListItemText
+              primary={t('players.rejoin')}
+              secondary={
+                canBringBackPlayers(view.match) ? undefined : t('players.rejoin.whileJoining')
+              }
+            />
           </MenuItem>
         )}
       </Menu>
@@ -249,7 +274,12 @@ function PlayerActions({
         onConfirm={() => {
           const closeThis = dialogs.closer();
 
-          run(() => removePlayer(view.match, target)).then((ok) => ok && closeThis());
+          run(() => removePlayer(view.match, target), {
+            error: (error) =>
+              error instanceof HandInProgressError
+                ? t('players.remove.betweenHands')
+                : t('match.actionError'),
+          }).then((ok) => ok && closeThis());
         }}
       />
     </Stack>

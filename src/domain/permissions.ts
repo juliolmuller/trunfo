@@ -21,7 +21,10 @@ export function canJoin(
   match: Pick<Match, 'players' | 'status'>,
   userId: null | string | undefined,
 ): boolean {
-  return !!userId && match.status === MatchStatus.PLAYERS_JOINING && !playerOfUser(match, userId);
+  const player = playerOfUser(match, userId);
+
+  // A user removed earlier may come back on their own (docs/rules.md#players-leaving).
+  return !!userId && match.status === MatchStatus.PLAYERS_JOINING && !player?.active;
 }
 
 /**

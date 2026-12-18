@@ -4,6 +4,8 @@ import { buildHand, buildMatch, buildPlayer, buildPlayers } from '~/test/factori
 
 import {
   activePlayers,
+  canBringBackPlayers,
+  canRemovePlayers,
   hasRoomForPlayer,
   isLateJoin,
   joiningScore,
@@ -11,7 +13,7 @@ import {
   nextLeadPlayer,
   playerOfUser,
 } from './players';
-import { type MatchPlayer } from './types';
+import { type MatchPlayer, MatchStatus } from './types';
 
 describe('activePlayers', () => {
   it('leaves out players who left and sorts by seat', () => {
@@ -22,6 +24,26 @@ describe('activePlayers', () => {
     ];
 
     expect(activePlayers(players).map((player) => player.seat)).toEqual([2, 3]);
+  });
+});
+
+describe('canRemovePlayers', () => {
+  it('is true between hands', () => {
+    expect(canRemovePlayers({ currentHandId: null })).toBe(true);
+  });
+
+  it('is false while a hand is dealt', () => {
+    expect(canRemovePlayers({ currentHandId: 'h0' })).toBe(false);
+  });
+});
+
+describe('canBringBackPlayers', () => {
+  it('is true while players are joining', () => {
+    expect(canBringBackPlayers({ status: MatchStatus.PLAYERS_JOINING })).toBe(true);
+  });
+
+  it('is false once the match is under way', () => {
+    expect(canBringBackPlayers({ status: MatchStatus.AWAITING })).toBe(false);
   });
 });
 

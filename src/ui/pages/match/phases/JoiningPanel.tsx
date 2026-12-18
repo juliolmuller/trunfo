@@ -63,7 +63,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
               <Typography variant="h3" component="h2">
                 {t('status.players joining')}
               </Typography>
-              {view.me && (
+              {view.me?.active && (
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                   <CheckCircleOutline fontSize="small" />
                   <Typography>{t('players.joined')}</Typography>
