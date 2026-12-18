@@ -590,16 +590,19 @@ export async function offerOwnership(
 }
 
 /**
- * Withdraws the offer the owner saw. Nothing happens if it was answered or
- * replaced meanwhile, so a stale screen never withdraws a newer offer.
+ * Withdraws the offer the owner saw. Throws `OfferGoneError`, changing nothing,
+ * if it was answered or replaced meanwhile, so a stale screen never withdraws a
+ * newer offer and never reports one withdrawn.
  */
 export async function cancelOwnershipOffer(matchId: string, offerId: string): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
-    if (match.offer?.id === offerId) {
-      transaction.update(matchRef(matchId), NO_OFFER);
+    if (match.offer?.id !== offerId) {
+      throw new OfferGoneError();
     }
+
+    transaction.update(matchRef(matchId), NO_OFFER);
   });
 }
 
@@ -612,8 +615,8 @@ function sameOffer(match: Match, userId: string, offerId: string): boolean {
 }
 
 /**
- * Turns down the offer the user saw. Nothing happens if it was withdrawn or
- * replaced meanwhile.
+ * Turns down the offer the user saw. Throws `OfferGoneError`, changing nothing,
+ * if it was withdrawn or replaced meanwhile.
  */
 export async function declineOwnershipOffer(
   matchId: string,
@@ -623,9 +626,11 @@ export async function declineOwnershipOffer(
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
-    if (sameOffer(match, userId, offerId)) {
-      transaction.update(matchRef(matchId), NO_OFFER);
+    if (!sameOffer(match, userId, offerId)) {
+      throw new OfferGoneError();
     }
+
+    transaction.update(matchRef(matchId), NO_OFFER);
   });
 }
 

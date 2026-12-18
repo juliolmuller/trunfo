@@ -24,6 +24,7 @@ import { useMyMatches } from '~/data/hooks';
 import {
   cancelOwnershipOffer,
   InvalidRecordError,
+  OfferGoneError,
   offerOwnership,
   type SeenState,
   setStatus,
@@ -217,6 +218,10 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
                 onClick={() =>
                   canceling.run(() => cancelOwnershipOffer(view.match.id, offer.id), {
                     success: t('owner.transfer.canceled'),
+                    error: (error) =>
+                      error instanceof OfferGoneError
+                        ? t('owner.transfer.gone')
+                        : t('match.actionError'),
                   })
                 }
               >

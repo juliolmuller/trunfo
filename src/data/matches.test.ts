@@ -472,8 +472,8 @@ describe('player operations', () => {
       expect(storedMatch()).toMatchObject(NO_OFFER);
     });
 
-    it('leaves an offer that replaced it', async () => {
-      await cancelOwnershipOffer('match-1', 'o0');
+    it('refuses, leaving an offer that replaced it', async () => {
+      await expect(cancelOwnershipOffer('match-1', 'o0')).rejects.toThrow(OfferGoneError);
 
       expect(storedMatch()).toMatchObject({ offerId: 'o1' });
     });
@@ -490,14 +490,14 @@ describe('player operations', () => {
       expect(storedMatch()).toMatchObject(NO_OFFER);
     });
 
-    it('leaves an offer made to someone else', async () => {
-      await declineOwnershipOffer('match-1', 'u3', 'o1');
+    it('refuses, leaving an offer made to someone else', async () => {
+      await expect(declineOwnershipOffer('match-1', 'u3', 'o1')).rejects.toThrow(OfferGoneError);
 
       expect(storedMatch()).toMatchObject({ offerId: 'o1' });
     });
 
-    it('leaves a newer offer to the same user', async () => {
-      await declineOwnershipOffer('match-1', 'u2', 'o0');
+    it('refuses, leaving a newer offer to the same user', async () => {
+      await expect(declineOwnershipOffer('match-1', 'u2', 'o0')).rejects.toThrow(OfferGoneError);
 
       expect(storedMatch()).toMatchObject({ offerId: 'o1' });
     });

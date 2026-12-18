@@ -7,6 +7,10 @@ import { acceptOwnershipOffer, declineOwnershipOffer, OfferGoneError } from '~/d
 import { t } from '../i18n/t';
 import { useAction } from './useAction';
 
+function offerError(error: unknown): string {
+  return error instanceof OfferGoneError ? t('offer.gone') : t('match.actionError');
+}
+
 /**
  * Accept or decline the ownership offer of a match, for the user it is offered
  * to. Both act only on the offer shown: a newer one needs a new look.
@@ -37,8 +41,7 @@ export function OfferActions({
         onClick={() =>
           accept.run(() => acceptOwnershipOffer(matchId, userId, offerId), {
             success: t('offer.accepted'),
-            error: (error) =>
-              error instanceof OfferGoneError ? t('offer.gone') : t('match.actionError'),
+            error: offerError,
           })
         }
       >
@@ -51,6 +54,7 @@ export function OfferActions({
         onClick={() =>
           decline.run(() => declineOwnershipOffer(matchId, userId, offerId), {
             success: t('offer.declined'),
+            error: offerError,
           })
         }
       >

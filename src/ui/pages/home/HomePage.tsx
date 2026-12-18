@@ -185,17 +185,18 @@ function MatchCard({
 function MyMatches({ userId }: { userId: string }): ReactNode {
   const own = useMyMatches(userId);
   const offers = useOfferedMatches(userId);
-  const error = own.error ?? offers.error;
-  const offered = offers.matches;
+  // The offers failing to load doesn't hide the user's own matches: it shows a
+  // warning above them instead.
+  const offered = offers.error ? [] : offers.matches;
   const offeredIds = new Set(offered?.map((match) => match.id));
   const matches = own.matches?.filter((match) => !offeredIds.has(match.id));
 
-  if (error) {
+  if (own.error) {
     return <Alert severity="error">{t('home.loadError')}</Alert>;
   }
 
-  // Both lists must load before the page can say there is nothing, so a pending
-  // offer never goes unseen.
+  // Both lists must load, or the offers fail, before the page can say there is
+  // nothing, so a pending offer never goes unseen.
   if (!matches || !offered) {
     return (
       <Grid container spacing={2}>
@@ -208,40 +209,48 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
     );
   }
 
+  const offersWarning = offers.error && <Alert severity="warning">{t('home.offersError')}</Alert>;
+
   if (matches.length === 0 && offered.length === 0) {
     return (
-      <Card>
-        <EmptyState
-          title={t('home.empty.title')}
-          body={t('home.empty.body')}
-          action={
-            <Button
-              component={RouterLink}
-              to="/matches/new"
-              variant="contained"
-              startIcon={<Add />}
-            >
-              {t('home.newMatch')}
-            </Button>
-          }
-        />
-      </Card>
+      <Stack spacing={2}>
+        {offersWarning}
+        <Card>
+          <EmptyState
+            title={t('home.empty.title')}
+            body={t('home.empty.body')}
+            action={
+              <Button
+                component={RouterLink}
+                to="/matches/new"
+                variant="contained"
+                startIcon={<Add />}
+              >
+                {t('home.newMatch')}
+              </Button>
+            }
+          />
+        </Card>
+      </Stack>
     );
   }
 
   return (
-    <Grid container spacing={2}>
-      {offered.map((match) => (
-        <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
-          <MatchCard match={match} userId={userId} offered />
-        </Grid>
-      ))}
-      {matches.map((match) => (
-        <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
-          <MatchCard match={match} userId={userId} />
-        </Grid>
-      ))}
-    </Grid>
+    <Stack spacing={2}>
+      {offersWarning}
+      <Grid container spacing={2}>
+        {offered.map((match) => (
+          <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+            <MatchCard match={match} userId={userId} offered />
+          </Grid>
+        ))}
+        {matches.map((match) => (
+          <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+            <MatchCard match={match} userId={userId} />
+          </Grid>
+        ))}
+      </Grid>
+    </Stack>
   );
 }
 

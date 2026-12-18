@@ -56,6 +56,8 @@ export const ptBR = {
   'home.loadError': 'Não deu para carregar seus jogos.',
   'home.youOwn': 'Você é o dono',
   'home.offered': 'Posse oferecida a você',
+  'home.offersError':
+    'Não deu para ver se alguém te ofereceu a posse de um jogo. Recarregue a página para tentar de novo.',
 
   // Ownership offers
   'offer.body':
@@ -153,6 +155,8 @@ export const ptBR = {
     'Não deu para carregar quem jogou nos seus outros jogos, então só aparecem os jogadores deste. Feche e abra de novo para tentar outra vez.',
   'owner.transfer.sent': 'Oferta enviada para {name}.',
   'owner.transfer.canceled': 'Oferta cancelada.',
+  'owner.transfer.gone':
+    'Esta oferta já foi respondida ou trocada por outra. Confira a oferta atual e tente de novo.',
   'owner.close': 'Encerrar o jogo',
   'owner.statusStale':
     'O jogo mudou enquanto isso. Feche esta janela, abra de novo para conferir e tente outra vez.',
