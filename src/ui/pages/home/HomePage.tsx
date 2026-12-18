@@ -5,6 +5,8 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
+import CardActions from '@mui/material/CardActions';
+import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
@@ -17,12 +19,13 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
-import { useAuth, useMyMatches } from '~/data/hooks';
+import { useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
 import { activePlayers } from '~/domain/players';
 import { type Match } from '~/domain/types';
 
 import { CardFan } from '../../cards/CardFan';
 import { EmptyState } from '../../components/EmptyState';
+import { OfferActions } from '../../components/OfferActions';
 import { StatusChip } from '../../components/StatusChip';
 import { formatDate } from '../../i18n/format';
 import { t, tp } from '../../i18n/t';
@@ -119,16 +122,28 @@ function OpenByLink(): ReactNode {
   );
 }
 
-function MatchCard({ match, userId }: { match: Match; userId: string }): ReactNode {
+function MatchCard({
+  match,
+  userId,
+  offered = false,
+}: {
+  match: Match;
+  offered?: boolean;
+  userId: string;
+}): ReactNode {
   const players = activePlayers(match.players);
 
   return (
-    <Card sx={{ height: '100%' }}>
-      <CardActionArea
-        component={RouterLink}
-        to={`/matches/${match.id}`}
-        sx={{ p: 2, height: '100%' }}
-      >
+    <Card
+      variant={offered ? 'outlined' : undefined}
+      sx={{
+        height: '100%',
+        display: 'flex',
+        flexDirection: 'column',
+        ...(offered && { borderColor: 'secondary.main', borderStyle: 'dashed' }),
+      }}
+    >
+      <CardActionArea component={RouterLink} to={`/matches/${match.id}`} sx={{ p: 2, flexGrow: 1 }}>
         <Stack spacing={1.25}>
           <Stack
             direction="row"
@@ -136,7 +151,10 @@ function MatchCard({ match, userId }: { match: Match; userId: string }): ReactNo
             sx={{ alignItems: 'center', justifyContent: 'space-between' }}
           >
             <StatusChip status={match.status} />
-            {match.owner === userId && (
+            {offered && (
+              <Chip label={t('home.offered')} color="secondary" variant="outlined" size="small" />
+            )}
+            {!offered && match.owner === userId && (
               <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                 {t('home.youOwn')}
               </Typography>
@@ -150,12 +168,26 @@ function MatchCard({ match, userId }: { match: Match; userId: string }): ReactNo
           </Typography>
         </Stack>
       </CardActionArea>
+      {offered && (
+        <CardActions sx={{ px: 2, pb: 2, pt: 0 }}>
+          <OfferActions matchId={match.id} userId={userId} />
+        </CardActions>
+      )}
     </Card>
   );
 }
 
+/**
+ * The user's matches, with the ones offered to them first, marked as pending
+ * (docs/decisions.md#d13-answers-to-open-questions). A match offered to a
+ * member shows only once, as the offer.
+ */
 function MyMatches({ userId }: { userId: string }): ReactNode {
-  const { matches, error } = useMyMatches(userId);
+  const { matches: own, error } = useMyMatches(userId);
+  const offers = useOfferedMatches(userId);
+  const offered = offers.matches ?? [];
+  const offeredIds = new Set(offered.map((match) => match.id));
+  const matches = own?.filter((match) => !offeredIds.has(match.id));
 
   if (error) {
     return <Alert severity="error">{t('home.loadError')}</Alert>;
@@ -173,7 +205,7 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
     );
   }
 
-  if (matches.length === 0) {
+  if (matches.length === 0 && offered.length === 0) {
     return (
       <Card>
         <EmptyState
@@ -196,6 +228,11 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
 
   return (
     <Grid container spacing={2}>
+      {offered.map((match) => (
+        <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+          <MatchCard match={match} userId={userId} offered />
+        </Grid>
+      ))}
       {matches.map((match) => (
         <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
           <MatchCard match={match} userId={userId} />

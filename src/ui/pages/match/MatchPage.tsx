@@ -11,11 +11,13 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { useAuth, useMatch } from '~/data/hooks';
+import { isOfferedTo } from '~/domain/ownership';
 import { canManage, isOwner } from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
 import { scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { MatchStatus } from '~/domain/types';
 
+import { OfferActions } from '../../components/OfferActions';
 import { PageLoader } from '../../components/PageLoader';
 import { t } from '../../i18n/t';
 import { NotFoundPage } from '../not-found/NotFoundPage';
@@ -88,6 +90,15 @@ export function MatchPage(): ReactNode {
       {stale && (
         <Alert severity="info" variant="outlined">
           {t('app.stale')}
+        </Alert>
+      )}
+      {view.user && isOfferedTo(view.match, view.user.id) && (
+        <Alert
+          severity="info"
+          action={<OfferActions matchId={view.match.id} userId={view.user.id} />}
+          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+        >
+          {t('offer.body')}
         </Alert>
       )}
       {view.match.status === MatchStatus.CLOSED && (

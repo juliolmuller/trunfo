@@ -55,6 +55,16 @@ export const ptBR = {
   'home.open.invalid': 'Não reconheci esse link.',
   'home.loadError': 'Não deu para carregar seus jogos.',
   'home.youOwn': 'Você é o dono',
+  'home.offered': 'Posse oferecida a você',
+
+  // Ownership offers
+  'offer.body':
+    'O dono deste jogo ofereceu a posse para você. Se aceitar, você passa a conduzir a mesa.',
+  'offer.accept': 'Aceitar',
+  'offer.decline': 'Recusar',
+  'offer.accepted': 'Agora você é o dono deste jogo.',
+  'offer.declined': 'Oferta recusada.',
+  'offer.gone': 'Esta oferta não vale mais: o dono cancelou ou ofereceu para outra pessoa.',
   'home.players_one': '{count} jogador',
   'home.players_other': '{count} jogadores',
 
@@ -132,11 +142,15 @@ export const ptBR = {
   'owner.transfer': 'Passar a posse',
   'owner.transfer.title': 'Passar a posse do jogo',
   'owner.transfer.body':
-    'O novo dono passa a conduzir a mesa. Você continua no jogo como jogador, se estiver jogando.',
+    'Escolha quem vai receber a posse. O jogo continua seu até a pessoa aceitar. Depois, você só continua com o jogo na sua lista se estiver jogando.',
   'owner.transfer.label': 'Novo dono',
   'owner.transfer.empty':
-    'Só jogadores com conta no app podem virar donos. Ainda não há nenhum além de você.',
-  'owner.transfer.submit': 'Passar a posse',
+    'Só pode receber a posse quem tem conta no app e já jogou em algum dos seus jogos. Ainda não há ninguém assim.',
+  'owner.transfer.submit': 'Oferecer a posse',
+  'owner.transfer.pending': 'Oferta enviada para {name}. O jogo continua seu até a pessoa aceitar.',
+  'owner.transfer.cancel': 'Cancelar oferta',
+  'owner.transfer.sent': 'Oferta enviada para {name}.',
+  'owner.transfer.canceled': 'Oferta cancelada.',
   'owner.close': 'Encerrar o jogo',
   'owner.statusStale':
     'O jogo mudou enquanto isso. Feche esta janela, abra de novo para conferir e tente outra vez.',

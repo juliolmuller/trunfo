@@ -17,10 +17,11 @@ import {
  *
  * Matches/{matchId}: name, owner, createdBy, createdAt, status, settings,
  * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed,
- * activePlayerIds, lastSeat matches/{matchId}/hands/{handId}: index,
- * cardsPerHand, leadPlayer, playerTurn, players, entries: { [playerId]: { bid,
- * tricksWon } }, bidSum, createdAt, closedAt. `bidSum` is kept for the security
- * rules only; the app adds up the bids from `entries`.
+ * activePlayerIds, lastSeat, offeredTo, offeredToName
+ * matches/{matchId}/hands/{handId}: index, cardsPerHand, leadPlayer,
+ * playerTurn, players, entries: { [playerId]: { bid, tricksWon } }, bidSum,
+ * createdAt, closedAt. `bidSum` is kept for the security rules only; the app
+ * adds up the bids from `entries`.
  */
 
 function toDate(value: unknown): Date | null {
@@ -109,6 +110,10 @@ export function matchFromDoc(id: string, data: DocumentData): Match {
     settings: toSettings(data.settings),
     players,
     memberIds: Array.isArray(data.memberIds) ? data.memberIds.map(String) : [],
+    offer:
+      typeof data.offeredTo === 'string' && data.offeredTo
+        ? { userId: data.offeredTo, name: String(data.offeredToName ?? '') }
+        : null,
     currentHandId: typeof data.currentHandId === 'string' ? data.currentHandId : null,
     handsPlayed:
       typeof data.handsPlayed === 'number'

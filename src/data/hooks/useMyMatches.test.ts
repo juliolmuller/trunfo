@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Match } from '~/domain/types';
 import { buildMatch } from '~/test/factories';
 
-import { subscribeMyMatches } from '../matches';
-import { useMyMatches } from './useMyMatches';
+import { subscribeMyMatches, subscribeOfferedMatches } from '../matches';
+import { useMyMatches, useOfferedMatches } from './useMyMatches';
 
-vi.mock('../matches', () => ({ subscribeMyMatches: vi.fn() }));
+vi.mock('../matches', () => ({ subscribeMyMatches: vi.fn(), subscribeOfferedMatches: vi.fn() }));
 
 type OnMatches = (matches: Match[]) => void;
 type OnError = (error: FirestoreError) => void;
@@ -126,5 +126,26 @@ describe('useMyMatches', () => {
 
       expect(result.current).toEqual({ matches: undefined, error: null });
     });
+  });
+});
+
+describe('useOfferedMatches', () => {
+  it('lists the matches offered to the user', () => {
+    const offered = [buildMatch({ id: 'offered', offer: { userId: 'u1', name: 'Bia' } })];
+
+    vi.mocked(subscribeOfferedMatches).mockImplementation((_userId, onMatches) => {
+      onMatches(offered);
+
+      return unsubscribe;
+    });
+
+    const { result } = renderHook(() => useOfferedMatches('u1'));
+
+    expect(result.current.matches).toEqual(offered);
+    expect(subscribeOfferedMatches).toHaveBeenCalledWith(
+      'u1',
+      expect.any(Function),
+      expect.any(Function),
+    );
   });
 });

@@ -2,7 +2,7 @@
 
 This document describes what the app should do, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
 
-> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them except the public list of match events and part of the answers settled in [D13](./decisions.md#d13-answers-to-open-questions): ownership transfer offers are still to come. The app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
+> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them except the public list of match events. The app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
 
 ## Purpose
 
@@ -21,12 +21,15 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 
 The scoreboard is public so that anyone at the table can audit the match, even without an account.
 
-A match is reached only by its link. The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`. Listing a pending offer to someone who isn't a member yet needs a rule change, which comes with the ownership transfer part of D13.
+A match is reached only by its link. The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`, or in `offeredTo` for a pending offer.
 
 ## Match owner
 
 - The user who creates a match becomes its **owner** (`owner`).
 - Ownership can be transferred to another user at any time, even after the match is closed. There is always exactly one owner.
+- A transfer is an offer the new owner accepts ([D13](./decisions.md#d13-answers-to-open-questions)). The owner offers the match to a user who played in any of the matches in the owner's list, players who left included. There is one offer at a time: a new one replaces it, and the owner can cancel it. Until the user answers, the match goes on as usual and stays the owner's.
+- The offered match shows first in the user's list, marked as pending, with buttons to accept or decline; opening it shows the same choice. Accepting makes the user the owner and a member. The former owner keeps the match in their list only if they have a player record in it.
+- The security rules enforce that only the owner makes or cancels an offer, that only the user it is offered to accepts or declines it, and who stays a member. They can't check that the user played with the owner, since a rule can't search other matches: the app limits the choice.
 - `createdBy` keeps who created the match and never changes.
 
 ### Owner permissions

@@ -77,6 +77,11 @@ export interface Match {
    */
   memberIds: string[];
   name: string;
+  /**
+   * The pending ownership offer, if any: the user the owner offered the match
+   * to, who becomes its owner on accepting.
+   */
+  offer: null | OwnershipOffer;
   owner: string;
   /**
    * Every player who ever took part, sorted by seat.
@@ -84,6 +89,14 @@ export interface Match {
   players: MatchPlayer[];
   settings: MatchSettings;
   status: MatchStatus;
+}
+
+export interface OwnershipOffer {
+  /**
+   * The name the owner picked them by, as their player record had it.
+   */
+  name: string;
+  userId: string;
 }
 
 /**

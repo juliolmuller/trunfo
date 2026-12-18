@@ -51,6 +51,7 @@ export function buildMatch(overrides: { playerCount?: number } & Partial<Match> 
     settings: defaultSettings(),
     players,
     memberIds: ['owner-uid'],
+    offer: null,
     currentHandId: null,
     handsPlayed: 0,
     lastSeat: players.reduce((highest, player) => Math.max(highest, player.seat), 0),

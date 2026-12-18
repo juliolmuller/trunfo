@@ -232,3 +232,47 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
   await page.getByRole('button', { name: /Partida 1/ }).click();
   await expect(page.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
 });
+
+test('the owner offers a match to someone from another match, who takes it', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const saturday = await createMatch(page, 'Sábado');
+  const bruno = await newPerson(browser, baseURL);
+
+  await signIn(bruno, 'Bruno');
+  await bruno.goto(saturday);
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
+
+  // Bruno never played on Sunday, but played with Ana on Saturday.
+  await page.goto('/');
+  await createMatch(page, 'Domingo', { ownerPlays: false });
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Passar a posse' }).click();
+  await expect(page.getByRole('combobox', { name: 'Novo dono' })).toHaveText('Bruno');
+  await page.getByRole('button', { name: 'Oferecer a posse' }).click();
+  await expect(page.getByText('Oferta enviada para Bruno.')).toBeVisible();
+
+  // The offer waits at the top of Bruno's list until he takes it.
+  await bruno.goto('/');
+
+  const offer = bruno.locator('.MuiCard-root').filter({
+    hasText: 'Posse oferecida a você',
+  });
+
+  await expect(offer).toContainText('Domingo');
+  await offer.getByRole('button', { name: 'Aceitar' }).click();
+  await expect(bruno.getByText('Agora você é o dono deste jogo.')).toBeVisible();
+  await expect(
+    bruno.locator('.MuiCard-root').filter({ hasText: 'Domingo' }).getByText('Você é o dono'),
+  ).toBeVisible();
+
+  // Ana didn't play on Sunday, so the match leaves her list.
+  await page.goto('/');
+  await expect(page.locator('.MuiCard-root').filter({ hasText: 'Sábado' })).toBeVisible();
+  await expect(page.locator('.MuiCard-root').filter({ hasText: 'Domingo' })).toBeHidden();
+});

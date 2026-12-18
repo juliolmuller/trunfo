@@ -128,6 +128,33 @@ export function subscribeMyMatches(
 }
 
 /**
+ * The matches offered to a user, pending their answer, newest first.
+ */
+export function subscribeOfferedMatches(
+  userId: string,
+  onNext: (matches: Match[]) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(matchesRef(), where('offeredTo', '==', userId), limit(20)),
+    (snapshot) =>
+      onNext(
+        snapshot.docs
+          .map((matchDoc) => matchFromDoc(matchDoc.id, matchDoc.data()))
+          .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime()),
+      ),
+    onError,
+  );
+}
+
+/**
+ * A name cut to `MAX_NAME_LENGTH`, the longest the security rules accept.
+ */
+function playerName(name: string): string {
+  return name.trim().slice(0, MAX_NAME_LENGTH).trim();
+}
+
+/**
  * A user's player record. Their account name is cut to `MAX_NAME_LENGTH`, the
  * longest name the security rules accept.
  */
@@ -135,7 +162,7 @@ function userPlayerDoc(user: User, seat: number, startingScore: number): Documen
   return playerToDoc(
     {
       kind: 'user',
-      name: user.name.trim().slice(0, MAX_NAME_LENGTH).trim(),
+      name: playerName(user.name),
       userId: user.id,
       photoURL: storedPhotoURL(user.photoURL),
       seat,
@@ -534,23 +561,92 @@ export async function setStatus(
 }
 
 /**
- * Hands the match to another member. A former owner who doesn't play leaves
- * `memberIds`, so the match leaves their list.
+ * Offers the match to another user, replacing any earlier offer. The match
+ * stays the owner's until the user accepts (`acceptOwnershipOffer`).
  */
-export async function transferOwnership(matchId: string, newOwnerId: string): Promise<void> {
+export async function offerOwnership(
+  matchId: string,
+  candidate: { name: string; userId: string },
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
-    const changes: DocumentData = { owner: newOwnerId };
-    const formerOwnerPlays = match.players.some(
-      (player) => player.kind === 'user' && player.userId === match.owner,
-    );
 
-    if (match.owner !== newOwnerId && !formerOwnerPlays) {
-      changes.memberIds = arrayRemove(match.owner);
+    if (candidate.userId === match.owner) {
+      throw new OfferGoneError('The owner cannot offer the match to themselves.');
     }
 
-    transaction.update(matchRef(matchId), changes);
+    transaction.update(matchRef(matchId), {
+      offeredTo: candidate.userId,
+      offeredToName: playerName(candidate.name),
+    });
   });
+}
+
+/**
+ * Withdraws the pending offer, if any. Declining it is the same write, by the
+ * user it was offered to.
+ */
+export async function cancelOwnershipOffer(matchId: string): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+
+    if (match.offer) {
+      transaction.update(matchRef(matchId), { offeredTo: null, offeredToName: null });
+    }
+  });
+}
+
+/**
+ * Turns down an offer made to `userId`. Nothing happens if the offer was
+ * withdrawn or made to someone else meanwhile.
+ */
+export async function declineOwnershipOffer(matchId: string, userId: string): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+
+    if (match.offer?.userId === userId) {
+      transaction.update(matchRef(matchId), { offeredTo: null, offeredToName: null });
+    }
+  });
+}
+
+/**
+ * The user the match is offered to takes it: they become its owner and a
+ * member. A former owner who doesn't play leaves `memberIds`, so the match
+ * leaves their list. Throws `OfferGoneError` if the offer was withdrawn or made
+ * to someone else meanwhile.
+ */
+export async function acceptOwnershipOffer(matchId: string, userId: string): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+
+    if (match.offer?.userId !== userId) {
+      throw new OfferGoneError();
+    }
+
+    const formerOwnerPlays = match.players.some((player) => player.id === match.owner);
+    const memberIds = [...new Set([...match.memberIds, userId])].filter(
+      (memberId) => formerOwnerPlays || memberId !== match.owner,
+    );
+
+    transaction.update(matchRef(matchId), {
+      owner: userId,
+      memberIds,
+      offeredTo: null,
+      offeredToName: null,
+    });
+  });
+}
+
+/**
+ * Thrown when an ownership offer can't be made or taken: it was withdrawn or
+ * made to someone else meanwhile.
+ */
+export class OfferGoneError extends Error {
+  public constructor(message = 'The match is no longer offered to this user.') {
+    super(message);
+    this.name = 'OfferGoneError';
+  }
 }
 
 export interface NewHand {

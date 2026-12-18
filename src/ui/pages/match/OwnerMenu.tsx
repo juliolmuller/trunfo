@@ -18,17 +18,20 @@ import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useState } from 'react';
 
+import { useMyMatches } from '~/data/hooks';
 import {
+  cancelOwnershipOffer,
   InvalidRecordError,
+  offerOwnership,
   type SeenState,
   setStatus,
   SettingsLockedError,
   StaleHandError,
-  transferOwnership,
   updateMatchDetails,
 } from '~/data/matches';
+import { ownershipCandidates } from '~/domain/ownership';
 import { areSettingsLocked, MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
 
@@ -173,30 +176,66 @@ function SettingsDialog({ view, onClose, closer }: DialogProps): ReactNode {
   );
 }
 
+/**
+ * Offers the match to a user who played in any of the owner's matches, or
+ * withdraws the pending offer. The match stays the owner's until the user
+ * accepts (docs/decisions.md#d13-answers-to-open-questions).
+ */
 function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
-  const { pending, run } = useAction();
-  const candidates = view.match.players.filter(
-    (player) => player.kind === 'user' && player.userId !== view.match.owner,
+  const offering = useAction();
+  const canceling = useAction();
+  const { matches } = useMyMatches(view.match.owner);
+  const candidates = useMemo(
+    () => (matches ? ownershipCandidates([view.match, ...matches], view.match.owner) : []),
+    [matches, view.match],
   );
-  const [target, setTarget] = useState(candidates[0]?.userId ?? '');
+  const offer = view.match.offer;
+  const [picked, setPicked] = useState('');
+  const target = candidates.some((candidate) => candidate.userId === picked)
+    ? picked
+    : (candidates.find((candidate) => candidate.userId !== offer?.userId)?.userId ?? '');
+  const chosen = candidates.find((candidate) => candidate.userId === target);
+  const loading = matches === undefined;
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t('owner.transfer.title')}</DialogTitle>
       <DialogContent>
+        {offer && (
+          <Alert
+            severity="info"
+            sx={{ mb: 2 }}
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                loading={canceling.pending}
+                onClick={() =>
+                  canceling.run(() => cancelOwnershipOffer(view.match.id), {
+                    success: t('owner.transfer.canceled'),
+                  })
+                }
+              >
+                {t('owner.transfer.cancel')}
+              </Button>
+            }
+          >
+            {t('owner.transfer.pending', { name: offer.name })}
+          </Alert>
+        )}
         <DialogContentText sx={{ mb: 2 }}>
-          {candidates.length ? t('owner.transfer.body') : t('owner.transfer.empty')}
+          {loading || candidates.length ? t('owner.transfer.body') : t('owner.transfer.empty')}
         </DialogContentText>
         {candidates.length > 0 && (
           <TextField
             select
             label={t('owner.transfer.label')}
             value={target}
-            onChange={(event) => setTarget(event.target.value)}
+            onChange={(event) => setPicked(event.target.value)}
           >
-            {candidates.map((player) => (
-              <MenuItem key={player.id} value={player.userId ?? ''}>
-                {player.name}
+            {candidates.map((candidate) => (
+              <MenuItem key={candidate.userId} value={candidate.userId}>
+                {candidate.name}
               </MenuItem>
             ))}
           </TextField>
@@ -206,12 +245,20 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button
           variant="contained"
-          loading={pending}
-          disabled={!target}
+          loading={offering.pending}
+          disabled={!chosen || chosen.userId === offer?.userId}
           onClick={() => {
+            if (!chosen) {
+              return;
+            }
+
             const closeThis = closer();
 
-            run(() => transferOwnership(view.match.id, target)).then((ok) => ok && closeThis());
+            offering
+              .run(() => offerOwnership(view.match.id, chosen), {
+                success: t('owner.transfer.sent', { name: chosen.name }),
+              })
+              .then((ok) => ok && closeThis());
           }}
         >
           {t('owner.transfer.submit')}

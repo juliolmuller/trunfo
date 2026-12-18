@@ -872,18 +872,8 @@ describe('matches', () => {
       await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { status: 'paused' }));
     });
 
-    it('lets the owner transfer ownership to a member', async () => {
-      await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE }));
-    });
-
-    it('does not transfer ownership to someone outside the match', async () => {
-      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: BOB }));
-    });
-
-    it('does not transfer ownership to someone made a member in the same write', async () => {
-      await assertFails(
-        updateDoc(doc(db(OWNER), 'matches/m1'), { owner: BOB, memberIds: [OWNER, ALICE, BOB] }),
-      );
+    it('does not let the owner hand the match to a member directly', async () => {
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE }));
     });
 
     it('does not count players who left toward the table limit', async () => {
@@ -932,31 +922,211 @@ describe('matches', () => {
       await assertFails(updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { 'entries.g2.bid': 1 }));
     });
 
-    it('still lets the owner transfer ownership', async () => {
-      await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE }));
-    });
-
-    it('lets the owner leave the members when transferring ownership', async () => {
+    it('still lets the owner offer the match to someone', async () => {
       await assertSucceeds(
-        updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE, memberIds: [ALICE] }),
+        updateDoc(doc(db(OWNER), 'matches/m1'), { offeredTo: ALICE, offeredToName: 'Alice' }),
       );
     });
 
-    it('does not let the owner drop members without transferring ownership', async () => {
-      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { memberIds: [OWNER] }));
-    });
-
-    it('does not let the owner drop players from the members when transferring', async () => {
-      await updateMatch({ memberIds: [OWNER, ALICE, BOB] });
-      await assertFails(
-        updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE, memberIds: [ALICE] }),
+    it('lets the user it is offered to take it', async () => {
+      await updateMatch({ offeredTo: BOB, offeredToName: 'Bob' });
+      await assertSucceeds(
+        updateDoc(doc(db(BOB), 'matches/m1'), {
+          owner: BOB,
+          memberIds: [ALICE, BOB],
+          offeredTo: null,
+          offeredToName: null,
+        }),
       );
     });
+  });
 
-    it('does not let the owner add members when transferring ownership', async () => {
-      await assertFails(
-        updateDoc(doc(db(OWNER), 'matches/m1'), { owner: ALICE, memberIds: [OWNER, ALICE, BOB] }),
-      );
+  describe('ownership offers', () => {
+    beforeEach(async () => {
+      await seed('awaiting');
+    });
+
+    function offerTo(userId: string, name = userId) {
+      return { offeredTo: userId, offeredToName: name };
+    }
+
+    const noOffer = { offeredTo: null, offeredToName: null };
+
+    describe('making an offer', () => {
+      it('lets the owner offer the match to a user', async () => {
+        await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), offerTo(BOB)));
+      });
+
+      it('lets the owner replace the offer with another', async () => {
+        await updateMatch(offerTo(BOB));
+        await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), offerTo(ALICE)));
+      });
+
+      it('lets the owner cancel the offer', async () => {
+        await updateMatch(offerTo(BOB));
+        await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), noOffer));
+      });
+
+      it('does not let the owner offer the match to themselves', async () => {
+        await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), offerTo(OWNER)));
+      });
+
+      it('does not accept an offer without a valid name', async () => {
+        await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), offerTo(BOB, '')));
+        await assertFails(
+          updateDoc(doc(db(OWNER), 'matches/m1'), { offeredTo: BOB, offeredToName: null }),
+        );
+      });
+
+      it('does not let the owner change anything else with the offer', async () => {
+        await assertFails(
+          updateDoc(doc(db(OWNER), 'matches/m1'), { ...offerTo(BOB), name: 'Ano novo' }),
+        );
+      });
+
+      it('does not let anyone else make an offer', async () => {
+        await assertFails(updateDoc(doc(db(ALICE), 'matches/m1'), offerTo(ALICE)));
+        await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), offerTo(BOB)));
+      });
+
+      it('does not let a match be created with an offer', async () => {
+        await assertFails(
+          setDoc(doc(db(OWNER), 'matches/new'), { ...newMatch(), ...offerTo(BOB) }),
+        );
+      });
+    });
+
+    describe('taking an offer', () => {
+      beforeEach(async () => {
+        await updateMatch(offerTo(BOB));
+      });
+
+      it('lets the user take it, joining the members', async () => {
+        await assertSucceeds(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            owner: BOB,
+            memberIds: [ALICE, BOB],
+            ...noOffer,
+          }),
+        );
+      });
+
+      it('keeps a former owner who plays among the members', async () => {
+        await updateMatch({ [`players.${OWNER}`]: userPlayer(OWNER, 3) });
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            owner: BOB,
+            memberIds: [ALICE, BOB],
+            ...noOffer,
+          }),
+        );
+        await assertSucceeds(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            owner: BOB,
+            memberIds: [OWNER, ALICE, BOB],
+            ...noOffer,
+          }),
+        );
+      });
+
+      it('takes a former owner who does not play off the members', async () => {
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            owner: BOB,
+            memberIds: [OWNER, ALICE, BOB],
+            ...noOffer,
+          }),
+        );
+      });
+
+      it('does not let the user drop or add other members', async () => {
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), { owner: BOB, memberIds: [BOB], ...noOffer }),
+        );
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            owner: BOB,
+            memberIds: [ALICE, BOB, 'carol'],
+            ...noOffer,
+          }),
+        );
+      });
+
+      it('does not let the user keep the offer open', async () => {
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), { owner: BOB, memberIds: [ALICE, BOB] }),
+        );
+      });
+
+      it('does not let the user change anything else', async () => {
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            owner: BOB,
+            memberIds: [ALICE, BOB],
+            ...noOffer,
+            status: 'closed',
+          }),
+        );
+      });
+
+      it('does not let anyone else take it', async () => {
+        await assertFails(
+          updateDoc(doc(db(ALICE), 'matches/m1'), {
+            owner: ALICE,
+            memberIds: [ALICE],
+            ...noOffer,
+          }),
+        );
+      });
+
+      it('does not let the user take a match that is not offered to them', async () => {
+        await updateMatch(noOffer);
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            owner: BOB,
+            memberIds: [ALICE, BOB],
+            ...noOffer,
+          }),
+        );
+      });
+
+      it('lets the user decline it', async () => {
+        await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), noOffer));
+      });
+
+      it('does not let anyone else decline it', async () => {
+        await assertFails(updateDoc(doc(db(ALICE), 'matches/m1'), noOffer));
+      });
+
+      it('does not let the user hand the offer to someone else', async () => {
+        await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), offerTo(ALICE)));
+      });
+
+      it('lets the new owner run the match', async () => {
+        await updateDoc(doc(db(BOB), 'matches/m1'), {
+          owner: BOB,
+          memberIds: [ALICE, BOB],
+          ...noOffer,
+        });
+        await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), { name: 'Ano novo' }));
+        await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { name: 'Natal' }));
+      });
+    });
+
+    describe('listing offers', () => {
+      it('lets a user list the matches offered to them', async () => {
+        await updateMatch(offerTo(BOB));
+        await assertSucceeds(
+          getDocs(query(collection(db(BOB), 'matches'), where('offeredTo', '==', BOB))),
+        );
+      });
+
+      it('does not let a user list the matches offered to someone else', async () => {
+        await updateMatch(offerTo(BOB));
+        await assertFails(
+          getDocs(query(collection(db(ALICE), 'matches'), where('offeredTo', '==', BOB))),
+        );
+      });
     });
   });
 });
