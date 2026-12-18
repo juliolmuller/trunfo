@@ -74,7 +74,6 @@ service cloud.firestore {
           && data.handsPlayed >= 0
           && data.activePlayerIds is list
           && data.activePlayerIds.size() <= 20
-          && data.activePlayerIds.size() == data.activePlayerIds.toSet().size()
           && data.players.keys().hasAll(data.activePlayerIds)
           && data.lastSeat is int
           && data.lastSeat >= 0;
@@ -241,16 +240,28 @@ service cloud.firestore {
             || (resource.data.status == 'players joining' && resource.data.currentHandId == null));
       }
 
+      // Each player is in `activePlayerIds` once, so the list counts the players
+      // at the table. Checked when the list changes, so a match stored with a
+      // repeated id can still have its hands closed.
+      function keepsTableListUnique() {
+        let after = request.resource.data.activePlayerIds;
+        return after == resource.data.activePlayerIds || after.size() == after.toSet().size();
+      }
+
       // A player record keeps who it is once added: only its `name` and `seat`
       // change, so `kind`, `userId`, `joinedAt` and `startingScore` never do (D14). The rules can't loop over the map, so the
       // owner edits only the records of players at the table, at most 20
       // (`activePlayerIds`), and at most two at once, as a rename or swapping
-      // two seats does; the rules check each player at the table in turn.
+      // two seats does; the rules check each player at the table in turn. A
+      // record is deleted only with its player leaving the table, so the record
+      // of a player who left stays for them to come back with.
       function keepsPlayerIdentities() {
-        let changed = request.resource.data.players.diff(resource.data.players).changedKeys();
+        let players = request.resource.data.players.diff(resource.data.players);
+        let changed = players.changedKeys();
         let table = resource.data.activePlayerIds;
         return changed.size() <= 2
           && changed.hasOnly(table)
+          && players.removedKeys().hasOnly(table)
           && keepsIdentityAt(table, changed, 0) && keepsIdentityAt(table, changed, 1)
           && keepsIdentityAt(table, changed, 2) && keepsIdentityAt(table, changed, 3)
           && keepsIdentityAt(table, changed, 4) && keepsIdentityAt(table, changed, 5)
@@ -283,6 +294,7 @@ service cloud.firestore {
         && (request.resource.data.owner == resource.data.owner
           || request.resource.data.owner in resource.data.memberIds)
         && addsAtMostOneValidGuest()
+        && keepsTableListUnique()
         && changesTableInTurn()
         && keepsPlayerIdentities()
         && addsNoMembers()

@@ -55,6 +55,13 @@ describe('canJoin', () => {
     expect(canJoin(buildMatch({ status: 'players joining', players: removed }), 'u3')).toBe(true);
   });
 
+  it('does not let a user who was removed come back while a hand is in progress', () => {
+    const removed = [...players, buildPlayer({ seat: 3, id: 'u3', kind: 'user', active: false })];
+    const match = buildMatch({ status: 'players joining', players: removed, currentHandId: 'h1' });
+
+    expect(canJoin(match, 'u3')).toBe(false);
+  });
+
   it('does not let anyone join after the match started', () => {
     expect(canJoin(buildMatch({ status: 'awaiting', players }), 'new-user')).toBe(false);
   });

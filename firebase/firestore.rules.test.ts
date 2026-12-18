@@ -7,6 +7,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -682,6 +683,16 @@ describe('matches', () => {
       function editPlayers(changes: Record<string, unknown>) {
         return updateDoc(doc(db(OWNER), 'matches/m1'), changes);
       }
+
+      it('does not let the owner delete the record of a player who left', async () => {
+        await updateMatch({ activePlayerIds: [ALICE] });
+        await assertFails(editPlayers({ 'players.g2': deleteField() }));
+      });
+
+      it('still lets the owner edit a match stored with a repeated id', async () => {
+        await updateMatch({ activePlayerIds: [ALICE, 'g2', 'g2'] });
+        await assertSucceeds(editPlayers({ [`players.${ALICE}.name`]: 'Alice B.' }));
+      });
 
       it('does not let the owner change the starting score of a player', async () => {
         await assertFails(editPlayers({ 'players.g2.startingScore': 999 }));
