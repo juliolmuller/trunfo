@@ -149,6 +149,8 @@ export const ptBR = {
   'owner.transfer.submit': 'Oferecer a posse',
   'owner.transfer.pending': 'Oferta enviada para {name}. O jogo continua seu até a pessoa aceitar.',
   'owner.transfer.cancel': 'Cancelar oferta',
+  'owner.transfer.loadError':
+    'Não deu para carregar quem jogou nos seus outros jogos, então só aparecem os jogadores deste. Feche e abra de novo para tentar outra vez.',
   'owner.transfer.sent': 'Oferta enviada para {name}.',
   'owner.transfer.canceled': 'Oferta cancelada.',
   'owner.close': 'Encerrar o jogo',

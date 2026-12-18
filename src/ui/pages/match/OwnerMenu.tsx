@@ -179,23 +179,26 @@ function SettingsDialog({ view, onClose, closer }: DialogProps): ReactNode {
 /**
  * Offers the match to a user who played in any of the owner's matches, or
  * withdraws the pending offer. The match stays the owner's until the user
- * accepts (docs/decisions.md#d13-answers-to-open-questions).
+ * accepts (docs/decisions.md#d15-ownership-passes-through-an-offer). The
+ * players of this match are always candidates, even while or if the owner's
+ * other matches fail to load.
  */
 function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
   const offering = useAction();
   const canceling = useAction();
-  const { matches } = useMyMatches(view.match.owner);
+  const { matches, error } = useMyMatches(view.match.owner);
   const candidates = useMemo(
-    () => (matches ? ownershipCandidates([view.match, ...matches], view.match.owner) : []),
+    () => ownershipCandidates([view.match, ...(matches ?? [])], view.match.owner),
     [matches, view.match],
   );
+  const busy = offering.pending || canceling.pending;
   const offer = view.match.offer;
   const [picked, setPicked] = useState('');
   const target = candidates.some((candidate) => candidate.userId === picked)
     ? picked
     : (candidates.find((candidate) => candidate.userId !== offer?.userId)?.userId ?? '');
   const chosen = candidates.find((candidate) => candidate.userId === target);
-  const loading = matches === undefined;
+  const loading = matches === undefined && !error;
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
@@ -210,8 +213,9 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
                 color="inherit"
                 size="small"
                 loading={canceling.pending}
+                disabled={busy}
                 onClick={() =>
-                  canceling.run(() => cancelOwnershipOffer(view.match.id), {
+                  canceling.run(() => cancelOwnershipOffer(view.match.id, offer.id), {
                     success: t('owner.transfer.canceled'),
                   })
                 }
@@ -221,6 +225,11 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
             }
           >
             {t('owner.transfer.pending', { name: offer.name })}
+          </Alert>
+        )}
+        {error && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            {t('owner.transfer.loadError')}
           </Alert>
         )}
         <DialogContentText sx={{ mb: 2 }}>
@@ -246,7 +255,7 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
         <Button
           variant="contained"
           loading={offering.pending}
-          disabled={!chosen || chosen.userId === offer?.userId}
+          disabled={busy || !chosen || chosen.userId === offer?.userId}
           onClick={() => {
             if (!chosen) {
               return;

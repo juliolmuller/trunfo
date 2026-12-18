@@ -128,7 +128,8 @@ export function subscribeMyMatches(
 }
 
 /**
- * The matches offered to a user, pending their answer, newest first.
+ * Every match offered to a user, pending their answer, newest first. There is
+ * no limit: the list is the only notice of an offer.
  */
 export function subscribeOfferedMatches(
   userId: string,
@@ -136,7 +137,7 @@ export function subscribeOfferedMatches(
   onError: (error: FirestoreError) => void,
 ): Unsubscribe {
   return onSnapshot(
-    query(matchesRef(), where('offeredTo', '==', userId), limit(20)),
+    query(matchesRef(), where('offeredTo', '==', userId)),
     (snapshot) =>
       onNext(
         snapshot.docs
@@ -560,14 +561,19 @@ export async function setStatus(
   });
 }
 
+const NO_OFFER = { offerId: null, offeredTo: null, offeredToName: null };
+
 /**
  * Offers the match to another user, replacing any earlier offer. The match
- * stays the owner's until the user accepts (`acceptOwnershipOffer`).
+ * stays the owner's until the user accepts (`acceptOwnershipOffer`). Each offer
+ * gets its own id, so an answer acts only on the offer it saw.
  */
 export async function offerOwnership(
   matchId: string,
   candidate: { name: string; userId: string },
 ): Promise<void> {
+  const offerId = crypto.randomUUID();
+
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
@@ -576,6 +582,7 @@ export async function offerOwnership(
     }
 
     transaction.update(matchRef(matchId), {
+      offerId,
       offeredTo: candidate.userId,
       offeredToName: playerName(candidate.name),
     });
@@ -583,44 +590,60 @@ export async function offerOwnership(
 }
 
 /**
- * Withdraws the pending offer, if any. Declining it is the same write, by the
- * user it was offered to.
+ * Withdraws the offer the owner saw. Nothing happens if it was answered or
+ * replaced meanwhile, so a stale screen never withdraws a newer offer.
  */
-export async function cancelOwnershipOffer(matchId: string): Promise<void> {
+export async function cancelOwnershipOffer(matchId: string, offerId: string): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
-    if (match.offer) {
-      transaction.update(matchRef(matchId), { offeredTo: null, offeredToName: null });
+    if (match.offer?.id === offerId) {
+      transaction.update(matchRef(matchId), NO_OFFER);
     }
   });
 }
 
 /**
- * Turns down an offer made to `userId`. Nothing happens if the offer was
- * withdrawn or made to someone else meanwhile.
+ * The offer `offerId`, if it is still the match's pending offer and made to
+ * `userId`.
  */
-export async function declineOwnershipOffer(matchId: string, userId: string): Promise<void> {
+function sameOffer(match: Match, userId: string, offerId: string): boolean {
+  return match.offer?.id === offerId && match.offer.userId === userId;
+}
+
+/**
+ * Turns down the offer the user saw. Nothing happens if it was withdrawn or
+ * replaced meanwhile.
+ */
+export async function declineOwnershipOffer(
+  matchId: string,
+  userId: string,
+  offerId: string,
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
-    if (match.offer?.userId === userId) {
-      transaction.update(matchRef(matchId), { offeredTo: null, offeredToName: null });
+    if (sameOffer(match, userId, offerId)) {
+      transaction.update(matchRef(matchId), NO_OFFER);
     }
   });
 }
 
 /**
- * The user the match is offered to takes it: they become its owner and a
- * member. A former owner who doesn't play leaves `memberIds`, so the match
- * leaves their list. Throws `OfferGoneError` if the offer was withdrawn or made
- * to someone else meanwhile.
+ * The user takes the offer they saw: they become the owner and a member. A
+ * former owner who doesn't play leaves `memberIds`, so the match leaves their
+ * list. Throws `OfferGoneError` if that offer was withdrawn or replaced
+ * meanwhile, even by a new offer to the same user.
  */
-export async function acceptOwnershipOffer(matchId: string, userId: string): Promise<void> {
+export async function acceptOwnershipOffer(
+  matchId: string,
+  userId: string,
+  offerId: string,
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
-    if (match.offer?.userId !== userId) {
+    if (!sameOffer(match, userId, offerId)) {
       throw new OfferGoneError();
     }
 
@@ -629,12 +652,7 @@ export async function acceptOwnershipOffer(matchId: string, userId: string): Pro
       (memberId) => formerOwnerPlays || memberId !== match.owner,
     );
 
-    transaction.update(matchRef(matchId), {
-      owner: userId,
-      memberIds,
-      offeredTo: null,
-      offeredToName: null,
-    });
+    transaction.update(matchRef(matchId), { owner: userId, memberIds, ...NO_OFFER });
   });
 }
 

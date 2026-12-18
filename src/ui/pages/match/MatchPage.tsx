@@ -92,10 +92,16 @@ export function MatchPage(): ReactNode {
           {t('app.stale')}
         </Alert>
       )}
-      {view.user && isOfferedTo(view.match, view.user.id) && (
+      {view.user && view.match.offer && isOfferedTo(view.match, view.user.id) && (
         <Alert
           severity="info"
-          action={<OfferActions matchId={view.match.id} userId={view.user.id} />}
+          action={
+            <OfferActions
+              matchId={view.match.id}
+              offerId={view.match.offer.id}
+              userId={view.user.id}
+            />
+          }
           sx={{ alignItems: 'center', flexWrap: 'wrap' }}
         >
           {t('offer.body')}

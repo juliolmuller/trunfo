@@ -124,13 +124,13 @@ Motion is short and explains a change, and it is off under `prefers-reduced-moti
 
 ## D13. Answers to open questions
 
-**Date:** 2026-12-15 · **Updated:** 2026-12-18 · **Status:** accepted, implemented on `rewrite/from-scratch`
+**Date:** 2026-12-15 · **Updated:** 2026-12-17 · **Status:** accepted, not yet implemented
 
-The rewrite first picked provisional answers for some open questions in the [rules](./rules.md#open-questions) and [requirements](./requirements.md#open-questions). Ju settled them as follows, and the app on `rewrite/from-scratch` implements them.
+The rewrite first picked provisional answers for some open questions in the [rules](./rules.md#open-questions) and [requirements](./requirements.md#open-questions). Ju settled them as follows. The app on `rewrite/from-scratch` still follows the provisional answers until a later PR implements these.
 
 - **Zero bid score value:** `zeroBidScores` stays as a switch, off by default (a hit zero bid earns nothing). When it is on, a slider sets the points, from −20 to +20 in steps of 5.
 - **Settings after the start:** once the first hand has started, only the match name and its players can change. The other settings are fixed.
-- **Ownership transfer:** only a `user` can own a match. The owner offers the match to any `user` who played in any of the owner's matches, so the choice is limited to people they already know. The offer waits until the recipient accepts; meanwhile the match goes on normally and still belongs to the current owner, who can cancel the offer. The recipient sees the offered match at the top of the list where their own matches appear, marked as pending, and may get an in-app notice. This is the one way a match they haven't joined reaches their list: it stays there only as a pending offer, which they accept or decline, and leaves the list if the offer is declined or cancelled. There is one offer at a time; a new one replaces it. "Played in any of the owner's matches" counts every `user` player, active or not, of the matches in the owner's list; the security rules can't search other matches, so only the app enforces it. On accepting, the former owner keeps the match in their list only if they have a player record in it. The pending card is the only notice, and the recipient can open the match before answering, as anyone with its link can.
+- **Ownership transfer:** only a `user` can own a match. The owner offers the match to any `user` who played in any of the owner's matches, so the choice is limited to people they already know. The offer waits until the recipient accepts; meanwhile the match goes on normally and still belongs to the current owner, who can cancel the offer. The recipient sees the offered match at the top of the list where their own matches appear, marked as pending, and may get an in-app notice. This is the one way a match they haven't joined reaches their list: it stays there only as a pending offer, which they accept or decline, and leaves the list if the offer is declined or cancelled.
 - **Players leaving:** only the owner removes a player, and only between hands. A removed player becomes inactive: they don't count toward the cards per hand or similar limits. They come back only when the owner reopens the match to players (`PLAYERS_JOINING`).
 - **Showing inactive players:** a hand lists only the players dealt into it, and marks one who has since left. The scoreboard for the whole match hides inactive players, shown dimmed only when an *incluir inativos* switch is on (a local, per-device choice).
 - **`mustEqual` with earlier bids:** each bid is limited to what still fits in `r`, so the sum can never go over. Bids that are forced (every player still to bid must bid 0, or the last player must bid `r − Σa`) are filled in by the app, without asking those players. In every case the last player's bid is automatic.
@@ -141,4 +141,19 @@ The rewrite first picked provisional answers for some open questions in the [rul
 
 **Date:** 2026-12-17 · **Status:** accepted
 
-The owner can add `guest` players, but not `user` players. A user joins a match by themselves, while it is `PLAYERS_JOINING`, so a match never shows up in someone's list without their agreeing to it, except as a pending ownership offer ([D13](#d13-answers-to-open-questions)), which they accept or decline. To bring a user in after the start, the owner moves the match back to `PLAYERS_JOINING` between hands. The security rules enforce the part that keeps a match out of someone's list: a user becomes a member of a match (`memberIds`) only by joining it themselves, and a player the owner adds must be a `guest`. The rules also keep `kind` and `userId` fixed once a player is added (the players part of D13), so an owner can't turn a guest into a `user` record under another user's id.
+The owner can add `guest` players, but not `user` players. A user joins a match by themselves, while it is `PLAYERS_JOINING`, so a match never shows up in someone's list without their agreeing to it, except as a pending ownership offer ([D13](#d13-answers-to-open-questions)), which they accept or decline. To bring a user in after the start, the owner moves the match back to `PLAYERS_JOINING` between hands. The security rules enforce the part that keeps a match out of someone's list: a user becomes a member of a match (`memberIds`) only by joining it themselves, and a player the owner adds must be a `guest`. One gap remains: the rules trust the owner's later edits to existing player records, so an owner could turn a guest into a `user` record under another user's id. That user still doesn't get the match in their list, but could no longer join it under their own id. The players part of D13 will make `kind` and `userId` fixed once a player is added.
+
+## D15. Ownership passes through an offer
+
+**Date:** 2026-12-18 · **Status:** accepted · **Supersedes:** the direct ownership transfer of [D6](#d6-give-each-match-a-transferable-owner); details the ownership transfer answer of [D13](#d13-answers-to-open-questions)
+
+Ju settled the details of the ownership transfer in D13 as follows, and the app on `rewrite/from-scratch` implements them, which completes D13.
+
+- **Every transfer is an offer.** Even a user who plays in the match takes it by accepting; the owner can no longer hand it over directly.
+- **Who can receive it:** every `user` player, active or not, of the matches in the owner's list, other than the owner. A security rule can't search other matches, so only the app enforces this.
+- **One offer at a time.** A match has one owner, so a new offer replaces the pending one. The owner can also cancel it, in any status, a closed match included.
+- **Each offer has its own id** (`offerId`). Accepting, declining or cancelling acts only on the offer the person saw, so a stale screen can't answer a newer offer.
+- **On accepting**, the user becomes the owner and a member. The former owner stays a member, keeping the match in their list, only if they have a player record in it.
+- **Notice:** the pending card at the top of the user's list is the only one. The user can open the match before answering, as anyone with its link can.
+- **What the offer shows:** the match keeps the recipient's id and name while the offer is pending. Like the player records, they are readable by anyone with the match's link.
+

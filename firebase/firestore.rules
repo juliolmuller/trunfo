@@ -62,7 +62,7 @@ service cloud.firestore {
       }
 
       function validMatchShape(data) {
-        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offeredTo', 'offeredToName'])
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offerId', 'offeredTo', 'offeredToName'])
           && validName(data.name)
           && validOffer(data)
           && isStatus(data.status)
@@ -80,19 +80,25 @@ service cloud.firestore {
           && data.lastSeat >= 0;
       }
 
-      // A pending ownership offer: the user it is offered to, never the owner,
-      // and their name, for the owner to see. Both are null, or absent, when
-      // there is none. One at a time, since a match has one owner
-      // (docs/decisions.md#d13-answers-to-open-questions).
+      // A pending ownership offer: its own id, so an answer acts only on the
+      // offer it saw, the user it is offered to, never the owner, and their
+      // name, for the owner to see. All three are null, or absent, when there is
+      // none. One at a time, since a match has one owner
+      // (docs/decisions.md#d15-ownership-passes-through-an-offer).
       function validOffer(data) {
+        let id = data.get('offerId', null);
         let to = data.get('offeredTo', null);
         let name = data.get('offeredToName', null);
-        return (to == null && name == null)
-          || (to is string && to.size() >= 1 && to.size() <= 128 && to != data.owner && validName(name));
+        return hasNoOffer(data)
+          || (id is string && id.size() >= 1 && id.size() <= 64
+            && to is string && to.size() >= 1 && to.size() <= 128 && to != data.owner
+            && validName(name));
       }
 
       function hasNoOffer(data) {
-        return data.get('offeredTo', null) == null && data.get('offeredToName', null) == null;
+        return data.get('offerId', null) == null
+          && data.get('offeredTo', null) == null
+          && data.get('offeredToName', null) == null;
       }
 
       // The user a match is offered to takes it: they become its owner and a
@@ -103,7 +109,7 @@ service cloud.firestore {
         let members = resource.data.memberIds.toSet().union([uid()].toSet());
         return signedIn()
           && resource.data.get('offeredTo', null) == uid()
-          && changedKeys().hasOnly(['owner', 'memberIds', 'offeredTo', 'offeredToName'])
+          && changedKeys().hasOnly(['owner', 'memberIds', 'offerId', 'offeredTo', 'offeredToName'])
           && request.resource.data.owner == uid()
           && hasNoOffer(request.resource.data)
           && request.resource.data.memberIds.toSet()
@@ -114,7 +120,7 @@ service cloud.firestore {
       function isOfferDeclined() {
         return signedIn()
           && resource.data.get('offeredTo', null) == uid()
-          && changedKeys().hasOnly(['offeredTo', 'offeredToName'])
+          && changedKeys().hasOnly(['offerId', 'offeredTo', 'offeredToName'])
           && hasNoOffer(request.resource.data);
       }
 
@@ -335,7 +341,7 @@ service cloud.firestore {
       allow update: if isOwner()
         && resource.data.status != 'closed'
         && validMatchShape(request.resource.data)
-        && !changedKeys().hasAny(['createdBy', 'createdAt', 'owner', 'offeredTo', 'offeredToName'])
+        && !changedKeys().hasAny(['createdBy', 'createdAt', 'owner', 'offerId', 'offeredTo', 'offeredToName'])
         && keepsLockedSettings()
         && addsAtMostOneValidGuest()
         && keepsTableListUnique()
@@ -349,7 +355,7 @@ service cloud.firestore {
       // cancels it, in any status, a closed match included. The new owner
       // takes it by accepting (isOfferAccepted).
       allow update: if isOwner()
-        && changedKeys().hasOnly(['offeredTo', 'offeredToName'])
+        && changedKeys().hasOnly(['offerId', 'offeredTo', 'offeredToName'])
         && validOffer(request.resource.data);
 
       allow update: if isSelfJoin() || isSelfReturn() || isOfferAccepted() || isOfferDeclined();

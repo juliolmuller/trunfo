@@ -52,7 +52,7 @@ describe('ownershipCandidates', () => {
 });
 
 describe('isOfferedTo', () => {
-  const match = buildMatch({ offer: { userId: 'u1', name: 'Bia' } });
+  const match = buildMatch({ offer: { id: 'o1', userId: 'u1', name: 'Bia' } });
 
   it('is true for the user the match is offered to', () => {
     expect(isOfferedTo(match, 'u1')).toBe(true);

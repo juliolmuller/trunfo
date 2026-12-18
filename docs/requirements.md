@@ -27,7 +27,7 @@ A match is reached only by its link. The app lists only the matches the user own
 
 - The user who creates a match becomes its **owner** (`owner`).
 - Ownership can be transferred to another user at any time, even after the match is closed. There is always exactly one owner.
-- A transfer is an offer the new owner accepts ([D13](./decisions.md#d13-answers-to-open-questions)). The owner offers the match to a user who played in any of the matches in the owner's list, players who left included. There is one offer at a time: a new one replaces it, and the owner can cancel it. Until the user answers, the match goes on as usual and stays the owner's.
+- A transfer is an offer the new owner accepts ([D13](./decisions.md#d13-answers-to-open-questions), [D15](./decisions.md#d15-ownership-passes-through-an-offer)). The owner offers the match to a user who played in any of the matches in the owner's list, players who left included. There is one offer at a time: a new one replaces it, and the owner can cancel it. Until the user answers, the match goes on as usual and stays the owner's.
 - The offered match shows first in the user's list, marked as pending, with buttons to accept or decline; opening it shows the same choice. Accepting makes the user the owner and a member. The former owner keeps the match in their list only if they have a player record in it.
 - The security rules enforce that only the owner makes or cancels an offer, that only the user it is offered to accepts or declines it, and who stays a member. They can't check that the user played with the owner, since a rule can't search other matches: the app limits the choice.
 - `createdBy` keeps who created the match and never changes.

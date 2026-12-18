@@ -93,6 +93,11 @@ export interface Match {
 
 export interface OwnershipOffer {
   /**
+   * Tells this offer from any made before or after it, so an answer acts only
+   * on the offer it saw.
+   */
+  id: string;
+  /**
    * The name the owner picked them by, as their player record had it.
    */
   name: string;

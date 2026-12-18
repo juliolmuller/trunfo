@@ -168,9 +168,9 @@ function MatchCard({
           </Typography>
         </Stack>
       </CardActionArea>
-      {offered && (
+      {offered && match.offer && (
         <CardActions sx={{ px: 2, pb: 2, pt: 0 }}>
-          <OfferActions matchId={match.id} userId={userId} />
+          <OfferActions matchId={match.id} offerId={match.offer.id} userId={userId} />
         </CardActions>
       )}
     </Card>
@@ -183,17 +183,20 @@ function MatchCard({
  * member shows only once, as the offer.
  */
 function MyMatches({ userId }: { userId: string }): ReactNode {
-  const { matches: own, error } = useMyMatches(userId);
+  const own = useMyMatches(userId);
   const offers = useOfferedMatches(userId);
-  const offered = offers.matches ?? [];
-  const offeredIds = new Set(offered.map((match) => match.id));
-  const matches = own?.filter((match) => !offeredIds.has(match.id));
+  const error = own.error ?? offers.error;
+  const offered = offers.matches;
+  const offeredIds = new Set(offered?.map((match) => match.id));
+  const matches = own.matches?.filter((match) => !offeredIds.has(match.id));
 
   if (error) {
     return <Alert severity="error">{t('home.loadError')}</Alert>;
   }
 
-  if (!matches) {
+  // Both lists must load before the page can say there is nothing, so a pending
+  // offer never goes unseen.
+  if (!matches || !offered) {
     return (
       <Grid container spacing={2}>
         {[0, 1, 2].map((key) => (

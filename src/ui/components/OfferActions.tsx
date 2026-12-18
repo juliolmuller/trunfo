@@ -9,9 +9,20 @@ import { useAction } from './useAction';
 
 /**
  * Accept or decline the ownership offer of a match, for the user it is offered
- * to.
+ * to. Both act only on the offer shown: a newer one needs a new look.
  */
-export function OfferActions({ matchId, userId }: { matchId: string; userId: string }): ReactNode {
+export function OfferActions({
+  matchId,
+  offerId,
+  userId,
+}: {
+  matchId: string;
+  /**
+   * The offer shown, which the answer is bound to.
+   */
+  offerId: string;
+  userId: string;
+}): ReactNode {
   const accept = useAction();
   const decline = useAction();
   const busy = accept.pending || decline.pending;
@@ -24,7 +35,7 @@ export function OfferActions({ matchId, userId }: { matchId: string; userId: str
         loading={accept.pending}
         disabled={busy}
         onClick={() =>
-          accept.run(() => acceptOwnershipOffer(matchId, userId), {
+          accept.run(() => acceptOwnershipOffer(matchId, userId, offerId), {
             success: t('offer.accepted'),
             error: (error) =>
               error instanceof OfferGoneError ? t('offer.gone') : t('match.actionError'),
@@ -38,7 +49,7 @@ export function OfferActions({ matchId, userId }: { matchId: string; userId: str
         loading={decline.pending}
         disabled={busy}
         onClick={() =>
-          decline.run(() => declineOwnershipOffer(matchId, userId), {
+          decline.run(() => declineOwnershipOffer(matchId, userId, offerId), {
             success: t('offer.declined'),
           })
         }

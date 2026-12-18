@@ -924,16 +924,21 @@ describe('matches', () => {
 
     it('still lets the owner offer the match to someone', async () => {
       await assertSucceeds(
-        updateDoc(doc(db(OWNER), 'matches/m1'), { offeredTo: ALICE, offeredToName: 'Alice' }),
+        updateDoc(doc(db(OWNER), 'matches/m1'), {
+          offerId: 'offer-1',
+          offeredTo: ALICE,
+          offeredToName: 'Alice',
+        }),
       );
     });
 
     it('lets the user it is offered to take it', async () => {
-      await updateMatch({ offeredTo: BOB, offeredToName: 'Bob' });
+      await updateMatch({ offerId: 'offer-1', offeredTo: BOB, offeredToName: 'Bob' });
       await assertSucceeds(
         updateDoc(doc(db(BOB), 'matches/m1'), {
           owner: BOB,
           memberIds: [ALICE, BOB],
+          offerId: null,
           offeredTo: null,
           offeredToName: null,
         }),
@@ -946,11 +951,11 @@ describe('matches', () => {
       await seed('awaiting');
     });
 
-    function offerTo(userId: string, name = userId) {
-      return { offeredTo: userId, offeredToName: name };
+    function offerTo(userId: string, name = userId, offerId = `offer-${userId}`) {
+      return { offerId, offeredTo: userId, offeredToName: name };
     }
 
-    const noOffer = { offeredTo: null, offeredToName: null };
+    const noOffer = { offerId: null, offeredTo: null, offeredToName: null };
 
     describe('making an offer', () => {
       it('lets the owner offer the match to a user', async () => {
@@ -974,7 +979,13 @@ describe('matches', () => {
       it('does not accept an offer without a valid name', async () => {
         await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), offerTo(BOB, '')));
         await assertFails(
-          updateDoc(doc(db(OWNER), 'matches/m1'), { offeredTo: BOB, offeredToName: null }),
+          updateDoc(doc(db(OWNER), 'matches/m1'), { ...offerTo(BOB), offeredToName: null }),
+        );
+      });
+
+      it('does not accept an offer without its id', async () => {
+        await assertFails(
+          updateDoc(doc(db(OWNER), 'matches/m1'), { ...offerTo(BOB), offerId: null }),
         );
       });
 
