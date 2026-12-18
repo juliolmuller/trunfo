@@ -228,6 +228,17 @@ describe('matches', () => {
       );
     });
 
+    it('does not let the creator count themselves twice', async () => {
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          players: { [OWNER]: { ...userPlayer(OWNER, 1), joinedAt: serverTimestamp() } },
+          activePlayerIds: [OWNER, OWNER],
+          lastSeat: 1,
+        }),
+      );
+    });
+
     it('does not let a signed-out visitor create a match', async () => {
       await assertFails(setDoc(doc(db(), 'matches/new'), newMatch()));
     });
@@ -461,6 +472,13 @@ describe('matches', () => {
         );
         await assertFails(
           updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, ALICE, 'g2', BOB] }),
+        );
+      });
+
+      it('does not let a returning user keep a repeated id in the table list', async () => {
+        await updateMatch({ activePlayerIds: [ALICE, 'g2', 'g2'] });
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', 'g2', BOB] }),
         );
       });
 
