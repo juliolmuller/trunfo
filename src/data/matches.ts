@@ -6,7 +6,6 @@ import {
   doc,
   type DocumentData,
   type FirestoreError,
-  getDocs,
   increment,
   limit,
   onSnapshot,
@@ -27,7 +26,13 @@ import {
   isValidBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
-import { activePlayers, hasRoomForPlayer, joiningScore } from '~/domain/players';
+import {
+  activePlayers,
+  canBringBackPlayers,
+  canRemovePlayers,
+  hasRoomForPlayer,
+  joiningScore,
+} from '~/domain/players';
 import { isValidTricks, scoringProblem } from '~/domain/reporting';
 import {
   areSettingsLocked,
@@ -202,7 +207,25 @@ async function addPlayerInTransaction(
     const snapshot = await transaction.get(matchRef(matchId));
     const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
 
-    if (match.players.some((player) => player.id === playerId)) {
+    const existing = match.players.find((player) => player.id === playerId);
+
+    if (existing) {
+      // A user removed earlier comes back with the record they kept, only on
+      // their own and while players are joining (docs/rules.md#players-leaving).
+      if (existing.active || existing.kind !== 'user' || memberId !== playerId) {
+        return;
+      }
+
+      if (!canBringBackPlayers(match)) {
+        throw new PlayersNotJoiningError();
+      }
+
+      if (!hasRoomForPlayer(match)) {
+        throw new MatchFullError();
+      }
+
+      transaction.update(matchRef(matchId), { activePlayerIds: arrayUnion(playerId) });
+
       return;
     }
 
@@ -227,7 +250,8 @@ async function addPlayerInTransaction(
 
 /**
  * Adds the signed-in user as a player, with the starting score the security
- * rules require, read from the match as it is now.
+ * rules require, read from the match as it is now. A user who was removed but
+ * kept their record comes back to the table with it instead.
  */
 export async function joinMatch(match: Match, user: User): Promise<void> {
   await addPlayerInTransaction(
@@ -304,36 +328,49 @@ export async function renamePlayer(
 }
 
 /**
- * Whether a player was dealt into any hand of the match.
+ * Thrown when the owner removes a player while a hand is dealt: players leave
+ * only between hands (docs/decisions.md#d13-answers-to-open-questions).
  */
-async function wasDealtIn(matchId: string, playerId: string): Promise<boolean> {
-  const hands = await getDocs(
-    query(handsRef(matchId), where('players', 'array-contains', playerId), limit(1)),
-  );
-
-  return !hands.empty;
+export class HandInProgressError extends Error {
+  public constructor(message = 'Players leave only between hands.') {
+    super(message);
+    this.name = 'HandInProgressError';
+  }
 }
 
 /**
- * Removes a player. One who was dealt into a hand, as the hands stored say,
- * stays on the scoreboard, marked as having left, so past hands still add up.
- * The match is read again in a transaction, so two removals at once count the
- * player only once; a hand dealt since the hands were read keeps the record.
- * Nothing happens when the record is no longer the one shown (`joinedAt`): the
- * player was removed and joined again meanwhile.
+ * Thrown when the owner brings back a player who left while the match is not
+ * open to players (`PLAYERS_JOINING`).
+ */
+export class PlayersNotJoiningError extends Error {
+  public constructor(message = 'Players come back only while players are joining.') {
+    super(message);
+    this.name = 'PlayersNotJoiningError';
+  }
+}
+
+/**
+ * Removes a player, only between hands (`HandInProgressError`). Once a hand was
+ * closed (`handsPlayed`), the record stays, marked as having left, so past
+ * hands still add up and the player can come back with it; the security rules
+ * delete records only before that. The match is read again in a transaction, so
+ * two removals at once count the player only once. Nothing happens when the
+ * record is no longer the one shown (`joinedAt`): the player was removed and
+ * joined again meanwhile.
  */
 export async function removePlayer(match: Match, player: MatchPlayer): Promise<void> {
-  const dealtIn = await wasDealtIn(match.id, player.id);
-
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(match.id));
     const current = matchFromDoc(snapshot.id, snapshot.data() ?? {});
     const stored = sameRecord(current, player);
-    const keepRecord =
-      dealtIn || current.currentHandId !== null || current.handsPlayed !== match.handsPlayed;
+    const keepRecord = current.handsPlayed > 0;
 
     if (!stored || (keepRecord && !stored.active)) {
       return;
+    }
+
+    if (!canRemovePlayers(current)) {
+      throw new HandInProgressError();
     }
 
     const changes: DocumentData = { activePlayerIds: arrayRemove(stored.id) };
@@ -351,7 +388,8 @@ export async function removePlayer(match: Match, player: MatchPlayer): Promise<v
 }
 
 /**
- * Brings back a player who left, if the table has room for them.
+ * Brings back a player who left, only while the match is open to players
+ * (`PlayersNotJoiningError`) and if the table has room for them.
  */
 export async function rejoinPlayer(matchId: string, playerId: string): Promise<void> {
   await runTransaction(db, async (transaction) => {
@@ -361,6 +399,10 @@ export async function rejoinPlayer(matchId: string, playerId: string): Promise<v
 
     if (!player || player.active) {
       return;
+    }
+
+    if (!canBringBackPlayers(match)) {
+      throw new PlayersNotJoiningError();
     }
 
     if (!hasRoomForPlayer(match)) {
@@ -373,16 +415,34 @@ export async function rejoinPlayer(matchId: string, playerId: string): Promise<v
 
 /**
  * Saves the seats of every player, after the owner reorders the table. Bound to
- * the records the owner saw, so a stale order can't seat a player who was
- * removed and joined again under the same id.
+ * the table the owner saw (`seen`: who sat where, and which records), so a
+ * stale order can't land after someone came back, left or moved meanwhile.
  */
-export async function saveSeats(matchId: string, players: readonly MatchPlayer[]): Promise<void> {
+export async function saveSeats(
+  matchId: string,
+  seen: readonly MatchPlayer[],
+  players: readonly MatchPlayer[],
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
+    const table = activePlayers(match.players);
+    const ordered = activePlayers(seen);
+    const unchanged =
+      table.length === ordered.length
+      && table.every((player, index) => {
+        const saw = ordered[index];
+
+        return (
+          !!saw
+          && player.id === saw.id
+          && player.seat === saw.seat
+          && player.joinedAt.getTime() === saw.joinedAt.getTime()
+        );
+      });
     const changes: DocumentData = {};
 
     for (const player of players) {
-      if (!sameRecord(match, player)) {
+      if (!unchanged || !sameRecord(match, player)) {
         throw new StalePlayerError();
       }
 

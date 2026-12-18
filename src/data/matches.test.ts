@@ -12,10 +12,12 @@ import {
   correctEntries,
   entryEdits,
   givePlayerTurn,
+  HandInProgressError,
   InvalidRecordError,
   joinMatch,
   MatchFullError,
   placeBid,
+  PlayersNotJoiningError,
   rejoinPlayer,
   removePlayer,
   renamePlayer,
@@ -224,9 +226,9 @@ describe('player operations', () => {
     const match = buildMatch();
     const player = buildPlayer({ id: 'p1', seat: 1 });
 
-    describe('when the player was dealt into a hand', () => {
+    describe('when a hand was closed', () => {
       beforeEach(() => {
-        store.set('matches/match-1/hands/h0', handDoc({ closedAt: new Date() }));
+        store.set('matches/match-1', { ...storedMatch(), handsPlayed: 1 });
       });
 
       it('keeps the record, marked as having left, and counts them once', async () => {
@@ -245,7 +247,7 @@ describe('player operations', () => {
       });
     });
 
-    describe('when the player was never dealt in', () => {
+    describe('when no hand was closed', () => {
       it('deletes the record and counts them once, however many removals', async () => {
         await removePlayer(match, player);
         await removePlayer(match, player);
@@ -268,13 +270,12 @@ describe('player operations', () => {
         expect(storedMatch().activePlayerIds).toHaveLength(2);
       });
 
-      it('keeps the record while a hand is in progress', async () => {
+      it('refuses while a hand is in progress', async () => {
         store.set('matches/match-1', { ...storedMatch(), currentHandId: 'h9' });
 
-        await removePlayer(match, player);
-
+        await expect(removePlayer(match, player)).rejects.toThrow(HandInProgressError);
         expect(storedMatch().players.p1).toBeDefined();
-        expect(storedMatch().activePlayerIds).not.toContain('p1');
+        expect(storedMatch().activePlayerIds).toContain('p1');
       });
 
       it('keeps the record when a hand was closed after the hands were read', async () => {
@@ -306,6 +307,53 @@ describe('player operations', () => {
 
       expect(storedMatch().players.u9.seat).toBe(4);
       expect(storedMatch().activePlayerIds).toHaveLength(3);
+    });
+
+    describe('when the user was removed but kept their record', () => {
+      beforeEach(() => {
+        store.set('matches/match-1', {
+          ...storedMatch(),
+          status: 'players joining',
+          players: {
+            ...storedMatch().players,
+            u9: { ...playerDoc(3), kind: 'user', userId: 'u9', name: 'Ana', startingScore: -5 },
+          },
+          memberIds: ['owner-uid', 'u9'],
+        });
+      });
+
+      it('brings them back to the table with the record they kept', async () => {
+        await joinMatch(buildMatch({ id: 'match-1' }), user);
+
+        expect(storedMatch().activePlayerIds).toContain('u9');
+        expect(storedMatch().players.u9.seat).toBe(3);
+        expect(storedMatch().players.u9.startingScore).toBe(-5);
+        expect(storedMatch().lastSeat).toBe(3);
+      });
+
+      it('refuses once the match is under way', async () => {
+        store.set('matches/match-1', { ...storedMatch(), status: 'awaiting' });
+
+        await expect(joinMatch(buildMatch({ id: 'match-1' }), user)).rejects.toThrow(
+          PlayersNotJoiningError,
+        );
+        expect(storedMatch().activePlayerIds).not.toContain('u9');
+      });
+
+      it('refuses when the table is full', async () => {
+        const { players } = storedMatch();
+
+        seatTwenty();
+        store.set('matches/match-1', {
+          ...storedMatch(),
+          players: { ...storedMatch().players, u9: players.u9 },
+        });
+
+        await expect(joinMatch(buildMatch({ id: 'match-1' }), user)).rejects.toThrow(
+          MatchFullError,
+        );
+        expect(storedMatch().activePlayerIds).not.toContain('u9');
+      });
     });
 
     it('cuts a long account name to the longest name the rules accept', async () => {
@@ -421,8 +469,10 @@ describe('player operations', () => {
   });
 
   describe('saveSeats', () => {
+    const seen = [buildPlayer({ id: 'p1', seat: 1 }), buildPlayer({ id: 'p2', seat: 2 })];
+
     it('saves the seats of the records the owner saw', async () => {
-      await saveSeats('match-1', [
+      await saveSeats('match-1', seen, [
         buildPlayer({ id: 'p2', seat: 1 }),
         buildPlayer({ id: 'p1', seat: 2 }),
       ]);
@@ -437,12 +487,44 @@ describe('player operations', () => {
         buildPlayer({ id: 'p1', seat: 2, joinedAt: new Date(0) }),
       ];
 
-      await expect(saveSeats('match-1', order)).rejects.toThrow(StalePlayerError);
+      await expect(saveSeats('match-1', seen, order)).rejects.toThrow(StalePlayerError);
       expect(storedMatch().players.p1.seat).toBe(1);
+    });
+
+    it('refuses an order made before a player came back to the table', async () => {
+      store.set('matches/match-1', { ...storedMatch(), activePlayerIds: ['p1', 'p2', 'p3'] });
+
+      await expect(
+        saveSeats('match-1', seen, [
+          buildPlayer({ id: 'p2', seat: 1 }),
+          buildPlayer({ id: 'p1', seat: 2 }),
+        ]),
+      ).rejects.toThrow(StalePlayerError);
+      expect(storedMatch().players.p1.seat).toBe(1);
+    });
+
+    it('refuses an order made before the seats changed', async () => {
+      const players = storedMatch().players;
+
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        players: { ...players, p1: { ...players.p1, seat: 2 }, p2: { ...players.p2, seat: 1 } },
+      });
+
+      await expect(
+        saveSeats('match-1', seen, [
+          buildPlayer({ id: 'p2', seat: 1 }),
+          buildPlayer({ id: 'p1', seat: 2 }),
+        ]),
+      ).rejects.toThrow(StalePlayerError);
     });
   });
 
   describe('rejoinPlayer', () => {
+    beforeEach(() => {
+      store.set('matches/match-1', { ...storedMatch(), status: 'players joining' });
+    });
+
     it('brings back a player who left and counts them', async () => {
       await rejoinPlayer('match-1', 'p3');
 
@@ -461,6 +543,13 @@ describe('player operations', () => {
       seatTwenty();
 
       await expect(rejoinPlayer('match-1', 'p3')).rejects.toThrow(MatchFullError);
+      expect(storedMatch().activePlayerIds).not.toContain('p3');
+    });
+
+    it('refuses to bring back a player once the match is under way', async () => {
+      store.set('matches/match-1', { ...storedMatch(), status: 'awaiting' });
+
+      await expect(rejoinPlayer('match-1', 'p3')).rejects.toThrow(PlayersNotJoiningError);
       expect(storedMatch().activePlayerIds).not.toContain('p3');
     });
   });

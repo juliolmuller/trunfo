@@ -82,10 +82,12 @@ service cloud.firestore {
       // A player joins in the seat after `lastSeat` and is added to
       // `activePlayerIds`, the players at the table. That list holds at most 20
       // (validMatchShape), so no write, a join or bringing someone back, can
-      // seat a 21st player (docs/rules.md).
+      // seat a 21st player (docs/rules.md). Each player is in it once, so the
+      // list counts the players at the table.
       function takesNextSeat(id, player) {
         return player.seat == resource.data.lastSeat + 1
           && request.resource.data.lastSeat == player.seat
+          && request.resource.data.activePlayerIds.size() == request.resource.data.activePlayerIds.toSet().size()
           && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([id].toSet());
       }
 
@@ -114,6 +116,26 @@ service cloud.firestore {
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
       }
 
+      // A user whose record stayed after they were removed comes back to the
+      // table on their own, while players are joining between hands
+      // (docs/rules.md#players-leaving). Their record, seat and score are kept;
+      // only `activePlayerIds` changes, by their id alone.
+      function isSelfReturn() {
+        let player = resource.data.players[uid()];
+        return signedIn()
+          && resource.data.status == 'players joining'
+          && resource.data.currentHandId == null
+          && changedKeys().hasOnly(['activePlayerIds'])
+          && uid() in resource.data.players
+          && player.kind == 'user'
+          && player.userId == uid()
+          && !(uid() in resource.data.activePlayerIds)
+          && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([uid()].toSet())
+          && request.resource.data.activePlayerIds.size() == resource.data.activePlayerIds.size() + 1
+          && request.resource.data.activePlayerIds.size() == request.resource.data.activePlayerIds.toSet().size()
+          && request.resource.data.activePlayerIds.size() <= 20;
+      }
+
       // Anyone with a match's link can open it (docs/requirements.md#access), but
       // a list only returns the matches the user owns or takes part in: the
       // query must filter on the user's own id in `memberIds`.
@@ -131,6 +153,7 @@ service cloud.firestore {
         && request.resource.data.memberIds.toSet() == [uid()].toSet()
         && request.resource.data.players.keys().hasOnly([uid()])
         && request.resource.data.activePlayerIds.toSet() == request.resource.data.players.keys().toSet()
+        && request.resource.data.activePlayerIds.size() == request.resource.data.activePlayerIds.toSet().size()
         && request.resource.data.lastSeat == request.resource.data.players.size()
         && (request.resource.data.players.size() == 0
           || (validPlayer(uid(), request.resource.data.players[uid()])
@@ -139,8 +162,8 @@ service cloud.firestore {
             && request.resource.data.players[uid()].joinedAt == request.time));
 
       // The owner adds guests, one at a time, with the same starting score a
-      // user joining now gets. The rules can't loop over the map, so later edits
-      // to existing records are trusted to the owner.
+      // user joining now gets. Later edits keep who each record is
+      // (keepsPlayerIdentities).
       function addsAtMostOneValidGuest() {
         let added = request.resource.data.players.keys().removeAll(resource.data.players.keys());
         return added.size() == 0
@@ -205,6 +228,66 @@ service cloud.firestore {
             && request.resource.data.currentHandId == null);
       }
 
+      // The owner takes players off the table only between hands, and brings
+      // back players who left only while players are joining; a new guest
+      // (addsAtMostOneValidGuest) is not one coming back
+      // (docs/decisions.md#d13-answers-to-open-questions).
+      function changesTableInTurn() {
+        let before = resource.data.activePlayerIds.toSet();
+        let after = request.resource.data.activePlayerIds.toSet();
+        let returning = after.difference(before).intersection(resource.data.players.keys().toSet());
+        return (before.difference(after).size() == 0
+            || (resource.data.currentHandId == null && request.resource.data.currentHandId == null))
+          && (returning.size() == 0
+            || (resource.data.status == 'players joining' && resource.data.currentHandId == null));
+      }
+
+      // Each player is in `activePlayerIds` once, so the list counts the players
+      // at the table. Checked when the list changes, so a match stored with a
+      // repeated id can still have its hands closed.
+      function keepsTableListUnique() {
+        let after = request.resource.data.activePlayerIds;
+        return after == resource.data.activePlayerIds || after.size() == after.toSet().size();
+      }
+
+      // A player record keeps who it is once added: only its `name` and `seat`
+      // change, so `kind`, `userId`, `joinedAt` and `startingScore` never do (D14). The rules can't loop over the map, so the
+      // owner edits only the records of players at the table, at most 20
+      // (`activePlayerIds`), and at most two at once, as a rename or swapping
+      // two seats does; the rules check each player at the table in turn. A
+      // record is deleted only with its player leaving the table, and only
+      // before any hand was closed: from then on the record of a player who
+      // left stays, for past hands and for them to come back with.
+      function keepsPlayerIdentities() {
+        let players = request.resource.data.players.diff(resource.data.players);
+        let changed = players.changedKeys();
+        let table = resource.data.activePlayerIds;
+        return changed.size() <= 2
+          && changed.hasOnly(table)
+          && (players.removedKeys().size() == 0
+            || (resource.data.handsPlayed == 0 && players.removedKeys().hasOnly(table)))
+          && keepsIdentityAt(table, changed, 0) && keepsIdentityAt(table, changed, 1)
+          && keepsIdentityAt(table, changed, 2) && keepsIdentityAt(table, changed, 3)
+          && keepsIdentityAt(table, changed, 4) && keepsIdentityAt(table, changed, 5)
+          && keepsIdentityAt(table, changed, 6) && keepsIdentityAt(table, changed, 7)
+          && keepsIdentityAt(table, changed, 8) && keepsIdentityAt(table, changed, 9)
+          && keepsIdentityAt(table, changed, 10) && keepsIdentityAt(table, changed, 11)
+          && keepsIdentityAt(table, changed, 12) && keepsIdentityAt(table, changed, 13)
+          && keepsIdentityAt(table, changed, 14) && keepsIdentityAt(table, changed, 15)
+          && keepsIdentityAt(table, changed, 16) && keepsIdentityAt(table, changed, 17)
+          && keepsIdentityAt(table, changed, 18) && keepsIdentityAt(table, changed, 19);
+      }
+
+      function keepsIdentityAt(table, changed, index) {
+        return index >= table.size()
+          || !(table[index] in changed)
+          || keepsPlayerIdentity(resource.data.players[table[index]], request.resource.data.players[table[index]]);
+      }
+
+      function keepsPlayerIdentity(before, after) {
+        return after.diff(before).affectedKeys().hasOnly(['name', 'seat']);
+      }
+
       // The owner runs an open match. `createdBy` and `createdAt` never change.
       // A new owner must already be a member (the owner or a `user` player).
       allow update: if isOwner()
@@ -215,6 +298,9 @@ service cloud.firestore {
         && (request.resource.data.owner == resource.data.owner
           || request.resource.data.owner in resource.data.memberIds)
         && addsAtMostOneValidGuest()
+        && keepsTableListUnique()
+        && changesTableInTurn()
+        && keepsPlayerIdentities()
         && addsNoMembers()
         && keepsCurrentHandPointer()
         && countsClosedHands();
@@ -230,7 +316,7 @@ service cloud.firestore {
           || (!(resource.data.owner in resource.data.players)
             && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([resource.data.owner].toSet())));
 
-      allow update: if isSelfJoin();
+      allow update: if isSelfJoin() || isSelfReturn();
 
       allow delete: if false;
 

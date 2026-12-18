@@ -1,5 +1,5 @@
 import { MAX_PLAYERS } from './settings';
-import { type Hand, type Match, type MatchPlayer } from './types';
+import { type Hand, type Match, type MatchPlayer, MatchStatus } from './types';
 
 /**
  * Players still at the table, in seat order.
@@ -16,6 +16,23 @@ export function activePlayers(players: readonly MatchPlayer[]): MatchPlayer[] {
  */
 export function hasRoomForPlayer(match: Pick<Match, 'players'>): boolean {
   return activePlayers(match.players).length < MAX_PLAYERS;
+}
+
+/**
+ * Whether the owner can take a player off the table now: only between hands,
+ * never while one is dealt (docs/decisions.md#d13-answers-to-open-questions).
+ */
+export function canRemovePlayers(match: Pick<Match, 'currentHandId'>): boolean {
+  return match.currentHandId === null;
+}
+
+/**
+ * Whether a player who left can come back now: only while the match is open to
+ * players again (`PLAYERS_JOINING`,
+ * docs/decisions.md#d13-answers-to-open-questions) and between hands.
+ */
+export function canBringBackPlayers(match: Pick<Match, 'currentHandId' | 'status'>): boolean {
+  return match.status === MatchStatus.PLAYERS_JOINING && match.currentHandId === null;
 }
 
 /**

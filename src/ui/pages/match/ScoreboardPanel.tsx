@@ -2,26 +2,44 @@ import EmojiEventsOutlined from '@mui/icons-material/EmojiEventsOutlined';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
+import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import { type ReactNode, useMemo } from 'react';
 
-import { closedHands } from '~/domain/scoreboard';
+import { closedHands, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 
 import { LiveAnnouncer } from '../../components/LiveAnnouncer';
 import { PlayerBadge } from '../../components/PlayerBadge';
 import { ScoreValue } from '../../components/ScoreValue';
+import { useDevicePreference } from '../../components/useDevicePreference';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
 import { type MatchView } from './types';
 
 /**
- * The running total of every player, leader first, with the last hand's change.
+ * The running total of every player at the table, leader first, with the last
+ * hand's change. Players who left show, dimmed, only with the _incluir
+ * inativos_ switch on, a choice kept on this device (D13).
  */
 export function ScoreboardPanel({ view }: { view: MatchView }): ReactNode {
+  const [includeInactive, setIncludeInactive] = useDevicePreference(
+    'trunfo.scoreboard.includeInactive',
+    false,
+  );
   const closed = useMemo(() => closedHands(view.hands), [view.hands]);
   const lastHand = closed.at(-1);
-  const rows = view.rows;
+  const rows = useMemo(
+    () =>
+      scoreboard(
+        scoreboardPlayers(view.match.players, view.hands, { includeInactive }),
+        view.hands,
+        view.match.settings,
+      ),
+    [includeInactive, view.hands, view.match.players, view.match.settings],
+  );
+  const hasInactive = view.rows.some((row) => !row.player.active);
   const leader = rows[0];
 
   return (
@@ -29,9 +47,23 @@ export function ScoreboardPanel({ view }: { view: MatchView }): ReactNode {
       <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
           <EmojiEventsOutlined sx={{ color: 'secondary.main' }} />
-          <Typography variant="h3" component="h2">
+          <Typography variant="h3" component="h2" sx={{ flexGrow: 1 }}>
             {t('scoreboard.title')}
           </Typography>
+          {hasInactive && (
+            <FormControlLabel
+              control={
+                <Switch
+                  size="small"
+                  checked={includeInactive}
+                  onChange={(event) => setIncludeInactive(event.target.checked)}
+                />
+              }
+              label={t('scoreboard.includeInactive')}
+              slotProps={{ typography: { variant: 'body2' } }}
+              sx={{ mr: 0 }}
+            />
+          )}
         </Stack>
         {leader && lastHand && (
           <LiveAnnouncer

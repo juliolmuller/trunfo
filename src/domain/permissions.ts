@@ -1,5 +1,5 @@
 import { hasBid } from './bidding';
-import { playerOfUser } from './players';
+import { canBringBackPlayers, playerOfUser } from './players';
 import { hasReported } from './reporting';
 import { type Hand, type Match, MatchStatus } from './types';
 
@@ -18,10 +18,18 @@ export function isClosed(match: Pick<Match, 'status'>): boolean {
 }
 
 export function canJoin(
-  match: Pick<Match, 'players' | 'status'>,
+  match: Pick<Match, 'currentHandId' | 'players' | 'status'>,
   userId: null | string | undefined,
 ): boolean {
-  return !!userId && match.status === MatchStatus.PLAYERS_JOINING && !playerOfUser(match, userId);
+  const player = playerOfUser(match, userId);
+
+  if (!userId || player?.active) {
+    return false;
+  }
+
+  // A user removed earlier may come back on their own, between hands
+  // (docs/rules.md#players-leaving).
+  return player ? canBringBackPlayers(match) : match.status === MatchStatus.PLAYERS_JOINING;
 }
 
 /**

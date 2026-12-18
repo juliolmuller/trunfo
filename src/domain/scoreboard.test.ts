@@ -108,4 +108,21 @@ describe('scoreboardPlayers', () => {
   it('leaves out a player who left without being dealt in', () => {
     expect(scoreboardPlayers([ana!, bia!, gone], [])).not.toContain(gone);
   });
+
+  describe('without includeInactive', () => {
+    it('leaves out a player who left after playing a hand', () => {
+      const closed = buildHand({
+        index: 0,
+        cardsPerHand: 1,
+        bids: [0, 0, 1],
+        tricksWon: [0, 0, 1],
+        closedAt: new Date(0),
+      });
+
+      expect(scoreboardPlayers([ana!, bia!, gone], [closed], { includeInactive: false })).toEqual([
+        ana,
+        bia,
+      ]);
+    });
+  });
 });

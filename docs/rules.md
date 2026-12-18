@@ -102,6 +102,10 @@ Let `Σa` be the sum of all bids in a hand. The three options are mutually exclu
 
 Players may join a match in progress. A late joiner starts with `lateJoinStartingScore` points, which is `0` by default and can be changed.
 
+### Players leaving
+
+Only the owner takes a player off the table, and only between hands. A player who left no longer counts toward `j`, and so not toward the cards per hand either. They come back only when the owner reopens the match to players: the owner brings them back, or a user comes back on their own by joining again, keeping their seat and starting score. Once a hand was closed, a player who left keeps their record. Their past hands keep counting on the scoreboard ([D13](./decisions.md#d13-answers-to-open-questions)).
+
 ## Open questions
 
 These points are not settled yet and should be decided before they are implemented. The zero bid score value, players leaving and `mustEqual` with earlier bids are settled in [D13](./decisions.md#d13-answers-to-open-questions).

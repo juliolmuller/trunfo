@@ -7,6 +7,7 @@ import {
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -227,6 +228,17 @@ describe('matches', () => {
       );
     });
 
+    it('does not let the creator count themselves twice', async () => {
+      await assertFails(
+        setDoc(doc(db(OWNER), 'matches/new'), {
+          ...newMatch(),
+          players: { [OWNER]: { ...userPlayer(OWNER, 1), joinedAt: serverTimestamp() } },
+          activePlayerIds: [OWNER, OWNER],
+          lastSeat: 1,
+        }),
+      );
+    });
+
     it('does not let a signed-out visitor create a match', async () => {
       await assertFails(setDoc(doc(db(), 'matches/new'), newMatch()));
     });
@@ -374,6 +386,15 @@ describe('matches', () => {
       );
     });
 
+    it('does not let a user take more than one place at the table', async () => {
+      await assertFails(
+        updateDoc(doc(db(BOB), 'matches/m1'), {
+          ...bobJoining(),
+          activePlayerIds: [ALICE, 'g2', BOB, BOB],
+        }),
+      );
+    });
+
     /**
      * Bob joining a table of `records` guests, of whom `active` are at the
      * table.
@@ -395,6 +416,80 @@ describe('matches', () => {
 
     it('lets a user join when players who left free up room', async () => {
       await assertSucceeds(bobJoiningTable(25, 19));
+    });
+
+    describe('coming back after being removed', () => {
+      beforeEach(async () => {
+        await updateMatch({
+          [`players.${BOB}`]: userPlayer(BOB, 3),
+          memberIds: [OWNER, ALICE, BOB],
+          activePlayerIds: [ALICE, 'g2'],
+          lastSeat: 3,
+          currentHandId: null,
+        });
+      });
+
+      const comeBack = (userId = BOB) =>
+        updateDoc(doc(db(userId), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', BOB] });
+
+      it('lets a removed user come back on their own while players are joining', async () => {
+        await assertSucceeds(comeBack());
+      });
+
+      it('does not let a removed user come back once the match is under way', async () => {
+        await updateMatch({ status: 'awaiting' });
+        await assertFails(comeBack());
+      });
+
+      it('does not let another player bring them back', async () => {
+        await assertFails(comeBack(ALICE));
+      });
+
+      it('does not let a returning user change anything else', async () => {
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            activePlayerIds: [ALICE, 'g2', BOB],
+            [`players.${BOB}.startingScore`]: 50,
+          }),
+        );
+      });
+
+      it('does not let a returning user bring someone else back with them', async () => {
+        await updateMatch({ activePlayerIds: [ALICE] });
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', BOB] }),
+        );
+      });
+
+      it('does not let a removed user come back while a hand is dealt', async () => {
+        await updateMatch({ currentHandId: 'h0' });
+        await assertFails(comeBack());
+      });
+
+      it('does not let a returning user take more than one place at the table', async () => {
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', BOB, BOB] }),
+        );
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, ALICE, 'g2', BOB] }),
+        );
+      });
+
+      it('does not let a returning user keep a repeated id in the table list', async () => {
+        await updateMatch({ activePlayerIds: [ALICE, 'g2', 'g2'] });
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', 'g2', BOB] }),
+        );
+      });
+
+      it('does not let a user come back to a table of 20 players', async () => {
+        const table = await seatGuests(20, 20);
+
+        await updateMatch({ [`players.${BOB}`]: userPlayer(BOB, 21), lastSeat: 21 });
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [...table, BOB] }),
+        );
+      });
     });
 
     it('does not accept a photo that is not served over https', async () => {
@@ -541,11 +636,137 @@ describe('matches', () => {
     });
 
     it('lets the owner bring back a player when the table has room', async () => {
+      await updateMatch({ status: 'players joining', currentHandId: null });
+
       const table = await seatGuests(21, 19);
 
       await assertSucceeds(
         updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: [...table, 'g1'] }),
       );
+    });
+
+    describe('the table', () => {
+      beforeEach(async () => {
+        await updateMatch({ currentHandId: null });
+      });
+
+      function setTable(activePlayerIds: string[]) {
+        return updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds });
+      }
+
+      it('lets the owner take a player off the table between hands', async () => {
+        await assertSucceeds(setTable([ALICE]));
+      });
+
+      it('does not let the owner take a player off the table while a hand is dealt', async () => {
+        await updateMatch({ currentHandId: 'h0' });
+        await assertFails(setTable([ALICE]));
+      });
+
+      it('does not let the owner bring a player back once the match is under way', async () => {
+        await updateMatch({ activePlayerIds: [ALICE] });
+        await assertFails(setTable([ALICE, 'g2']));
+      });
+
+      it('lets the owner bring a player back while players are joining', async () => {
+        await updateMatch({ activePlayerIds: [ALICE], status: 'players joining' });
+        await assertSucceeds(setTable([ALICE, 'g2']));
+      });
+
+      it('does not let the owner bring a player back while a hand is dealt', async () => {
+        await updateMatch({
+          activePlayerIds: [ALICE],
+          status: 'players joining',
+          currentHandId: 'h0',
+        });
+        await assertFails(setTable([ALICE, 'g2']));
+      });
+
+      it('does not let the owner list a player twice at the table', async () => {
+        await assertFails(setTable([ALICE, 'g2', 'g2']));
+      });
+
+      it('still lets the owner add a new guest once the match is under way', async () => {
+        await assertSucceeds(
+          updateDoc(doc(db(OWNER), 'matches/m1'), {
+            'players.g3': guestPlayer(3),
+            'activePlayerIds': [ALICE, 'g2', 'g3'],
+            'lastSeat': 3,
+          }),
+        );
+      });
+    });
+
+    describe('player records', () => {
+      function editPlayers(changes: Record<string, unknown>) {
+        return updateDoc(doc(db(OWNER), 'matches/m1'), changes);
+      }
+
+      it('lets the owner delete the record of a player taken off before any hand was closed', async () => {
+        await updateMatch({ currentHandId: null, handsPlayed: 0 });
+        await assertSucceeds(
+          editPlayers({ 'players.g2': deleteField(), 'activePlayerIds': [ALICE] }),
+        );
+      });
+
+      it('keeps the record of a player taken off once a hand was closed', async () => {
+        await updateMatch({ currentHandId: null, handsPlayed: 1 });
+        await assertFails(editPlayers({ 'players.g2': deleteField(), 'activePlayerIds': [ALICE] }));
+        await assertSucceeds(editPlayers({ activePlayerIds: [ALICE] }));
+      });
+
+      it('does not let the owner delete the record of a player who left', async () => {
+        await updateMatch({ activePlayerIds: [ALICE] });
+        await assertFails(editPlayers({ 'players.g2': deleteField() }));
+      });
+
+      it('still lets the owner edit a match stored with a repeated id', async () => {
+        await updateMatch({ activePlayerIds: [ALICE, 'g2', 'g2'] });
+        await assertSucceeds(editPlayers({ [`players.${ALICE}.name`]: 'Alice B.' }));
+      });
+
+      it('does not let the owner change the starting score of a player', async () => {
+        await assertFails(editPlayers({ 'players.g2.startingScore': 999 }));
+      });
+
+      it('lets the owner rename a player and swap two seats', async () => {
+        await assertSucceeds(
+          editPlayers({
+            'players.g2.name': 'Gil',
+            'players.g2.seat': 1,
+            [`players.${ALICE}.seat`]: 2,
+          }),
+        );
+      });
+
+      it('lets the owner swap the last two seats of a full table', async () => {
+        await seatGuests(20, 20);
+        await assertSucceeds(editPlayers({ 'players.g19.seat': 20, 'players.g20.seat': 19 }));
+      });
+
+      it('does not let the owner change three records at once', async () => {
+        await seatGuests(3, 3);
+        await assertFails(
+          editPlayers({ 'players.g1.seat': 3, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+        );
+      });
+
+      it('does not let the owner turn a guest into a user', async () => {
+        await assertFails(editPlayers({ 'players.g2.kind': 'user', 'players.g2.userId': BOB }));
+      });
+
+      it('does not let the owner change the account of a user player', async () => {
+        await assertFails(editPlayers({ [`players.${ALICE}.userId`]: BOB }));
+      });
+
+      it('does not let the owner change when a player joined', async () => {
+        await assertFails(editPlayers({ 'players.g2.joinedAt': new Date(0) }));
+      });
+
+      it('does not let the owner edit a player who left', async () => {
+        await updateMatch({ activePlayerIds: [ALICE] });
+        await assertFails(editPlayers({ 'players.g2.name': 'Gil' }));
+      });
     });
 
     it('does not let the owner seat someone who has no player record', async () => {

@@ -190,8 +190,10 @@ export const ptBR = {
   'players.remove.title': 'Tirar {name} da mesa?',
   'players.remove.bodyPlayed':
     'As partidas já jogadas continuam no placar. {name} não recebe cartas nas próximas.',
+  'players.remove.betweenHands': 'Só dá para tirar alguém entre uma partida e outra.',
   'players.remove.bodyNew': '{name} sai da lista de jogadores.',
   'players.rejoin': 'Voltar para a mesa',
+  'players.rejoin.whileJoining': 'Só volta quando o jogo reabrir para entrada de jogadores.',
   'players.manage': 'Gerenciar jogadores',
   'players.tableOrderHint':
     'A ordem da mesa é o sentido horário: é nela que os palpites são dados.',
@@ -275,6 +277,7 @@ export const ptBR = {
   'scoreboard.total': 'Total',
   'scoreboard.lastHand': 'Última',
   'scoreboard.bidsHit': 'Acertos',
+  'scoreboard.includeInactive': 'Incluir inativos',
   'scoreboard.empty': 'O placar aparece depois da primeira partida.',
   'scoreboard.points': '{score} pontos',
   'scoreboard.rankLabel': '{rank}º lugar',
