@@ -186,10 +186,13 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
   const own = useMyMatches(userId);
   const offers = useOfferedMatches(userId);
   // Each list shows as soon as it loads, and either one failing doesn't hide
-  // the other: the failure shows as a notice above what did load.
-  const offered = offers.error ? [] : offers.matches;
+  // the other: the failure shows as a notice above what did load. A list that
+  // fails after loading keeps showing what it last had; one that fails before
+  // counts as empty.
+  const offered = offers.matches ?? (offers.error ? [] : undefined);
   const offeredIds = new Set(offered?.map((match) => match.id));
-  const matches = own.error ? [] : own.matches?.filter((match) => !offeredIds.has(match.id));
+  const matches =
+    own.matches?.filter((match) => !offeredIds.has(match.id)) ?? (own.error ? [] : undefined);
   const loading = !matches || !offered;
 
   const notices = (

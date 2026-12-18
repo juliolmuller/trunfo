@@ -59,14 +59,38 @@ export function MatchPage(): ReactNode {
     };
   }, [match, hands, user]);
 
+  // Answering an offer needs only the match, so the offer shows even while the
+  // history is loading or has failed to load.
+  const offerNotice = match && user && match.offer && isOfferedTo(match, user.id) && (
+    <Alert
+      severity="info"
+      action={<OfferActions matchId={match.id} offer={match.offer} userId={user.id} />}
+      sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+    >
+      {t('offer.body')}
+    </Alert>
+  );
+
   if (error && (!match || !hands)) {
-    return <Alert severity="error">{t('match.loadError')}</Alert>;
+    return (
+      <Stack spacing={2}>
+        <Alert severity="error">{t('match.loadError')}</Alert>
+        {offerNotice}
+      </Stack>
+    );
   }
 
   // The actions need the whole history (who was dealt in, how many hands were
   // played), so the page waits for the hands as well as the match.
   if (match === undefined || user === undefined || (match && !hands)) {
-    return <PageLoader />;
+    return offerNotice ? (
+      <Stack spacing={2}>
+        {offerNotice}
+        <PageLoader />
+      </Stack>
+    ) : (
+      <PageLoader />
+    );
   }
 
   if (!view) {
@@ -92,17 +116,7 @@ export function MatchPage(): ReactNode {
           {t('app.stale')}
         </Alert>
       )}
-      {view.user && view.match.offer && isOfferedTo(view.match, view.user.id) && (
-        <Alert
-          severity="info"
-          action={
-            <OfferActions matchId={view.match.id} offer={view.match.offer} userId={view.user.id} />
-          }
-          sx={{ alignItems: 'center', flexWrap: 'wrap' }}
-        >
-          {t('offer.body')}
-        </Alert>
-      )}
+      {offerNotice}
       {view.match.status === MatchStatus.CLOSED && (
         <Alert severity="info">{t('match.readOnly')}</Alert>
       )}

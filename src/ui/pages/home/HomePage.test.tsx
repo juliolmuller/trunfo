@@ -89,6 +89,27 @@ describe('HomePage', () => {
     });
   });
 
+  describe('when a list fails after it has loaded', () => {
+    it('keeps showing the offers it had', () => {
+      lists.own = { matches: [OWN], error: null };
+      lists.offers = { matches: [OFFERED], error: new Error('offline') };
+
+      renderHome();
+
+      expect(screen.getByText('Domingo')).toBeInTheDocument();
+    });
+
+    it('keeps showing the own matches it had', () => {
+      lists.own = { matches: [OWN], error: new Error('offline') };
+      lists.offers = { matches: [], error: null };
+
+      renderHome();
+
+      expect(screen.getByText('Sábado')).toBeInTheDocument();
+      expect(screen.getByText('Não deu para carregar seus jogos.')).toBeInTheDocument();
+    });
+  });
+
   describe('when both lists have loaded empty', () => {
     it('says there are no matches yet', () => {
       lists.own = { matches: [], error: null };
