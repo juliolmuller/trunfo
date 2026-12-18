@@ -587,6 +587,62 @@ describe('hand operations', () => {
 
       await expect(placeBid('match-1', 'h0', 'p1', 1)).rejects.toThrow(StaleHandError);
     });
+
+    describe('under mustEqual', () => {
+      const threePlayers = {
+        players: ['p1', 'p2', 'p3'],
+        entries: {
+          p1: { bid: null, tricksWon: null },
+          p2: { bid: null, tricksWon: null },
+          p3: { bid: null, tricksWon: null },
+        },
+      };
+
+      beforeEach(() => {
+        const match = storedMatch();
+
+        store.set('matches/match-1', {
+          ...match,
+          settings: { ...match.settings, bidSumRule: 'mustEqual' },
+          players: { ...match.players, p3: playerDoc(3) },
+          activePlayerIds: ['p1', 'p2', 'p3'],
+        });
+        store.set('matches/match-1/hands/h0', handDoc(threePlayers));
+      });
+
+      it('leaves the next bid open while more than one player is left', async () => {
+        await placeBid('match-1', 'h0', 'p1', 1);
+
+        expect(storedHand().entries.p2.bid).toBeNull();
+        expect(storedHand().playerTurn).toBe('p2');
+      });
+
+      it('fills in the last bid, so the last player is not asked', async () => {
+        await placeBid('match-1', 'h0', 'p1', 1);
+        await placeBid('match-1', 'h0', 'p2', 1);
+
+        expect(storedHand().entries.p3.bid).toBe(1);
+        expect(storedHand().bidSum).toBe(3);
+        expect(storedHand().playerTurn).toBeNull();
+      });
+
+      it('fills in zero for everyone left once the bids reach the tricks', async () => {
+        await placeBid('match-1', 'h0', 'p1', 3);
+
+        expect(storedHand().entries.p2.bid).toBe(0);
+        expect(storedHand().entries.p3.bid).toBe(0);
+        expect(storedHand().bidSum).toBe(3);
+        expect(storedHand().playerTurn).toBeNull();
+      });
+
+      it('fills in the forced bids after a bid the owner records out of turn', async () => {
+        await placeBid('match-1', 'h0', 'p3', 3);
+
+        expect(storedHand().entries.p1.bid).toBe(0);
+        expect(storedHand().entries.p2.bid).toBe(0);
+        expect(storedHand().playerTurn).toBeNull();
+      });
+    });
   });
 
   describe('startPlaying', () => {

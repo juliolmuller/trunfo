@@ -8,6 +8,7 @@ import {
   biddingOrder,
   bidsProblem,
   bidSum,
+  forcedBids,
   isLastToBid,
   isValidBid,
   nextPlayerTurn,
@@ -203,5 +204,43 @@ describe('bidsProblem', () => {
     it('returns null when they do not', () => {
       expect(bidsProblem(buildHand({ cardsPerHand: 3, bids: [1, 1, 0] }), mustNotEqual)).toBeNull();
     });
+  });
+});
+
+describe('forcedBids', () => {
+  function hand(bids: Array<null | number>, cardsPerHand = 3) {
+    return buildHand({ cardsPerHand, bids });
+  }
+
+  it('forces nothing while more than one player is left with tricks to bid', () => {
+    expect(forcedBids(hand([1, null, null]), mustEqual)).toEqual({});
+  });
+
+  it('forces the difference on the last player', () => {
+    expect(forcedBids(hand([1, 1, null]), mustEqual)).toEqual({ p3: 1 });
+  });
+
+  it('forces zero on everyone left once the bids reach the tricks', () => {
+    expect(forcedBids(hand([3, null, null]), mustEqual)).toEqual({ p2: 0, p3: 0 });
+  });
+
+  it('forces nothing once everyone has bid', () => {
+    expect(forcedBids(hand([1, 1, 1]), mustEqual)).toEqual({});
+  });
+
+  it('forces nothing when the bidder already has tricks recorded', () => {
+    const recorded = buildHand({ cardsPerHand: 3, bids: [1, 1, null], tricksWon: [1, null, null] });
+
+    expect(forcedBids(recorded, mustEqual)).toEqual({});
+  });
+
+  it('forces nothing on a player whose tricks were recorded before their bid', () => {
+    const recorded = buildHand({ cardsPerHand: 3, bids: [1, 1, null], tricksWon: [null, null, 1] });
+
+    expect(forcedBids(recorded, mustEqual)).toEqual({});
+  });
+
+  it.each(['free', 'mustNotEqual'] as const)('forces nothing under %s', (rule) => {
+    expect(forcedBids(hand([1, 1, null]), { bidSumRule: rule })).toEqual({});
   });
 });

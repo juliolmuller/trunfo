@@ -83,7 +83,7 @@ export const ptBR = {
   'settings.bidSumRule.free.hint': 'Cada palpite vai de 0 ao número de cartas.',
   'settings.bidSumRule.mustEqual': 'Soma deve ser igual',
   'settings.bidSumRule.mustEqual.hint':
-    'A soma dos palpites tem que dar o número de cartas. O último palpite é obrigatório.',
+    'A soma dos palpites tem que dar o número de cartas. Os palpites que só podem ter um valor, como o do último, são preenchidos automaticamente.',
   'settings.bidSumRule.mustNotEqual': 'Soma não pode ser igual',
   'settings.bidSumRule.mustNotEqual.hint':
     'A soma dos palpites não pode dar o número de cartas. O último jogador tem um valor proibido.',

@@ -106,6 +106,37 @@ export function allowedBids(
   }
 }
 
+/**
+ * The bids the app fills in by itself under `mustEqual`
+ * (docs/decisions.md#d13-answers-to-open-questions): once the bids already
+ * placed add up to `r`, every player still to bid must bid 0; and when one
+ * player is left, their bid can only be `r − Σa`. Returns the forced bid of
+ * each player still to bid, or an empty record while their bids are still open
+ * (and under the other rules, or once any tricks are recorded).
+ */
+export function forcedBids(
+  hand: Pick<Hand, 'cardsPerHand' | 'entries' | 'players'>,
+  settings: Pick<MatchSettings, 'bidSumRule'>,
+): Record<string, number> {
+  if (settings.bidSumRule !== BidSumRule.MUST_EQUAL) {
+    return {};
+  }
+
+  const waiting = hand.players.filter((playerId) => !hasBid(hand, playerId));
+  const left = hand.cardsPerHand - bidSum(hand);
+  // The security rules fill only hands where no tricks are recorded yet. When
+  // the owner recorded some during bidding, everyone bids as usual.
+  const untouched = hand.players.every(
+    (playerId) => (hand.entries[playerId]?.tricksWon ?? null) === null,
+  );
+
+  if (waiting.length === 0 || !untouched || left < 0 || (left > 0 && waiting.length > 1)) {
+    return {};
+  }
+
+  return Object.fromEntries(waiting.map((playerId) => [playerId, left]));
+}
+
 export type BidsProblem = 'missingBids' | 'sumMustEqual' | 'sumMustNotEqual';
 
 /**

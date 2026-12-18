@@ -1086,6 +1086,96 @@ describe('hands', () => {
         await updateMatch({ 'settings.bidSumRule': 'mustEqual' });
         await assertFails(placeOwnBid(1, 'g3', 2));
       });
+
+      describe('filling in the forced bids', () => {
+        const threePlayers = (g2: null | number = null) => ({
+          players: [ALICE, 'g2', 'g3'],
+          cardsPerHand: 3,
+          entries: {
+            [ALICE]: { bid: null, tricksWon: null },
+            g2: { bid: g2, tricksWon: null },
+            g3: { bid: null, tricksWon: null },
+          },
+        });
+
+        async function seedThree(g2: null | number = null, rule = 'mustEqual') {
+          await seed('bidding', threePlayers(g2));
+          await updateMatch({ 'settings.bidSumRule': rule });
+        }
+
+        function bidAndFill(bid: number, fills: Record<string, number>, bidSum: number) {
+          const changes: Record<string, unknown> = {
+            [`entries.${ALICE}.bid`]: bid,
+            playerTurn: null,
+            bidSum,
+          };
+
+          for (const [id, value] of Object.entries(fills)) {
+            changes[`entries.${id}.bid`] = value;
+          }
+
+          return updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), changes);
+        }
+
+        it('lets a bid that reaches the tricks fill in zero for everyone left', async () => {
+          await seedThree();
+          await assertSucceeds(bidAndFill(3, { g2: 0, g3: 0 }, 3));
+        });
+
+        it('lets the second to last bid fill in the last one', async () => {
+          await seedThree(1);
+          await assertSucceeds(bidAndFill(1, { g3: 1 }, 3));
+        });
+
+        it('does not let a fill differ from the forced bid', async () => {
+          await seedThree(1);
+          await assertFails(bidAndFill(1, { g3: 0 }, 2));
+        });
+
+        it('does not let a player fill in bids that are not forced yet', async () => {
+          await seedThree();
+          await assertFails(
+            updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+              [`entries.${ALICE}.bid`]: 1,
+              'entries.g2.bid': 2,
+              'playerTurn': 'g3',
+              'bidSum': 3,
+            }),
+          );
+        });
+
+        it('does not let a player fill in two bids above zero', async () => {
+          await seed('bidding', { ...threePlayers(), cardsPerHand: 4 });
+          await updateMatch({ 'settings.bidSumRule': 'mustEqual' });
+          await assertFails(bidAndFill(2, { g2: 1, g3: 1 }, 4));
+        });
+
+        it('does not let a player change a bid already placed', async () => {
+          await seedThree(1);
+          await assertFails(bidAndFill(2, { g2: 0, g3: 0 }, 2));
+        });
+
+        it('does not let a fill skip a seat with tricks but no bid', async () => {
+          await seed('bidding', {
+            players: [ALICE, 'g2', 'g3', 'g4'],
+            cardsPerHand: 3,
+            bidSum: 1,
+            entries: {
+              [ALICE]: { bid: null, tricksWon: null },
+              g2: { bid: null, tricksWon: 1 },
+              g3: { bid: 1, tricksWon: null },
+              g4: { bid: null, tricksWon: null },
+            },
+          });
+          await updateMatch({ 'settings.bidSumRule': 'mustEqual' });
+          await assertFails(bidAndFill(1, { g4: 1 }, 3));
+        });
+
+        it.each(['free', 'mustNotEqual'])('does not fill in bids under %s', async (rule) => {
+          await seedThree(null, rule);
+          await assertFails(bidAndFill(3, { g2: 0, g3: 0 }, 3));
+        });
+      });
     });
 
     describe('under the mustNotEqual rule', () => {
@@ -1128,6 +1218,25 @@ describe('hands', () => {
       entries.g2 = { bid: null, tricksWon: null };
       await seed('bidding', fullTable);
       await assertSucceeds(placeOwnBid(1, 'g2'));
+
+      // Under mustEqual, a first bid of every trick fills in 0 for the other 19.
+      const fills: Record<string, unknown> = {};
+
+      for (const id of others) {
+        entries[id] = { bid: null, tricksWon: null };
+        fills[`entries.${id}.bid`] = 0;
+      }
+
+      await seed('bidding', fullTable);
+      await updateMatch({ 'settings.bidSumRule': 'mustEqual' });
+      await assertSucceeds(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          ...fills,
+          [`entries.${ALICE}.bid`]: 4,
+          playerTurn: null,
+          bidSum: 4,
+        }),
+      );
     });
 
     describe('passing the turn', () => {
