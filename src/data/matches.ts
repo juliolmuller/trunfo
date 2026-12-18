@@ -6,7 +6,6 @@ import {
   doc,
   type DocumentData,
   type FirestoreError,
-  getDocs,
   increment,
   limit,
   onSnapshot,
@@ -329,17 +328,6 @@ export async function renamePlayer(
 }
 
 /**
- * Whether a player was dealt into any hand of the match.
- */
-async function wasDealtIn(matchId: string, playerId: string): Promise<boolean> {
-  const hands = await getDocs(
-    query(handsRef(matchId), where('players', 'array-contains', playerId), limit(1)),
-  );
-
-  return !hands.empty;
-}
-
-/**
  * Thrown when the owner removes a player while a hand is dealt: players leave
  * only between hands (docs/decisions.md#d13-answers-to-open-questions).
  */
@@ -362,22 +350,20 @@ export class PlayersNotJoiningError extends Error {
 }
 
 /**
- * Removes a player, only between hands (`HandInProgressError`). One who was
- * dealt into a hand, as the hands stored say, stays on the scoreboard, marked
- * as having left, so past hands still add up. The match is read again in a
- * transaction, so two removals at once count the player only once; a hand
- * closed since the hands were read keeps the record. Nothing happens when the
+ * Removes a player, only between hands (`HandInProgressError`). Once a hand was
+ * closed (`handsPlayed`), the record stays, marked as having left, so past
+ * hands still add up and the player can come back with it; the security rules
+ * delete records only before that. The match is read again in a transaction, so
+ * two removals at once count the player only once. Nothing happens when the
  * record is no longer the one shown (`joinedAt`): the player was removed and
  * joined again meanwhile.
  */
 export async function removePlayer(match: Match, player: MatchPlayer): Promise<void> {
-  const dealtIn = await wasDealtIn(match.id, player.id);
-
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(match.id));
     const current = matchFromDoc(snapshot.id, snapshot.data() ?? {});
     const stored = sameRecord(current, player);
-    const keepRecord = dealtIn || current.handsPlayed !== match.handsPlayed;
+    const keepRecord = current.handsPlayed > 0;
 
     if (!stored || (keepRecord && !stored.active)) {
       return;

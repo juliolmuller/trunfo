@@ -702,6 +702,19 @@ describe('matches', () => {
         return updateDoc(doc(db(OWNER), 'matches/m1'), changes);
       }
 
+      it('lets the owner delete the record of a player taken off before any hand was closed', async () => {
+        await updateMatch({ currentHandId: null, handsPlayed: 0 });
+        await assertSucceeds(
+          editPlayers({ 'players.g2': deleteField(), 'activePlayerIds': [ALICE] }),
+        );
+      });
+
+      it('keeps the record of a player taken off once a hand was closed', async () => {
+        await updateMatch({ currentHandId: null, handsPlayed: 1 });
+        await assertFails(editPlayers({ 'players.g2': deleteField(), 'activePlayerIds': [ALICE] }));
+        await assertSucceeds(editPlayers({ activePlayerIds: [ALICE] }));
+      });
+
       it('does not let the owner delete the record of a player who left', async () => {
         await updateMatch({ activePlayerIds: [ALICE] });
         await assertFails(editPlayers({ 'players.g2': deleteField() }));

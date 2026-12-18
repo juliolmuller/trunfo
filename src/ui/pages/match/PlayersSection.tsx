@@ -140,7 +140,8 @@ function PlayerActions({
   const [name, setName] = useState(player.name);
   // The record the owner saw on opening a dialog, which the save is bound to.
   const [target, setTarget] = useState(player);
-  const wasDealtIn = view.hands.some((hand) => hand.players.includes(player.id));
+  // Once a hand was closed, a removed player's record stays (removePlayer).
+  const keepsRecord = view.match.handsPlayed > 0;
 
   const move = (offset: -1 | 1): void => {
     const seen = activePlayers(view.match.players);
@@ -263,7 +264,7 @@ function PlayerActions({
         open={dialogs.dialog === 'remove'}
         title={t('players.remove.title', { name: player.name })}
         body={
-          wasDealtIn
+          keepsRecord
             ? t('players.remove.bodyPlayed', { name: player.name })
             : t('players.remove.bodyNew', { name: player.name })
         }

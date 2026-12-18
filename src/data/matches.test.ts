@@ -226,9 +226,9 @@ describe('player operations', () => {
     const match = buildMatch();
     const player = buildPlayer({ id: 'p1', seat: 1 });
 
-    describe('when the player was dealt into a hand', () => {
+    describe('once a hand was closed', () => {
       beforeEach(() => {
-        store.set('matches/match-1/hands/h0', handDoc({ closedAt: new Date() }));
+        store.set('matches/match-1', { ...storedMatch(), handsPlayed: 1 });
       });
 
       it('keeps the record, marked as having left, and counts them once', async () => {
@@ -247,7 +247,7 @@ describe('player operations', () => {
       });
     });
 
-    describe('when the player was never dealt in', () => {
+    describe('before any hand was closed', () => {
       it('deletes the record and counts them once, however many removals', async () => {
         await removePlayer(match, player);
         await removePlayer(match, player);

@@ -104,7 +104,7 @@ Players may join a match in progress. A late joiner starts with `lateJoinStartin
 
 ### Players leaving
 
-Only the owner takes a player off the table, and only between hands. A player who left no longer counts toward `j`, and so not toward the cards per hand either. They come back only when the owner reopens the match to players: the owner brings them back, or a user comes back on their own by joining again, keeping their seat and starting score. Their past hands keep counting on the scoreboard ([D13](./decisions.md#d13-answers-to-open-questions)).
+Only the owner takes a player off the table, and only between hands. A player who left no longer counts toward `j`, and so not toward the cards per hand either. They come back only when the owner reopens the match to players: the owner brings them back, or a user comes back on their own by joining again, keeping their seat and starting score. Once a hand was closed, a player who left keeps their record. Their past hands keep counting on the scoreboard ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ## Open questions
 

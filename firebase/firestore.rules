@@ -255,15 +255,17 @@ service cloud.firestore {
       // owner edits only the records of players at the table, at most 20
       // (`activePlayerIds`), and at most two at once, as a rename or swapping
       // two seats does; the rules check each player at the table in turn. A
-      // record is deleted only with its player leaving the table, so the record
-      // of a player who left stays for them to come back with.
+      // record is deleted only with its player leaving the table, and only
+      // before any hand was closed: from then on the record of a player who
+      // left stays, for past hands and for them to come back with.
       function keepsPlayerIdentities() {
         let players = request.resource.data.players.diff(resource.data.players);
         let changed = players.changedKeys();
         let table = resource.data.activePlayerIds;
         return changed.size() <= 2
           && changed.hasOnly(table)
-          && players.removedKeys().hasOnly(table)
+          && (players.removedKeys().size() == 0
+            || (resource.data.handsPlayed == 0 && players.removedKeys().hasOnly(table)))
           && keepsIdentityAt(table, changed, 0) && keepsIdentityAt(table, changed, 1)
           && keepsIdentityAt(table, changed, 2) && keepsIdentityAt(table, changed, 3)
           && keepsIdentityAt(table, changed, 4) && keepsIdentityAt(table, changed, 5)
