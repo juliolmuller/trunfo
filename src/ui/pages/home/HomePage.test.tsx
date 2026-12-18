@@ -110,6 +110,18 @@ describe('HomePage', () => {
     });
   });
 
+  describe('when the offers stopped updating and the own list moved on', () => {
+    it('shows the own copy without the offer it no longer carries', () => {
+      lists.own = { matches: [{ ...OFFERED, offer: null }], error: null };
+      lists.offers = { matches: [OFFERED], error: new Error('offline') };
+
+      renderHome();
+
+      expect(screen.getByText('Domingo')).toBeInTheDocument();
+      expect(screen.queryByText('Posse oferecida a você')).not.toBeInTheDocument();
+    });
+  });
+
   describe('when both lists have loaded empty', () => {
     it('says there are no matches yet', () => {
       lists.own = { matches: [], error: null };

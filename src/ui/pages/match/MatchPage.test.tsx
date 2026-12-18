@@ -1,10 +1,13 @@
+import { ThemeProvider } from '@mui/material/styles';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MatchState } from '~/data/hooks';
 import { buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
+import { theme } from '~/ui/theme/theme';
 
 import { MatchPage } from './MatchPage';
 
@@ -18,7 +21,7 @@ vi.mock('~/data/hooks', () => ({
 }));
 
 vi.mock('~/data/matches', () => ({
-  acceptOwnershipOffer: vi.fn(),
+  acceptOwnershipOffer: vi.fn(() => new Promise(() => undefined)),
   declineOwnershipOffer: vi.fn(),
   OfferGoneError: class extends Error {},
 }));
@@ -29,8 +32,8 @@ const OFFERED = buildMatch({
   offer: { id: 'o1', madeAt: new Date(0), name: 'Bruno Lima', userId: 'u2' },
 });
 
-function renderMatch(): void {
-  renderWithTheme(
+function renderMatch(): ReturnType<typeof renderWithTheme> {
+  return renderWithTheme(
     <MemoryRouter initialEntries={['/matches/match-1']}>
       <Routes>
         <Route path="/matches/:matchId" element={<MatchPage />} />
@@ -49,6 +52,25 @@ describe('MatchPage', () => {
       renderMatch();
 
       expect(screen.getByRole('button', { name: 'Aceitar' })).toBeInTheDocument();
+    });
+
+    it('keeps an answer pending when the history arrives', async () => {
+      const page = renderMatch();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Aceitar' }));
+
+      state.match = { ...state.match, hands: [] };
+      page.rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter initialEntries={['/matches/match-1']}>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Aceitar' })).toBeDisabled();
     });
 
     it('lets them answer when the history fails to load', () => {

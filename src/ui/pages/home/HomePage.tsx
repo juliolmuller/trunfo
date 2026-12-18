@@ -189,7 +189,16 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
   // the other: the failure shows as a notice above what did load. A list that
   // fails after loading keeps showing what it last had; one that fails before
   // counts as empty.
-  const offered = offers.matches ?? (offers.error ? [] : undefined);
+  // Once the offers stop updating, a newer copy in the own list wins: an offer
+  // it no longer carries has been answered, canceled or replaced.
+  const ownById = new Map(own.matches?.map((match) => [match.id, match]));
+  const offered = offers.error
+    ? (offers.matches ?? []).filter((match) => {
+        const current = ownById.get(match.id);
+
+        return !current || current.offer?.id === match.offer?.id;
+      })
+    : offers.matches;
   const offeredIds = new Set(offered?.map((match) => match.id));
   const matches =
     own.matches?.filter((match) => !offeredIds.has(match.id)) ?? (own.error ? [] : undefined);

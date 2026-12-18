@@ -71,26 +71,26 @@ export function MatchPage(): ReactNode {
     </Alert>
   );
 
-  if (error && (!match || !hands)) {
-    return (
+  // The notice keeps its place in every state below, so answering while the
+  // history arrives doesn't reset the pending answer.
+  const withOffer = (body: ReactNode): ReactNode =>
+    offerNotice ? (
       <Stack spacing={2}>
-        <Alert severity="error">{t('match.loadError')}</Alert>
         {offerNotice}
+        {body}
       </Stack>
+    ) : (
+      body
     );
+
+  if (error && (!match || !hands)) {
+    return withOffer(<Alert severity="error">{t('match.loadError')}</Alert>);
   }
 
   // The actions need the whole history (who was dealt in, how many hands were
   // played), so the page waits for the hands as well as the match.
   if (match === undefined || user === undefined || (match && !hands)) {
-    return offerNotice ? (
-      <Stack spacing={2}>
-        {offerNotice}
-        <PageLoader />
-      </Stack>
-    ) : (
-      <PageLoader />
-    );
+    return withOffer(<PageLoader />);
   }
 
   if (!view) {
@@ -107,7 +107,7 @@ export function MatchPage(): ReactNode {
   const board = <ScoreboardPanel view={view} />;
   const history = <HistoryPanel view={view} />;
 
-  return (
+  return withOffer(
     <Stack spacing={2}>
       <MatchHeader view={view} />
       {error && <Alert severity="error">{t('match.syncError')}</Alert>}
@@ -116,7 +116,6 @@ export function MatchPage(): ReactNode {
           {t('app.stale')}
         </Alert>
       )}
-      {offerNotice}
       {view.match.status === MatchStatus.CLOSED && (
         <Alert severity="info">{t('match.readOnly')}</Alert>
       )}
@@ -170,7 +169,7 @@ export function MatchPage(): ReactNode {
           </Grid>
         </Grid>
       )}
-    </Stack>
+    </Stack>,
   );
 }
 
