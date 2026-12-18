@@ -96,11 +96,7 @@ export function MatchPage(): ReactNode {
         <Alert
           severity="info"
           action={
-            <OfferActions
-              matchId={view.match.id}
-              offerId={view.match.offer.id}
-              userId={view.user.id}
-            />
+            <OfferActions matchId={view.match.id} offer={view.match.offer} userId={view.user.id} />
           }
           sx={{ alignItems: 'center', flexWrap: 'wrap' }}
         >

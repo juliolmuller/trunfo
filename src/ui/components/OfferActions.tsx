@@ -3,6 +3,7 @@ import Stack from '@mui/material/Stack';
 import { type ReactNode } from 'react';
 
 import { acceptOwnershipOffer, declineOwnershipOffer, OfferGoneError } from '~/data/matches';
+import { type OwnershipOffer } from '~/domain/types';
 
 import { t } from '../i18n/t';
 import { useAction } from './useAction';
@@ -17,14 +18,14 @@ function offerError(error: unknown): string {
  */
 export function OfferActions({
   matchId,
-  offerId,
+  offer,
   userId,
 }: {
   matchId: string;
   /**
    * The offer shown, which the answer is bound to.
    */
-  offerId: string;
+  offer: OwnershipOffer;
   userId: string;
 }): ReactNode {
   const accept = useAction();
@@ -39,7 +40,7 @@ export function OfferActions({
         loading={accept.pending}
         disabled={busy}
         onClick={() =>
-          accept.run(() => acceptOwnershipOffer(matchId, userId, offerId), {
+          accept.run(() => acceptOwnershipOffer(matchId, userId, offer), {
             success: t('offer.accepted'),
             error: offerError,
           })
@@ -52,7 +53,7 @@ export function OfferActions({
         loading={decline.pending}
         disabled={busy}
         onClick={() =>
-          decline.run(() => declineOwnershipOffer(matchId, userId, offerId), {
+          decline.run(() => declineOwnershipOffer(matchId, userId, offer), {
             success: t('offer.declined'),
             error: offerError,
           })

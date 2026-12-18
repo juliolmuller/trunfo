@@ -170,7 +170,7 @@ function MatchCard({
       </CardActionArea>
       {offered && match.offer && (
         <CardActions sx={{ px: 2, pb: 2, pt: 0 }}>
-          <OfferActions matchId={match.id} offerId={match.offer.id} userId={userId} />
+          <OfferActions matchId={match.id} offer={match.offer} userId={userId} />
         </CardActions>
       )}
     </Card>

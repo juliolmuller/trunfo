@@ -152,7 +152,7 @@ Ju settled the details of the ownership transfer in D13 as follows, and the app 
 - **Every transfer is an offer.** Even a user who plays in the match takes it by accepting; the owner can no longer hand it over directly.
 - **Who can receive it:** every `user` player, active or not, of the matches in the owner's list, other than the owner. A security rule can't search other matches, so only the app enforces this.
 - **One offer at a time.** A match has one owner, so a new offer replaces the pending one. The owner can also cancel it, in any status, a closed match included.
-- **Each offer has its own id** (`offerId`). Accepting, declining or cancelling acts only on the offer the person saw, so a stale screen can't answer a newer offer.
+- **Each offer has its own id** (`offerId`) and the time it was made (`offeredAt`), which the security rules stamp with the time of the write. Accepting, declining or cancelling acts only on the offer the person saw, so a stale screen can't answer a newer offer, even one that reuses an id.
 - **On accepting**, the user becomes the owner and a member. The former owner stays a member, keeping the match in their list, only if they have a player record in it.
 - **Notice:** the pending card at the top of the user's list is the only one. The user can open the match before answering, as anyone with its link can.
 - **What the offer shows:** the match keeps the recipient's id and name while the offer is pending. Like the player records, they are readable by anyone with the match's link.

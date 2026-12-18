@@ -17,7 +17,7 @@ import {
  *
  * Matches/{matchId}: name, owner, createdBy, createdAt, status, settings,
  * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed,
- * activePlayerIds, lastSeat, offerId, offeredTo, offeredToName
+ * activePlayerIds, lastSeat, offerId, offeredAt, offeredTo, offeredToName
  * matches/{matchId}/hands/{handId}: index, cardsPerHand, leadPlayer,
  * playerTurn, players, entries: { [playerId]: { bid, tricksWon } }, bidSum,
  * createdAt, closedAt. `bidSum` is kept for the security rules only; the app
@@ -114,6 +114,7 @@ export function matchFromDoc(id: string, data: DocumentData): Match {
       typeof data.offeredTo === 'string' && data.offeredTo
         ? {
             id: String(data.offerId ?? ''),
+            madeAt: toDate(data.offeredAt),
             userId: data.offeredTo,
             name: String(data.offeredToName ?? ''),
           }

@@ -926,6 +926,7 @@ describe('matches', () => {
       await assertSucceeds(
         updateDoc(doc(db(OWNER), 'matches/m1'), {
           offerId: 'offer-1',
+          offeredAt: serverTimestamp(),
           offeredTo: ALICE,
           offeredToName: 'Alice',
         }),
@@ -933,12 +934,18 @@ describe('matches', () => {
     });
 
     it('lets the user it is offered to take it', async () => {
-      await updateMatch({ offerId: 'offer-1', offeredTo: BOB, offeredToName: 'Bob' });
+      await updateMatch({
+        offerId: 'offer-1',
+        offeredAt: joinedAt,
+        offeredTo: BOB,
+        offeredToName: 'Bob',
+      });
       await assertSucceeds(
         updateDoc(doc(db(BOB), 'matches/m1'), {
           owner: BOB,
           memberIds: [ALICE, BOB],
           offerId: null,
+          offeredAt: null,
           offeredTo: null,
           offeredToName: null,
         }),
@@ -952,10 +959,17 @@ describe('matches', () => {
     });
 
     function offerTo(userId: string, name = userId, offerId = `offer-${userId}`) {
-      return { offerId, offeredTo: userId, offeredToName: name };
+      return { offerId, offeredAt: serverTimestamp(), offeredTo: userId, offeredToName: name };
     }
 
-    const noOffer = { offerId: null, offeredTo: null, offeredToName: null };
+    /**
+     * An offer as stored, for seeding with the rules off.
+     */
+    function storedOffer(userId: string, offerId = `offer-${userId}`) {
+      return { ...offerTo(userId, userId, offerId), offeredAt: joinedAt };
+    }
+
+    const noOffer = { offerId: null, offeredAt: null, offeredTo: null, offeredToName: null };
 
     describe('making an offer', () => {
       it('lets the owner offer the match to a user', async () => {
@@ -963,12 +977,12 @@ describe('matches', () => {
       });
 
       it('lets the owner replace the offer with another', async () => {
-        await updateMatch(offerTo(BOB));
+        await updateMatch(storedOffer(BOB));
         await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), offerTo(ALICE)));
       });
 
       it('lets the owner cancel the offer', async () => {
-        await updateMatch(offerTo(BOB));
+        await updateMatch(storedOffer(BOB));
         await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), noOffer));
       });
 
@@ -980,6 +994,12 @@ describe('matches', () => {
         await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), offerTo(BOB, '')));
         await assertFails(
           updateDoc(doc(db(OWNER), 'matches/m1'), { ...offerTo(BOB), offeredToName: null }),
+        );
+      });
+
+      it('does not accept an offer stamped with another time', async () => {
+        await assertFails(
+          updateDoc(doc(db(OWNER), 'matches/m1'), { ...offerTo(BOB), offeredAt: joinedAt }),
         );
       });
 
@@ -1009,7 +1029,7 @@ describe('matches', () => {
 
     describe('taking an offer', () => {
       beforeEach(async () => {
-        await updateMatch(offerTo(BOB));
+        await updateMatch(storedOffer(BOB));
       });
 
       it('lets the user take it, joining the members', async () => {
@@ -1126,14 +1146,14 @@ describe('matches', () => {
 
     describe('listing offers', () => {
       it('lets a user list the matches offered to them', async () => {
-        await updateMatch(offerTo(BOB));
+        await updateMatch(storedOffer(BOB));
         await assertSucceeds(
           getDocs(query(collection(db(BOB), 'matches'), where('offeredTo', '==', BOB))),
         );
       });
 
       it('does not let a user list the matches offered to someone else', async () => {
-        await updateMatch(offerTo(BOB));
+        await updateMatch(storedOffer(BOB));
         await assertFails(
           getDocs(query(collection(db(ALICE), 'matches'), where('offeredTo', '==', BOB))),
         );

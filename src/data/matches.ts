@@ -48,6 +48,7 @@ import {
   type MatchPlayer,
   type MatchSettings,
   MatchStatus,
+  type OwnershipOffer,
   type User,
 } from '~/domain/types';
 
@@ -561,7 +562,7 @@ export async function setStatus(
   });
 }
 
-const NO_OFFER = { offerId: null, offeredTo: null, offeredToName: null };
+const NO_OFFER = { offerId: null, offeredAt: null, offeredTo: null, offeredToName: null };
 
 /**
  * Offers the match to another user, replacing any earlier offer. The match
@@ -583,6 +584,7 @@ export async function offerOwnership(
 
     transaction.update(matchRef(matchId), {
       offerId,
+      offeredAt: serverTimestamp(),
       offeredTo: candidate.userId,
       offeredToName: playerName(candidate.name),
     });
@@ -607,11 +609,21 @@ export async function cancelOwnershipOffer(matchId: string, offerId: string): Pr
 }
 
 /**
- * The offer `offerId`, if it is still the match's pending offer and made to
- * `userId`.
+ * Whether the offer the user saw is still the match's pending offer, made to
+ * them: the same id and the same time, which the security rules stamp on each
+ * new offer, so even a reused id doesn't pass for it.
  */
-function sameOffer(match: Match, userId: string, offerId: string): boolean {
-  return match.offer?.id === offerId && match.offer.userId === userId;
+function sameOffer(match: Match, userId: string, seen: OwnershipOffer): boolean {
+  const current = match.offer;
+
+  return (
+    !!current
+    && !!current.madeAt
+    && !!seen.madeAt
+    && current.id === seen.id
+    && current.madeAt.getTime() === seen.madeAt.getTime()
+    && current.userId === userId
+  );
 }
 
 /**
@@ -621,12 +633,12 @@ function sameOffer(match: Match, userId: string, offerId: string): boolean {
 export async function declineOwnershipOffer(
   matchId: string,
   userId: string,
-  offerId: string,
+  seen: OwnershipOffer,
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
-    if (!sameOffer(match, userId, offerId)) {
+    if (!sameOffer(match, userId, seen)) {
       throw new OfferGoneError();
     }
 
@@ -643,12 +655,12 @@ export async function declineOwnershipOffer(
 export async function acceptOwnershipOffer(
   matchId: string,
   userId: string,
-  offerId: string,
+  seen: OwnershipOffer,
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
-    if (!sameOffer(match, userId, offerId)) {
+    if (!sameOffer(match, userId, seen)) {
       throw new OfferGoneError();
     }
 

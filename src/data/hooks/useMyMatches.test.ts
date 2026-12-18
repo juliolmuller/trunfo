@@ -131,7 +131,12 @@ describe('useMyMatches', () => {
 
 describe('useOfferedMatches', () => {
   it('lists the matches offered to the user', () => {
-    const offered = [buildMatch({ id: 'offered', offer: { id: 'o1', userId: 'u1', name: 'Bia' } })];
+    const offered = [
+      buildMatch({
+        id: 'offered',
+        offer: { id: 'o1', madeAt: new Date(0), userId: 'u1', name: 'Bia' },
+      }),
+    ];
 
     vi.mocked(subscribeOfferedMatches).mockImplementation((_userId, onMatches) => {
       onMatches(offered);

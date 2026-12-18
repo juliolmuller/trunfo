@@ -98,6 +98,11 @@ export interface OwnershipOffer {
    */
   id: string;
   /**
+   * When the offer was made, by the server's clock: `null` while the write that
+   * makes it is still pending. With `id`, it tells this offer from any other.
+   */
+  madeAt: Date | null;
+  /**
    * The name the owner picked them by, as their player record had it.
    */
   name: string;
