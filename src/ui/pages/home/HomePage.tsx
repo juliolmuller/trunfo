@@ -179,20 +179,32 @@ function MatchCard({
 }
 
 /**
- * The offers to show once their listener has stopped updating. While the own
- * list still updates, its copy of a match is the newer one, so it replaces the
- * retained offer, and an own match that now carries an offer to the user shows
- * as one too. A copy from a list that stopped updating never overrides
- * another.
+ * The offers to show once their listener has stopped updating. The two lists
+ * update on their own, so a copy of a match from the own list replaces the
+ * retained offer only when it is plainly newer: it carries an offer made later.
+ * An own copy without the offer may predate it, so the offer stays; answering a
+ * gone offer says so. An own match that carries an offer to the user shows as
+ * one too.
  */
 function lastOffers(retained: Match[] | undefined, own: MyMatchesState, userId: string): Match[] {
   const fresh = own.error ? [] : (own.matches ?? []);
   const freshById = new Map(fresh.map((match) => [match.id, match]));
-  const updated = (retained ?? []).map((match) => freshById.get(match.id) ?? match);
+  const updated = (retained ?? []).map((match) => {
+    const copy = freshById.get(match.id);
+
+    return copy && madeAfter(copy, match) ? copy : match;
+  });
   const seen = new Set(updated.map((match) => match.id));
   const added = fresh.filter((match) => !seen.has(match.id));
 
   return [...updated, ...added].filter((match) => isOfferedTo(match, userId));
+}
+
+function madeAfter(match: Match, other: Match): boolean {
+  const time = match.offer?.madeAt?.getTime();
+  const otherTime = other.offer?.madeAt?.getTime();
+
+  return time !== undefined && otherTime !== undefined && time > otherTime;
 }
 
 /**

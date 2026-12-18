@@ -110,15 +110,44 @@ describe('HomePage', () => {
     });
   });
 
-  describe('when the offers stopped updating and the own list moved on', () => {
-    it('shows the own copy without the offer it no longer carries', () => {
+  describe('when the offers stopped updating', () => {
+    it('keeps the offer when the own copy carries none, as it may be older', () => {
       lists.own = { matches: [{ ...OFFERED, offer: null }], error: null };
       lists.offers = { matches: [OFFERED], error: new Error('offline') };
 
       renderHome();
 
+      expect(screen.getByText('Posse oferecida a você')).toBeInTheDocument();
+    });
+
+    it('takes the own copy when it carries a later offer', () => {
+      const later = {
+        ...OFFERED,
+        offer: { ...OFFERED.offer!, madeAt: new Date(1000) },
+        name: 'Domingo à noite',
+      };
+      lists.own = { matches: [later], error: null };
+      lists.offers = { matches: [OFFERED], error: new Error('offline') };
+
+      renderHome();
+
+      expect(screen.getByText('Domingo à noite')).toBeInTheDocument();
+      expect(screen.getByText('Posse oferecida a você')).toBeInTheDocument();
+    });
+
+    it('keeps the retained offer when the own copy carries an earlier one', () => {
+      const earlier = {
+        ...OFFERED,
+        offer: { ...OFFERED.offer!, madeAt: new Date(-1000) },
+        name: 'Domingo antigo',
+      };
+      lists.own = { matches: [earlier], error: null };
+      lists.offers = { matches: [OFFERED], error: new Error('offline') };
+
+      renderHome();
+
       expect(screen.getByText('Domingo')).toBeInTheDocument();
-      expect(screen.queryByText('Posse oferecida a você')).not.toBeInTheDocument();
+      expect(screen.queryByText('Domingo antigo')).not.toBeInTheDocument();
     });
   });
 
