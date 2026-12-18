@@ -189,8 +189,8 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
   const canceling = useAction();
   const { matches, error } = useMyMatches(view.match.owner);
   const candidates = useMemo(
-    () => ownershipCandidates([view.match, ...(matches ?? [])], view.match.owner),
-    [matches, view.match],
+    () => ownershipCandidates([view.match, ...(error ? [] : (matches ?? []))], view.match.owner),
+    [error, matches, view.match],
   );
   const busy = offering.pending || canceling.pending;
   const offer = view.match.offer;
@@ -214,9 +214,9 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
                 color="inherit"
                 size="small"
                 loading={canceling.pending}
-                disabled={busy}
+                disabled={busy || !offer.madeAt}
                 onClick={() =>
-                  canceling.run(() => cancelOwnershipOffer(view.match.id, offer.id), {
+                  canceling.run(() => cancelOwnershipOffer(view.match.id, offer), {
                     success: t('owner.transfer.canceled'),
                     error: (error) =>
                       error instanceof OfferGoneError

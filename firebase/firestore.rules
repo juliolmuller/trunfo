@@ -111,10 +111,13 @@ service cloud.firestore {
       }
 
       // The user a match is offered to takes it: they become its owner and a
-      // member. The former owner stays a member only if they have a player
-      // record, so the match leaves the list of an owner who doesn't play.
+      // member. The former owner stays a member only if they have a `user`
+      // player record, so the match leaves the list of an owner who doesn't
+      // play, even if a guest's key happens to be their id.
       function isOfferAccepted() {
         let former = resource.data.owner;
+        let formerPlays = former in resource.data.players
+          && resource.data.players[former].kind == 'user';
         let members = resource.data.memberIds.toSet().union([uid()].toSet());
         return signedIn()
           && resource.data.get('offeredTo', null) == uid()
@@ -122,7 +125,7 @@ service cloud.firestore {
           && request.resource.data.owner == uid()
           && hasNoOffer(request.resource.data)
           && request.resource.data.memberIds.toSet()
-            == (former in resource.data.players ? members : members.difference([former].toSet()));
+            == (formerPlays ? members : members.difference([former].toSet()));
       }
 
       // The user a match is offered to turns the offer down.

@@ -66,7 +66,7 @@ export const ptBR = {
   'offer.decline': 'Recusar',
   'offer.accepted': 'Agora você é o dono deste jogo.',
   'offer.declined': 'Oferta recusada.',
-  'offer.gone': 'Esta oferta não vale mais: o dono cancelou ou ofereceu para outra pessoa.',
+  'offer.gone': 'Esta oferta não vale mais: ela já foi respondida, cancelada ou trocada por outra.',
   'home.players_one': '{count} jogador',
   'home.players_other': '{count} jogadores',
 

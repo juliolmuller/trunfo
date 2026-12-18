@@ -1060,6 +1060,17 @@ describe('matches', () => {
         );
       });
 
+      it('does not count a guest keyed by the former owner id as them playing', async () => {
+        await updateMatch({ [`players.${OWNER}`]: { ...guestPlayer(3) } });
+        await assertSucceeds(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            owner: BOB,
+            memberIds: [ALICE, BOB],
+            ...noOffer,
+          }),
+        );
+      });
+
       it('takes a former owner who does not play off the members', async () => {
         await assertFails(
           updateDoc(doc(db(BOB), 'matches/m1'), {

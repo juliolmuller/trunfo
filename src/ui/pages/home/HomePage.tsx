@@ -185,15 +185,11 @@ function MatchCard({
 function MyMatches({ userId }: { userId: string }): ReactNode {
   const own = useMyMatches(userId);
   const offers = useOfferedMatches(userId);
-  // The offers failing to load doesn't hide the user's own matches: it shows a
-  // warning above them instead.
+  // Either list failing to load doesn't hide the other: the failure shows as a
+  // notice above what did load.
   const offered = offers.error ? [] : offers.matches;
   const offeredIds = new Set(offered?.map((match) => match.id));
-  const matches = own.matches?.filter((match) => !offeredIds.has(match.id));
-
-  if (own.error) {
-    return <Alert severity="error">{t('home.loadError')}</Alert>;
-  }
+  const matches = own.error ? [] : own.matches?.filter((match) => !offeredIds.has(match.id));
 
   // Both lists must load, or the offers fail, before the page can say there is
   // nothing, so a pending offer never goes unseen.
@@ -209,12 +205,22 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
     );
   }
 
-  const offersWarning = offers.error && <Alert severity="warning">{t('home.offersError')}</Alert>;
+  // Without the user's own matches, the page can't say there are none.
+  if (own.error && offered.length === 0) {
+    return <Alert severity="error">{t('home.loadError')}</Alert>;
+  }
+
+  const notices = (
+    <>
+      {own.error && <Alert severity="error">{t('home.loadError')}</Alert>}
+      {offers.error && <Alert severity="warning">{t('home.offersError')}</Alert>}
+    </>
+  );
 
   if (matches.length === 0 && offered.length === 0) {
     return (
       <Stack spacing={2}>
-        {offersWarning}
+        {notices}
         <Card>
           <EmptyState
             title={t('home.empty.title')}
@@ -237,7 +243,7 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
 
   return (
     <Stack spacing={2}>
-      {offersWarning}
+      {notices}
       <Grid container spacing={2}>
         {offered.map((match) => (
           <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>

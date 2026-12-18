@@ -592,23 +592,6 @@ export async function offerOwnership(
 }
 
 /**
- * Withdraws the offer the owner saw. Throws `OfferGoneError`, changing nothing,
- * if it was answered or replaced meanwhile, so a stale screen never withdraws a
- * newer offer and never reports one withdrawn.
- */
-export async function cancelOwnershipOffer(matchId: string, offerId: string): Promise<void> {
-  await runTransaction(db, async (transaction) => {
-    const match = await currentMatchIn(transaction, matchId);
-
-    if (match.offer?.id !== offerId) {
-      throw new OfferGoneError();
-    }
-
-    transaction.update(matchRef(matchId), NO_OFFER);
-  });
-}
-
-/**
  * Whether the offer the user saw is still the match's pending offer, made to
  * them: the same id and the same time, which the security rules stamp on each
  * new offer, so even a reused id doesn't pass for it.
@@ -624,6 +607,24 @@ function sameOffer(match: Match, userId: string, seen: OwnershipOffer): boolean 
     && current.madeAt.getTime() === seen.madeAt.getTime()
     && current.userId === userId
   );
+}
+
+/**
+ * Withdraws the offer the owner saw, matched by id and time. Throws
+ * `OfferGoneError`, changing nothing, if it was answered or replaced meanwhile,
+ * so a stale screen never withdraws a newer offer and never reports one
+ * withdrawn.
+ */
+export async function cancelOwnershipOffer(matchId: string, seen: OwnershipOffer): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+
+    if (!sameOffer(match, seen.userId, seen)) {
+      throw new OfferGoneError();
+    }
+
+    transaction.update(matchRef(matchId), NO_OFFER);
+  });
 }
 
 /**
@@ -664,7 +665,9 @@ export async function acceptOwnershipOffer(
       throw new OfferGoneError();
     }
 
-    const formerOwnerPlays = match.players.some((player) => player.id === match.owner);
+    const formerOwnerPlays = match.players.some(
+      (player) => player.id === match.owner && player.kind === 'user',
+    );
     const memberIds = [...new Set([...match.memberIds, userId])].filter(
       (memberId) => formerOwnerPlays || memberId !== match.owner,
     );

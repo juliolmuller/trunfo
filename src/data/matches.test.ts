@@ -484,13 +484,21 @@ describe('player operations', () => {
     });
 
     it('withdraws the offer the owner saw', async () => {
-      await cancelOwnershipOffer('match-1', 'o1');
+      await cancelOwnershipOffer('match-1', seen('o1'));
 
       expect(storedMatch()).toMatchObject(NO_OFFER);
     });
 
+    it('refuses, leaving a new offer that reuses its id', async () => {
+      await expect(
+        cancelOwnershipOffer('match-1', seen('o1', 'u2', new Date('2026-12-18T11:00:00Z'))),
+      ).rejects.toThrow(OfferGoneError);
+
+      expect(storedMatch()).toMatchObject({ offerId: 'o1' });
+    });
+
     it('refuses, leaving an offer that replaced it', async () => {
-      await expect(cancelOwnershipOffer('match-1', 'o0')).rejects.toThrow(OfferGoneError);
+      await expect(cancelOwnershipOffer('match-1', seen('o0'))).rejects.toThrow(OfferGoneError);
 
       expect(storedMatch()).toMatchObject({ offerId: 'o1' });
     });
@@ -561,6 +569,19 @@ describe('player operations', () => {
         await acceptOwnershipOffer('match-1', 'u2', seen('o1', 'u2'));
 
         expect(storedMatch().memberIds).toEqual(['owner-uid', 'u9', 'u2']);
+      });
+    });
+
+    describe('when a guest is keyed by the former owner id', () => {
+      it('takes the former owner off the members', async () => {
+        store.set('matches/match-1', {
+          ...storedMatch(),
+          players: { ...storedMatch().players, 'owner-uid': playerDoc(4) },
+        });
+
+        await acceptOwnershipOffer('match-1', 'u2', seen('o1', 'u2'));
+
+        expect(storedMatch().memberIds).toEqual(['u9', 'u2']);
       });
     });
 
