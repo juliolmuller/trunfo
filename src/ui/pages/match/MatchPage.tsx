@@ -63,6 +63,8 @@ export function MatchPage(): ReactNode {
   // history is loading or has failed to load.
   const offerNotice = match && user && match.offer && isOfferedTo(match, user.id) && (
     <Alert
+      // A new offer starts with fresh buttons, even one to the same user.
+      key={`${match.offer.id}:${match.offer.madeAt?.getTime() ?? ''}`}
       severity="info"
       action={<OfferActions matchId={match.id} offer={match.offer} userId={user.id} />}
       sx={{ alignItems: 'center', flexWrap: 'wrap' }}
@@ -71,17 +73,15 @@ export function MatchPage(): ReactNode {
     </Alert>
   );
 
-  // The notice keeps its place in every state below, so answering while the
-  // history arrives doesn't reset the pending answer.
-  const withOffer = (body: ReactNode): ReactNode =>
-    offerNotice ? (
-      <Stack spacing={2}>
-        {offerNotice}
-        {body}
-      </Stack>
-    ) : (
-      body
-    );
+  // The notice and the page each keep their own place in every state below, so
+  // neither a pending answer nor what the player was typing resets when the
+  // history arrives or an offer comes and goes.
+  const withOffer = (body: ReactNode): ReactNode => (
+    <Stack spacing={2}>
+      {offerNotice}
+      {body}
+    </Stack>
+  );
 
   if (error && (!match || !hands)) {
     return withOffer(<Alert severity="error">{t('match.loadError')}</Alert>);

@@ -122,6 +122,28 @@ describe('HomePage', () => {
     });
   });
 
+  describe('when both lists stopped updating', () => {
+    it('keeps the offer it last had', () => {
+      lists.own = { matches: [{ ...OFFERED, offer: null }], error: new Error('offline') };
+      lists.offers = { matches: [OFFERED], error: new Error('offline') };
+
+      renderHome();
+
+      expect(screen.getByText('Posse oferecida a você')).toBeInTheDocument();
+    });
+  });
+
+  describe('when the offers stopped updating and the own list brings a new offer', () => {
+    it('shows it as an offer', () => {
+      lists.own = { matches: [OFFERED], error: null };
+      lists.offers = { matches: [], error: new Error('offline') };
+
+      renderHome();
+
+      expect(screen.getByText('Posse oferecida a você')).toBeInTheDocument();
+    });
+  });
+
   describe('when both lists have loaded empty', () => {
     it('says there are no matches yet', () => {
       lists.own = { matches: [], error: null };

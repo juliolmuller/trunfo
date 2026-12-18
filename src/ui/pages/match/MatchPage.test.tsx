@@ -73,6 +73,29 @@ describe('MatchPage', () => {
       expect(screen.getByRole('button', { name: 'Aceitar' })).toBeDisabled();
     });
 
+    it('starts a replacement offer with fresh buttons', async () => {
+      state.match = { ...state.match, hands: [] };
+      const page = renderMatch();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Aceitar' }));
+
+      state.match = {
+        ...state.match,
+        match: { ...OFFERED, offer: { ...OFFERED.offer!, id: 'o2', madeAt: new Date(1) } },
+      };
+      page.rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter initialEntries={['/matches/match-1']}>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByRole('button', { name: 'Aceitar' })).toBeEnabled();
+    });
+
     it('lets them answer when the history fails to load', () => {
       state.match = { ...state.match, error: new Error('denied') };
 

@@ -19,7 +19,8 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
-import { useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
+import { type MyMatchesState, useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
+import { isOfferedTo } from '~/domain/ownership';
 import { activePlayers } from '~/domain/players';
 import { type Match } from '~/domain/types';
 
@@ -178,6 +179,23 @@ function MatchCard({
 }
 
 /**
+ * The offers to show once their listener has stopped updating. While the own
+ * list still updates, its copy of a match is the newer one, so it replaces the
+ * retained offer, and an own match that now carries an offer to the user shows
+ * as one too. A copy from a list that stopped updating never overrides
+ * another.
+ */
+function lastOffers(retained: Match[] | undefined, own: MyMatchesState, userId: string): Match[] {
+  const fresh = own.error ? [] : (own.matches ?? []);
+  const freshById = new Map(fresh.map((match) => [match.id, match]));
+  const updated = (retained ?? []).map((match) => freshById.get(match.id) ?? match);
+  const seen = new Set(updated.map((match) => match.id));
+  const added = fresh.filter((match) => !seen.has(match.id));
+
+  return [...updated, ...added].filter((match) => isOfferedTo(match, userId));
+}
+
+/**
  * The user's matches, with the ones offered to them first, marked as pending
  * (docs/decisions.md#d13-answers-to-open-questions). A match offered to a
  * member shows only once, as the offer.
@@ -189,16 +207,7 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
   // the other: the failure shows as a notice above what did load. A list that
   // fails after loading keeps showing what it last had; one that fails before
   // counts as empty.
-  // Once the offers stop updating, a newer copy in the own list wins: an offer
-  // it no longer carries has been answered, canceled or replaced.
-  const ownById = new Map(own.matches?.map((match) => [match.id, match]));
-  const offered = offers.error
-    ? (offers.matches ?? []).filter((match) => {
-        const current = ownById.get(match.id);
-
-        return !current || current.offer?.id === match.offer?.id;
-      })
-    : offers.matches;
+  const offered = offers.error ? lastOffers(offers.matches, own, userId) : offers.matches;
   const offeredIds = new Set(offered?.map((match) => match.id));
   const matches =
     own.matches?.filter((match) => !offeredIds.has(match.id)) ?? (own.error ? [] : undefined);
