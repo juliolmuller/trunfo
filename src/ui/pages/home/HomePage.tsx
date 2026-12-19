@@ -19,8 +19,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { type FormEvent, type ReactNode, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
-import { type MyMatchesState, useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
-import { isOfferedTo } from '~/domain/ownership';
+import { useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
 import { activePlayers } from '~/domain/players';
 import { type Match } from '~/domain/types';
 
@@ -179,35 +178,6 @@ function MatchCard({
 }
 
 /**
- * The offers to show once their listener has stopped updating. The two lists
- * update on their own, so a copy of a match from the own list replaces the
- * retained offer only when it is plainly newer: it carries an offer made later.
- * An own copy without the offer may predate it, so the offer stays; answering a
- * gone offer says so. An own match that carries an offer to the user shows as
- * one too.
- */
-function lastOffers(retained: Match[] | undefined, own: MyMatchesState, userId: string): Match[] {
-  const fresh = own.error ? [] : (own.matches ?? []);
-  const freshById = new Map(fresh.map((match) => [match.id, match]));
-  const updated = (retained ?? []).map((match) => {
-    const copy = freshById.get(match.id);
-
-    return copy && madeAfter(copy, match) ? copy : match;
-  });
-  const seen = new Set(updated.map((match) => match.id));
-  const added = fresh.filter((match) => !seen.has(match.id));
-
-  return [...updated, ...added].filter((match) => isOfferedTo(match, userId));
-}
-
-function madeAfter(match: Match, other: Match): boolean {
-  const time = match.offer?.madeAt?.getTime();
-  const otherTime = other.offer?.madeAt?.getTime();
-
-  return time !== undefined && otherTime !== undefined && time > otherTime;
-}
-
-/**
  * The user's matches, with the ones offered to them first, marked as pending
  * (docs/decisions.md#d13-answers-to-open-questions). A match offered to a
  * member shows only once, as the offer.
@@ -217,9 +187,10 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
   const offers = useOfferedMatches(userId);
   // Each list shows as soon as it loads, and either one failing doesn't hide
   // the other: the failure shows as a notice above what did load. A list that
-  // fails after loading keeps showing what it last had; one that fails before
-  // counts as empty.
-  const offered = offers.error ? lastOffers(offers.matches, own, userId) : offers.matches;
+  // fails after loading keeps what it last had until its listener reconnects;
+  // one that fails before counts as empty. A card left stale meanwhile is safe:
+  // answering an offer that is gone says so.
+  const offered = offers.matches ?? (offers.error ? [] : undefined);
   const offeredIds = new Set(offered?.map((match) => match.id));
   const matches =
     own.matches?.filter((match) => !offeredIds.has(match.id)) ?? (own.error ? [] : undefined);

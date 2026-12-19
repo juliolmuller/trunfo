@@ -33,6 +33,18 @@ export function useOfferedMatches(userId: null | string | undefined): MyMatchesS
   return useUserMatches(userId, subscribeOfferedMatches);
 }
 
+/**
+ * How long to wait before listening again after a listener fails: it doubles
+ * with each failure in a row, up to the cap, and starts over once a read
+ * works.
+ */
+export const RETRY_FIRST_MS = 2_000;
+export const RETRY_MAX_MS = 60_000;
+
+/**
+ * A failed Firestore listener stops for good, so the hook listens again after a
+ * pause. Until a read works again, it keeps what it last had, with the error.
+ */
 function useUserMatches(userId: null | string | undefined, subscribe: Subscribe): MyMatchesState {
   const [state, setState] = useState<StoredState>({ ...EMPTY, userId: null });
 
@@ -41,17 +53,36 @@ function useUserMatches(userId: null | string | undefined, subscribe: Subscribe)
       return undefined;
     }
 
-    const unsubscribe = subscribe(
-      userId,
-      (matches) => setState({ matches, error: null, userId }),
-      (error) =>
-        setState((current) =>
-          current.userId === userId ? { ...current, error } : { matches: undefined, error, userId },
-        ),
-    );
+    let stop: (() => void) | null = null;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let failures = 0;
+
+    const listen = (): void => {
+      stop = subscribe(
+        userId,
+        (matches) => {
+          failures = 0;
+          setState({ matches, error: null, userId });
+        },
+        (error) => {
+          setState((current) =>
+            current.userId === userId
+              ? { ...current, error }
+              : { matches: undefined, error, userId },
+          );
+          stop?.();
+          stop = null;
+          retry = setTimeout(listen, Math.min(RETRY_FIRST_MS * 2 ** failures, RETRY_MAX_MS));
+          failures += 1;
+        },
+      );
+    };
+
+    listen();
 
     return () => {
-      unsubscribe();
+      clearTimeout(retry);
+      stop?.();
       setState({ ...EMPTY, userId: null });
     };
   }, [userId, subscribe]);

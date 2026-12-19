@@ -110,69 +110,6 @@ describe('HomePage', () => {
     });
   });
 
-  describe('when the offers stopped updating', () => {
-    it('keeps the offer when the own copy carries none, as it may be older', () => {
-      lists.own = { matches: [{ ...OFFERED, offer: null }], error: null };
-      lists.offers = { matches: [OFFERED], error: new Error('offline') };
-
-      renderHome();
-
-      expect(screen.getByText('Posse oferecida a você')).toBeInTheDocument();
-    });
-
-    it('takes the own copy when it carries a later offer', () => {
-      const later = {
-        ...OFFERED,
-        offer: { ...OFFERED.offer!, madeAt: new Date(1000) },
-        name: 'Domingo à noite',
-      };
-      lists.own = { matches: [later], error: null };
-      lists.offers = { matches: [OFFERED], error: new Error('offline') };
-
-      renderHome();
-
-      expect(screen.getByText('Domingo à noite')).toBeInTheDocument();
-      expect(screen.getByText('Posse oferecida a você')).toBeInTheDocument();
-    });
-
-    it('keeps the retained offer when the own copy carries an earlier one', () => {
-      const earlier = {
-        ...OFFERED,
-        offer: { ...OFFERED.offer!, madeAt: new Date(-1000) },
-        name: 'Domingo antigo',
-      };
-      lists.own = { matches: [earlier], error: null };
-      lists.offers = { matches: [OFFERED], error: new Error('offline') };
-
-      renderHome();
-
-      expect(screen.getByText('Domingo')).toBeInTheDocument();
-      expect(screen.queryByText('Domingo antigo')).not.toBeInTheDocument();
-    });
-  });
-
-  describe('when both lists stopped updating', () => {
-    it('keeps the offer it last had', () => {
-      lists.own = { matches: [{ ...OFFERED, offer: null }], error: new Error('offline') };
-      lists.offers = { matches: [OFFERED], error: new Error('offline') };
-
-      renderHome();
-
-      expect(screen.getByText('Posse oferecida a você')).toBeInTheDocument();
-    });
-  });
-
-  describe('when the offers stopped updating and the own list brings a new offer', () => {
-    it('shows it as an offer', () => {
-      lists.own = { matches: [OFFERED], error: null };
-      lists.offers = { matches: [], error: new Error('offline') };
-
-      renderHome();
-
-      expect(screen.getByText('Posse oferecida a você')).toBeInTheDocument();
-    });
-  });
-
   describe('when both lists have loaded empty', () => {
     it('says there are no matches yet', () => {
       lists.own = { matches: [], error: null };

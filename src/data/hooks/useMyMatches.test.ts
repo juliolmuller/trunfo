@@ -1,12 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { type FirestoreError } from 'firebase/firestore';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Match } from '~/domain/types';
 import { buildMatch } from '~/test/factories';
 
 import { subscribeMyMatches, subscribeOfferedMatches } from '../matches';
-import { useMyMatches, useOfferedMatches } from './useMyMatches';
+import { RETRY_FIRST_MS, RETRY_MAX_MS, useMyMatches, useOfferedMatches } from './useMyMatches';
 
 vi.mock('../matches', () => ({ subscribeMyMatches: vi.fn(), subscribeOfferedMatches: vi.fn() }));
 
@@ -71,6 +71,86 @@ describe('useMyMatches', () => {
     act(() => emit('ana').onError(error));
 
     expect(result.current).toEqual({ matches, error });
+  });
+
+  describe('when its listener fails', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('listens again after a pause', () => {
+      renderHook(() => useMyMatches('ana'));
+
+      act(() => emit('ana').onError(firestoreError('offline')));
+      act(() => vi.advanceTimersByTime(RETRY_FIRST_MS - 1));
+      expect(subscribeMyMatches).toHaveBeenCalledTimes(1);
+
+      act(() => vi.advanceTimersByTime(1));
+      expect(subscribeMyMatches).toHaveBeenCalledTimes(2);
+    });
+
+    it('clears the error once a read works again', () => {
+      const { result } = renderHook(() => useMyMatches('ana'));
+      const matches = [buildMatch({ id: 'm1' })];
+
+      act(() => emit('ana').onError(firestoreError('offline')));
+      act(() => vi.advanceTimersByTime(RETRY_FIRST_MS));
+      act(() => emit('ana').onMatches(matches));
+
+      expect(result.current).toEqual({ matches, error: null });
+    });
+
+    it('waits longer after each failure in a row, up to a cap', () => {
+      renderHook(() => useMyMatches('ana'));
+
+      const waits: number[] = [];
+
+      for (let attempt = 0; attempt < 7; attempt += 1) {
+        const calls = vi.mocked(subscribeMyMatches).mock.calls.length;
+
+        act(() => emit('ana').onError(firestoreError('offline')));
+
+        let waited = 0;
+
+        while (
+          vi.mocked(subscribeMyMatches).mock.calls.length === calls
+          && waited < 2 * RETRY_MAX_MS
+        ) {
+          act(() => vi.advanceTimersByTime(1_000));
+          waited += 1_000;
+        }
+
+        waits.push(waited);
+      }
+
+      expect(waits).toEqual([2_000, 4_000, 8_000, 16_000, 32_000, RETRY_MAX_MS, RETRY_MAX_MS]);
+    });
+
+    it('starts the wait over once a read works', () => {
+      renderHook(() => useMyMatches('ana'));
+
+      act(() => emit('ana').onError(firestoreError('offline')));
+      act(() => vi.advanceTimersByTime(RETRY_FIRST_MS));
+      act(() => emit('ana').onMatches([]));
+      act(() => emit('ana').onError(firestoreError('offline')));
+      act(() => vi.advanceTimersByTime(RETRY_FIRST_MS));
+
+      expect(subscribeMyMatches).toHaveBeenCalledTimes(3);
+    });
+
+    it('stops trying once the user leaves', () => {
+      const { unmount } = renderHook(() => useMyMatches('ana'));
+
+      act(() => emit('ana').onError(firestoreError('offline')));
+      unmount();
+      act(() => vi.advanceTimersByTime(RETRY_MAX_MS));
+
+      expect(subscribeMyMatches).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('when the user changes', () => {
