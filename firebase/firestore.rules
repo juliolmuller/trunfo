@@ -62,8 +62,9 @@ service cloud.firestore {
       }
 
       function validMatchShape(data) {
-        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat'])
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
           && validName(data.name)
+          && validOffer(data)
           && isStatus(data.status)
           && validSettings(data.settings)
           && data.players is map
@@ -77,6 +78,62 @@ service cloud.firestore {
           && data.players.keys().hasAll(data.activePlayerIds)
           && data.lastSeat is int
           && data.lastSeat >= 0;
+      }
+
+      // A pending ownership offer: its own id and the time it was made, so an
+      // answer acts only on the offer it saw, the user it is offered to, never
+      // the owner, and their name, for the owner to see. All four are null, or
+      // absent, when there is none. One at a time, since a match has one owner
+      // (docs/decisions.md#d15-ownership-passes-through-an-offer).
+      function validOffer(data) {
+        let id = data.get('offerId', null);
+        let to = data.get('offeredTo', null);
+        let name = data.get('offeredToName', null);
+        return hasNoOffer(data)
+          || (id is string && id.size() >= 1 && id.size() <= 64
+            && data.get('offeredAt', null) is timestamp
+            && to is string && to.size() >= 1 && to.size() <= 128 && to != data.owner
+            && validName(name));
+      }
+
+      function hasNoOffer(data) {
+        return data.get('offerId', null) == null
+          && data.get('offeredAt', null) == null
+          && data.get('offeredTo', null) == null
+          && data.get('offeredToName', null) == null;
+      }
+
+      // A new offer is stamped with the time of the write that makes it, so no
+      // two offers share it, even if an id is reused.
+      function isNewOfferStamped() {
+        return hasNoOffer(request.resource.data)
+          || request.resource.data.offeredAt == request.time;
+      }
+
+      // The user a match is offered to takes it: they become its owner and a
+      // member. The former owner stays a member only if they have a `user`
+      // player record, so the match leaves the list of an owner who doesn't
+      // play, even if a guest's key happens to be their id.
+      function isOfferAccepted() {
+        let former = resource.data.owner;
+        let formerPlays = former in resource.data.players
+          && resource.data.players[former].kind == 'user';
+        let members = resource.data.memberIds.toSet().union([uid()].toSet());
+        return signedIn()
+          && resource.data.get('offeredTo', null) == uid()
+          && changedKeys().hasOnly(['owner', 'memberIds', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
+          && request.resource.data.owner == uid()
+          && hasNoOffer(request.resource.data)
+          && request.resource.data.memberIds.toSet()
+            == (formerPlays ? members : members.difference([former].toSet()));
+      }
+
+      // The user a match is offered to turns the offer down.
+      function isOfferDeclined() {
+        return signedIn()
+          && resource.data.get('offeredTo', null) == uid()
+          && changedKeys().hasOnly(['offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
+          && hasNoOffer(request.resource.data);
       }
 
       // A player joins in the seat after `lastSeat` and is added to
@@ -137,10 +194,12 @@ service cloud.firestore {
       }
 
       // Anyone with a match's link can open it (docs/requirements.md#access), but
-      // a list only returns the matches the user owns or takes part in: the
-      // query must filter on the user's own id in `memberIds`.
+      // a list only returns the matches the user owns or takes part in, or the
+      // ones offered to them: the query must filter on the user's own id in
+      // `memberIds` or `offeredTo`.
       allow get: if true;
-      allow list: if signedIn() && uid() in resource.data.memberIds;
+      allow list: if signedIn()
+        && (uid() in resource.data.memberIds || resource.data.offeredTo == uid());
 
       allow create: if signedIn()
         && validMatchShape(request.resource.data)
@@ -155,6 +214,7 @@ service cloud.firestore {
         && request.resource.data.activePlayerIds.toSet() == request.resource.data.players.keys().toSet()
         && request.resource.data.activePlayerIds.size() == request.resource.data.activePlayerIds.toSet().size()
         && request.resource.data.lastSeat == request.resource.data.players.size()
+        && hasNoOffer(request.resource.data)
         && (request.resource.data.players.size() == 0
           || (validPlayer(uid(), request.resource.data.players[uid()])
             && request.resource.data.players[uid()].kind == 'user'
@@ -288,15 +348,13 @@ service cloud.firestore {
         return after.diff(before).affectedKeys().hasOnly(['name', 'seat']);
       }
 
-      // The owner runs an open match. `createdBy` and `createdAt` never change.
-      // A new owner must already be a member (the owner or a `user` player).
+      // The owner runs an open match. `createdBy` and `createdAt` never change,
+      // and ownership only passes through an offer the new owner accepts.
       allow update: if isOwner()
         && resource.data.status != 'closed'
         && validMatchShape(request.resource.data)
-        && !changedKeys().hasAny(['createdBy', 'createdAt'])
+        && !changedKeys().hasAny(['createdBy', 'createdAt', 'owner', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
         && keepsLockedSettings()
-        && (request.resource.data.owner == resource.data.owner
-          || request.resource.data.owner in resource.data.memberIds)
         && addsAtMostOneValidGuest()
         && keepsTableListUnique()
         && changesTableInTurn()
@@ -305,18 +363,15 @@ service cloud.firestore {
         && keepsCurrentHandPointer()
         && countsClosedHands();
 
-      // A closed match only accepts an ownership transfer, which may take the
-      // former owner off `memberIds` when they don't play.
+      // The owner offers the match to another user, replaces the offer or
+      // cancels it, in any status, a closed match included. The new owner
+      // takes it by accepting (isOfferAccepted).
       allow update: if isOwner()
-        && resource.data.status == 'closed'
-        && changedKeys().hasOnly(['owner', 'memberIds'])
-        && request.resource.data.owner != resource.data.owner
-        && request.resource.data.owner in resource.data.memberIds
-        && (request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet()
-          || (!(resource.data.owner in resource.data.players)
-            && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([resource.data.owner].toSet())));
+        && changedKeys().hasOnly(['offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
+        && validOffer(request.resource.data)
+        && isNewOfferStamped();
 
-      allow update: if isSelfJoin() || isSelfReturn();
+      allow update: if isSelfJoin() || isSelfReturn() || isOfferAccepted() || isOfferDeclined();
 
       allow delete: if false;
 

@@ -77,6 +77,11 @@ export interface Match {
    */
   memberIds: string[];
   name: string;
+  /**
+   * The pending ownership offer, if any: the user the owner offered the match
+   * to, who becomes its owner on accepting.
+   */
+  offer: null | OwnershipOffer;
   owner: string;
   /**
    * Every player who ever took part, sorted by seat.
@@ -84,6 +89,24 @@ export interface Match {
   players: MatchPlayer[];
   settings: MatchSettings;
   status: MatchStatus;
+}
+
+export interface OwnershipOffer {
+  /**
+   * Tells this offer from any made before or after it, so an answer acts only
+   * on the offer it saw.
+   */
+  id: string;
+  /**
+   * When the offer was made, by the server's clock: `null` while the write that
+   * makes it is still pending. With `id`, it tells this offer from any other.
+   */
+  madeAt: Date | null;
+  /**
+   * The name the owner picked them by, as their player record had it.
+   */
+  name: string;
+  userId: string;
 }
 
 /**

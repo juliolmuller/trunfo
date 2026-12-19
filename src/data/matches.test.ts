@@ -2,20 +2,25 @@ import type * as firestore from 'firebase/firestore';
 import { type DocumentData } from 'firebase/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MatchStatus } from '~/domain/types';
+import { MatchStatus, type OwnershipOffer } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 
 import {
+  acceptOwnershipOffer,
   addGuest,
   cancelHand,
+  cancelOwnershipOffer,
   closeHand,
   correctEntries,
+  declineOwnershipOffer,
   entryEdits,
   givePlayerTurn,
   HandInProgressError,
   InvalidRecordError,
   joinMatch,
   MatchFullError,
+  OfferGoneError,
+  offerOwnership,
   placeBid,
   PlayersNotJoiningError,
   rejoinPlayer,
@@ -31,7 +36,6 @@ import {
   startMatch,
   startPlaying,
   startScoring,
-  transferOwnership,
   updateMatchDetails,
 } from './matches';
 
@@ -41,6 +45,25 @@ import {
  * in a transaction before they write.
  */
 const store = new Map<string, DocumentData>();
+
+const NO_OFFER = { offerId: null, offeredAt: null, offeredTo: null, offeredToName: null };
+const OFFERED_AT = new Date('2026-12-18T12:00:00Z');
+
+function offer(
+  offerId: string,
+  offeredTo: string,
+  offeredToName: string,
+  offeredAt = OFFERED_AT,
+): DocumentData {
+  return { offerId, offeredAt, offeredTo, offeredToName };
+}
+
+/**
+ * The offer as a screen saw it.
+ */
+function seen(id: string, userId = 'u2', madeAt: Date | null = OFFERED_AT): OwnershipOffer {
+  return { id, madeAt, userId, name: 'Bia' };
+}
 
 const DELETE = { sentinel: 'delete' };
 const NOW = { sentinel: 'serverTimestamp' };
@@ -427,29 +450,165 @@ describe('player operations', () => {
     });
   });
 
-  describe('transferOwnership', () => {
-    it('takes a former owner who does not play off the members', async () => {
-      store.set('matches/match-1', { ...storedMatch(), memberIds: ['owner-uid', 'u2'] });
+  describe('offerOwnership', () => {
+    it('offers the match to the user, by name, with a new offer id', async () => {
+      await offerOwnership('match-1', { userId: 'u2', name: '  Bia  ' });
 
-      await transferOwnership('match-1', 'u2');
-
-      expect(storedMatch().owner).toBe('u2');
-      expect(storedMatch().memberIds).toEqual(['u2']);
+      expect(storedMatch()).toMatchObject({
+        offeredTo: 'u2',
+        offeredToName: 'Bia',
+        offeredAt: NOW,
+      });
+      expect(storedMatch().offerId).toEqual(expect.any(String));
     });
 
-    it('keeps a former owner who plays among the members', async () => {
+    it('replaces an earlier offer, with another id', async () => {
+      store.set('matches/match-1', { ...storedMatch(), ...offer('o1', 'u2', 'Bia') });
+
+      await offerOwnership('match-1', { userId: 'u3', name: 'Caio' });
+
+      expect(storedMatch()).toMatchObject({ offeredTo: 'u3', offeredToName: 'Caio' });
+      expect(storedMatch().offerId).not.toBe('o1');
+    });
+
+    it('refuses to offer the match to its owner', async () => {
+      await expect(offerOwnership('match-1', { userId: 'owner-uid', name: 'Eu' })).rejects.toThrow(
+        OfferGoneError,
+      );
+    });
+  });
+
+  describe('cancelOwnershipOffer', () => {
+    beforeEach(() => {
+      store.set('matches/match-1', { ...storedMatch(), ...offer('o1', 'u2', 'Bia') });
+    });
+
+    it('withdraws the offer the owner saw', async () => {
+      await cancelOwnershipOffer('match-1', seen('o1'));
+
+      expect(storedMatch()).toMatchObject(NO_OFFER);
+    });
+
+    it('refuses, leaving a new offer that reuses its id', async () => {
+      await expect(
+        cancelOwnershipOffer('match-1', seen('o1', 'u2', new Date('2026-12-18T11:00:00Z'))),
+      ).rejects.toThrow(OfferGoneError);
+
+      expect(storedMatch()).toMatchObject({ offerId: 'o1' });
+    });
+
+    it('refuses, leaving an offer that replaced it', async () => {
+      await expect(cancelOwnershipOffer('match-1', seen('o0'))).rejects.toThrow(OfferGoneError);
+
+      expect(storedMatch()).toMatchObject({ offerId: 'o1' });
+    });
+  });
+
+  describe('declineOwnershipOffer', () => {
+    beforeEach(() => {
+      store.set('matches/match-1', { ...storedMatch(), ...offer('o1', 'u2', 'Bia') });
+    });
+
+    it('withdraws the offer the user saw', async () => {
+      await declineOwnershipOffer('match-1', 'u2', seen('o1', 'u2'));
+
+      expect(storedMatch()).toMatchObject(NO_OFFER);
+    });
+
+    it('refuses, leaving an offer made to someone else', async () => {
+      await expect(declineOwnershipOffer('match-1', 'u3', seen('o1', 'u3'))).rejects.toThrow(
+        OfferGoneError,
+      );
+
+      expect(storedMatch()).toMatchObject({ offerId: 'o1' });
+    });
+
+    it('refuses, leaving a newer offer to the same user', async () => {
+      await expect(declineOwnershipOffer('match-1', 'u2', seen('o0', 'u2'))).rejects.toThrow(
+        OfferGoneError,
+      );
+
+      expect(storedMatch()).toMatchObject({ offerId: 'o1' });
+    });
+  });
+
+  describe('acceptOwnershipOffer', () => {
+    beforeEach(() => {
       store.set('matches/match-1', {
         ...storedMatch(),
-        players: {
-          ...storedMatch().players,
-          'owner-uid': { ...playerDoc(4), kind: 'user', userId: 'owner-uid' },
-        },
-        memberIds: ['owner-uid', 'u2'],
+        memberIds: ['owner-uid', 'u9'],
+        ...offer('o1', 'u2', 'Bia'),
+      });
+    });
+
+    it('makes the user the owner and a member, and clears the offer', async () => {
+      await acceptOwnershipOffer('match-1', 'u2', seen('o1', 'u2'));
+
+      expect(storedMatch()).toMatchObject({ owner: 'u2', ...NO_OFFER });
+      expect(storedMatch().memberIds).toContain('u2');
+    });
+
+    describe('when the former owner does not play', () => {
+      it('takes them off the members', async () => {
+        await acceptOwnershipOffer('match-1', 'u2', seen('o1', 'u2'));
+
+        expect(storedMatch().memberIds).toEqual(['u9', 'u2']);
+      });
+    });
+
+    describe('when the former owner plays', () => {
+      it('keeps them among the members', async () => {
+        store.set('matches/match-1', {
+          ...storedMatch(),
+          players: {
+            ...storedMatch().players,
+            'owner-uid': { ...playerDoc(4), kind: 'user', userId: 'owner-uid' },
+          },
+        });
+
+        await acceptOwnershipOffer('match-1', 'u2', seen('o1', 'u2'));
+
+        expect(storedMatch().memberIds).toEqual(['owner-uid', 'u9', 'u2']);
+      });
+    });
+
+    describe('when a guest is keyed by the former owner id', () => {
+      it('takes the former owner off the members', async () => {
+        store.set('matches/match-1', {
+          ...storedMatch(),
+          players: { ...storedMatch().players, 'owner-uid': playerDoc(4) },
+        });
+
+        await acceptOwnershipOffer('match-1', 'u2', seen('o1', 'u2'));
+
+        expect(storedMatch().memberIds).toEqual(['u9', 'u2']);
+      });
+    });
+
+    it('refuses an offer made to someone else', async () => {
+      await expect(acceptOwnershipOffer('match-1', 'u3', seen('o1', 'u3'))).rejects.toThrow(
+        OfferGoneError,
+      );
+      expect(storedMatch().owner).toBe('owner-uid');
+    });
+
+    it('refuses a new offer that reuses the id of the one the user saw', async () => {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        ...offer('o1', 'u2', 'Bia', new Date('2026-12-18T13:00:00Z')),
       });
 
-      await transferOwnership('match-1', 'u2');
+      await expect(acceptOwnershipOffer('match-1', 'u2', seen('o1'))).rejects.toThrow(
+        OfferGoneError,
+      );
+      expect(storedMatch().owner).toBe('owner-uid');
+    });
 
-      expect(storedMatch().memberIds).toEqual(['owner-uid', 'u2']);
+    it('refuses an offer that was replaced, even by one to the same user', async () => {
+      await expect(acceptOwnershipOffer('match-1', 'u2', seen('o0', 'u2'))).rejects.toThrow(
+        OfferGoneError,
+      );
+      expect(storedMatch()).toMatchObject({ owner: 'owner-uid', offerId: 'o1' });
     });
   });
 
