@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
       return undefined;
     }
 
-    return subscribeProfile(
+    const unsubscribe = subscribeProfile(
       userId,
       (profile) => setProfileState({ userId, profile }),
       (error) => {
@@ -46,6 +46,13 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
         setProfileState({ userId, profile: null });
       },
     );
+
+    // Signing out drops the profile read, so signing back in, even as the
+    // same user, waits for a fresh one instead of showing the old.
+    return () => {
+      unsubscribe();
+      setProfileState(null);
+    };
   }, [userId]);
 
   const user = useMemo(() => {
