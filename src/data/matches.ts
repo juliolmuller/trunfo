@@ -201,6 +201,12 @@ export async function createMatch(
   // A transaction, so creating fails offline instead of queuing: a queued
   // creation could land after the owner tried again, as a second match.
   await runTransaction(db, async (transaction) => {
+    // An owner who plays shows their profile as stored now, as when joining.
+    const profile = ownerPlays
+      ? profileFromDoc((await transaction.get(doc(db, 'users', owner.id))).data())
+      : null;
+    const player = profile ? { ...owner, ...profile } : owner;
+
     transaction.set(ref, {
       name: name.trim(),
       owner: owner.id,
@@ -208,7 +214,7 @@ export async function createMatch(
       createdAt: serverTimestamp(),
       status: MatchStatus.PLAYERS_JOINING,
       settings,
-      players: ownerPlays ? { [owner.id]: userPlayerDoc(owner, 1, false) } : {},
+      players: ownerPlays ? { [owner.id]: userPlayerDoc(player, 1, false) } : {},
       memberIds: [owner.id],
       currentHandId: null,
       handsPlayed: 0,

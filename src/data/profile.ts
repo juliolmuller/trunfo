@@ -3,7 +3,7 @@ import {
   doc,
   type DocumentData,
   type FirestoreError,
-  getDocs,
+  getDocsFromServer,
   onSnapshot,
   query,
   runTransaction,
@@ -58,7 +58,12 @@ export function subscribeProfile(
         timer = setTimeout(() => onNext(profile), CACHE_GRACE_MS);
       }
     },
-    onError,
+    (error) => {
+      // A cached profile still waiting must not replace the fallback the
+      // error leads to.
+      clearTimeout(timer);
+      onError(error);
+    },
   );
 
   return () => {
@@ -142,7 +147,9 @@ function sameProfile(stored: null | Profile, profile: Profile): boolean {
  * example because it was closed meanwhile, doesn't stop the others.
  */
 async function updateOpenMatches(userId: string, profile: Profile): Promise<number> {
-  const snapshot = await getDocs(
+  // From the server only: a list from the device's cache may lack some open
+  // matches, which would then be skipped without a failure.
+  const snapshot = await getDocsFromServer(
     query(collection(db, 'matches'), where('memberIds', 'array-contains', userId)),
   );
 

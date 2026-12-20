@@ -132,6 +132,24 @@ describe('ProfileDialog', () => {
       ).toBeInTheDocument();
       expect(onClose).not.toHaveBeenCalled();
     });
+
+    it('retries with the profile as stored, not the earlier choices', async () => {
+      vi.mocked(saveProfile).mockRejectedValueOnce(new ProfileNotInMatchesError(1));
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      renderDialog();
+
+      await userEvent.click(screen.getByRole('radio', { name: 'Sem foto' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+      await screen.findByText(/Perfil salvo, mas/);
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+      expect(saveProfile).toHaveBeenLastCalledWith(
+        'u1',
+        {},
+        { name: 'Ana', photoURL: GOOGLE_PHOTO },
+      );
+    });
   });
 
   describe('with a generated avatar', () => {

@@ -2,6 +2,7 @@ import type * as firestore from 'firebase/firestore';
 import { type DocumentData } from 'firebase/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { defaultSettings } from '~/domain/settings';
 import { MatchStatus, type OwnershipOffer } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 
@@ -12,6 +13,7 @@ import {
   cancelOwnershipOffer,
   closeHand,
   correctEntries,
+  createMatch,
   declineOwnershipOffer,
   entryEdits,
   givePlayerTurn,
@@ -311,6 +313,31 @@ describe('player operations', () => {
         expect(storedMatch().players.p1).toBeDefined();
         expect(storedMatch().activePlayerIds).not.toContain('p1');
       });
+    });
+  });
+
+  describe('createMatch', () => {
+    const owner = { id: 'u9', name: 'Ana', photoURL: null, accountPhotoURL: null };
+    const newMatch = { name: 'Sexta', settings: defaultSettings(), ownerPlays: true };
+
+    it('seats an owner who plays with the profile stored when it is created', async () => {
+      store.set('users/u9', {
+        name: 'Aninha',
+        photoURL: 'https://api.dicebear.com/10.x/thumbs/svg?seed=abc',
+      });
+
+      const id = await createMatch(owner, newMatch);
+
+      expect(store.get(`matches/${id}`)?.players.u9).toMatchObject({
+        name: 'Aninha',
+        photoURL: 'https://api.dicebear.com/10.x/thumbs/svg?seed=abc',
+      });
+    });
+
+    it('seats them with the user’s details while no profile is stored', async () => {
+      const id = await createMatch(owner, newMatch);
+
+      expect(store.get(`matches/${id}`)?.players.u9).toMatchObject({ name: 'Ana', photoURL: null });
     });
   });
 

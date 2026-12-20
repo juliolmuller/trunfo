@@ -20,6 +20,7 @@ type SnapshotListener = (snapshot: {
 }) => void;
 
 let snapshotListener: SnapshotListener = () => undefined;
+let errorListener: (error: Error) => void = () => undefined;
 
 vi.mock('./firebase', () => ({ db: {} }));
 
@@ -33,12 +34,18 @@ vi.mock('firebase/firestore', async (importOriginal) => {
     where: (_field: string, _op: string, value: unknown) => value,
     query: (ref: { path: string }, member: string) => ({ path: ref.path, member }),
     serverTimestamp: () => NOW,
-    onSnapshot: (_ref: unknown, _options: unknown, listener: SnapshotListener) => {
+    onSnapshot: (
+      _ref: unknown,
+      _options: unknown,
+      listener: SnapshotListener,
+      onError: (error: Error) => void,
+    ) => {
       snapshotListener = listener;
+      errorListener = onError;
 
       return () => undefined;
     },
-    getDocs: ({ path, member }: { member: string; path: string }) =>
+    getDocsFromServer: ({ path, member }: { member: string; path: string }) =>
       (beforeListing(), failListing)
         ? Promise.reject(new Error('unavailable'))
         : Promise.resolve({
@@ -235,6 +242,22 @@ describe('subscribeProfile', () => {
 
       expect(onNext).toHaveBeenCalledTimes(2);
       expect(onNext).toHaveBeenLastCalledWith({ name: 'New', photoURL: null });
+    });
+  });
+
+  describe('when the listener fails with a cached profile waiting', () => {
+    it('reports the error and never delivers the cached profile', () => {
+      const onNext = vi.fn();
+      const onError = vi.fn();
+      const error = new Error('permission-denied');
+
+      subscribeProfile('u1', onNext, onError);
+      snapshotListener(cached);
+      errorListener(error);
+      vi.advanceTimersByTime(5000);
+
+      expect(onError).toHaveBeenCalledWith(error);
+      expect(onNext).not.toHaveBeenCalled();
     });
   });
 

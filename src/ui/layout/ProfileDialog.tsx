@@ -154,7 +154,23 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
       ...(photoDraft ? { photoURL: photoDraft.url } : {}),
     };
 
-    run(() => saveProfile(user.id, changes, { name: user.name, photoURL: user.photoURL }), {
+    const saving = async (): Promise<void> => {
+      try {
+        await saveProfile(user.id, changes, { name: user.name, photoURL: user.photoURL });
+      } catch (error) {
+        // The profile was saved: from now on the form shows it as stored, so
+        // saving again only retries the matches and never brings back a choice
+        // replaced meanwhile in another session.
+        if (error instanceof ProfileNotInMatchesError && mounted.current) {
+          setNameDraft(null);
+          setPhotoDraft(null);
+        }
+
+        throw error;
+      }
+    };
+
+    run(saving, {
       success: t('profile.saved'),
       error: (error) =>
         error instanceof ProfileNotInMatchesError
