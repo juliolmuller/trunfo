@@ -39,7 +39,15 @@ const heroCards = [
   { value: 20, suit: 'orange' as const },
 ];
 
-function Hero({ children }: { children: ReactNode }): ReactNode {
+interface HeroProps {
+  children: ReactNode;
+  /**
+   * Leaves the card art out when the hero stacks on narrow screens.
+   */
+  hideArtWhenStacked?: boolean;
+}
+
+function Hero({ children, hideArtWhenStacked = false }: HeroProps): ReactNode {
   const theme = useTheme();
   const wideHero = useMediaQuery(theme.breakpoints.up('md'));
 
@@ -48,7 +56,13 @@ function Hero({ children }: { children: ReactNode }): ReactNode {
       <Grid size={{ xs: 12, md: 6 }} sx={{ order: { xs: 2, md: 1 } }}>
         <Stack spacing={2.5}>{children}</Stack>
       </Grid>
-      <Grid size={{ xs: 12, md: 6 }} sx={{ order: { xs: 1, md: 2 } }}>
+      <Grid
+        size={{ xs: 12, md: 6 }}
+        sx={{
+          order: { xs: 1, md: 2 },
+          display: hideArtWhenStacked ? { xs: 'none', md: 'block' } : undefined,
+        }}
+      >
         <Box
           sx={{
             position: 'relative',
@@ -292,7 +306,7 @@ export function HomePage(): ReactNode {
 
   return (
     <Stack spacing={4}>
-      <Hero>
+      <Hero hideArtWhenStacked>
         <Typography variant="overline" sx={{ color: 'secondary.main' }}>
           {t('app.tagline')}
         </Typography>
