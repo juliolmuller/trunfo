@@ -1,7 +1,6 @@
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
-import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import Tab from '@mui/material/Tab';
@@ -19,7 +18,9 @@ import { MatchStatus } from '~/domain/types';
 
 import { OfferActions } from '../../components/OfferActions';
 import { PageLoader } from '../../components/PageLoader';
+import { SidePanelLayout } from '../../components/SidePanelLayout';
 import { t } from '../../i18n/t';
+import { PageContainer } from '../../layout/PageContainer';
 import { NotFoundPage } from '../not-found/NotFoundPage';
 import { HistoryPanel } from './HistoryPanel';
 import { MatchHeader } from './MatchHeader';
@@ -77,10 +78,12 @@ export function MatchPage(): ReactNode {
   // neither a pending answer nor what the player was typing resets when the
   // history arrives or an offer comes and goes.
   const withOffer = (body: ReactNode): ReactNode => (
-    <Stack spacing={2}>
-      {offerNotice}
-      {body}
-    </Stack>
+    <PageContainer>
+      <Stack spacing={2}>
+        {offerNotice}
+        {body}
+      </Stack>
+    </PageContainer>
   );
 
   if (error && (!match || !hands)) {
@@ -94,7 +97,11 @@ export function MatchPage(): ReactNode {
   }
 
   if (!view) {
-    return <NotFoundPage title={t('match.notFound.title')} body={t('match.notFound.body')} />;
+    return (
+      <PageContainer>
+        <NotFoundPage title={t('match.notFound.title')} body={t('match.notFound.body')} />
+      </PageContainer>
+    );
   }
 
   const joining = view.match.status === MatchStatus.PLAYERS_JOINING;
@@ -104,10 +111,12 @@ export function MatchPage(): ReactNode {
       {!joining && view.canManage && <PlayersSection view={view} collapsible />}
     </Stack>
   );
-  const board = <ScoreboardPanel view={view} />;
   const history = <HistoryPanel view={view} />;
+  // Before the first hand there is no score to show, and the page stays simple.
+  const hasScoreboard = view.hands.length > 0;
+  const shownTab = tab === 'scoreboard' && !hasScoreboard ? 'table' : tab;
 
-  return withOffer(
+  const page = withOffer(
     <Stack spacing={2}>
       <MatchHeader view={view} />
       {error && <Alert severity="error">{t('match.syncError')}</Alert>}
@@ -124,7 +133,7 @@ export function MatchPage(): ReactNode {
       {!wide && (
         <Box>
           <Tabs
-            value={tab}
+            value={shownTab}
             onChange={(_, value: TabKey) => setTab(value)}
             variant="fullWidth"
             aria-label={t('match.tabs.label')}
@@ -136,12 +145,14 @@ export function MatchPage(): ReactNode {
               id="tab-table"
               aria-controls="panel-table"
             />
-            <Tab
-              value="scoreboard"
-              label={t('match.tabs.scoreboard')}
-              id="tab-scoreboard"
-              aria-controls="panel-scoreboard"
-            />
+            {hasScoreboard && (
+              <Tab
+                value="scoreboard"
+                label={t('match.tabs.scoreboard')}
+                id="tab-scoreboard"
+                aria-controls="panel-scoreboard"
+              />
+            )}
             <Tab
               value="history"
               label={t('match.tabs.history')}
@@ -149,27 +160,37 @@ export function MatchPage(): ReactNode {
               aria-controls="panel-history"
             />
           </Tabs>
-          <Box role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-            {tab === 'table' && table}
-            {tab === 'scoreboard' && board}
-            {tab === 'history' && history}
+          <Box role="tabpanel" id={`panel-${shownTab}`} aria-labelledby={`tab-${shownTab}`}>
+            {shownTab === 'table' && table}
+            {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
+            {shownTab === 'history' && history}
           </Box>
         </Box>
       )}
 
-      {/* Laptops and TVs: the table and the scoreboard side by side, the history below. */}
+      {/* Laptops and TVs: the table with the history below it. The scoreboard
+          is a side panel, outside this column. */}
       {wide && (
-        <Grid container spacing={3}>
-          <Grid size={{ md: 7, xl: 8 }}>{table}</Grid>
-          <Grid size={{ md: 5, xl: 4 }}>
-            <Box sx={{ position: 'sticky', top: 88 }}>{board}</Box>
-          </Grid>
-          <Grid size={12}>
-            <Card sx={{ p: { md: 3 } }}>{history}</Card>
-          </Grid>
-        </Grid>
+        <>
+          {table}
+          <Card sx={{ p: { md: 3 } }}>{history}</Card>
+        </>
       )}
     </Stack>,
+  );
+
+  if (!wide || !hasScoreboard) {
+    return page;
+  }
+
+  return (
+    <SidePanelLayout
+      panel={<ScoreboardPanel view={view} embedded />}
+      resizeLabel={t('scoreboard.resize')}
+      storageKey="trunfo.scoreboard.width"
+    >
+      {page}
+    </SidePanelLayout>
   );
 }
 

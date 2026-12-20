@@ -2,17 +2,23 @@ import { ThemeProvider } from '@mui/material/styles';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MatchState } from '~/data/hooks';
-import { buildMatch } from '~/test/factories';
+import { MatchStatus } from '~/domain/types';
+import { buildHand, buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 import { theme } from '~/ui/theme/theme';
 
 import { MatchPage } from './MatchPage';
 
 const state = vi.hoisted(() => ({
-  match: { match: undefined, hands: undefined, stale: false, error: null } as MatchState,
+  match: {
+    match: undefined,
+    hands: undefined,
+    stale: false,
+    error: null,
+  } as MatchState,
 }));
 
 vi.mock('~/data/hooks', () => ({
@@ -45,7 +51,12 @@ function renderMatch(): ReturnType<typeof renderWithTheme> {
 describe('MatchPage', () => {
   describe('when the match is offered to the user', () => {
     beforeEach(() => {
-      state.match = { match: OFFERED, hands: undefined, stale: false, error: null };
+      state.match = {
+        match: OFFERED,
+        hands: undefined,
+        stale: false,
+        error: null,
+      };
     });
 
     it('lets them answer while the history is still loading', () => {
@@ -81,7 +92,10 @@ describe('MatchPage', () => {
 
       state.match = {
         ...state.match,
-        match: { ...OFFERED, offer: { ...OFFERED.offer!, id: 'o2', madeAt: new Date(1) } },
+        match: {
+          ...OFFERED,
+          offer: { ...OFFERED.offer!, id: 'o2', madeAt: new Date(1) },
+        },
       };
       page.rerender(
         <ThemeProvider theme={theme}>
@@ -102,6 +116,73 @@ describe('MatchPage', () => {
       renderMatch();
 
       expect(screen.getByRole('button', { name: 'Aceitar' })).toBeInTheDocument();
+    });
+  });
+
+  describe('before the first hand', () => {
+    beforeEach(() => {
+      state.match = {
+        match: buildMatch({ status: MatchStatus.PLAYERS_JOINING }),
+        hands: [],
+        stale: false,
+        error: null,
+      };
+    });
+
+    it('keeps the scoreboard out of the page', () => {
+      renderMatch();
+
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('table', { name: 'Placar acumulado do jogo' }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('once a hand has started', () => {
+    beforeEach(() => {
+      state.match = {
+        match: buildMatch({
+          status: MatchStatus.BIDDING,
+          currentHandId: 'hand-0',
+        }),
+        hands: [buildHand()],
+        stale: false,
+        error: null,
+      };
+    });
+
+    it('shows the scoreboard in a resizable side panel on wide screens', () => {
+      renderMatch();
+
+      expect(screen.getByRole('complementary')).toContainElement(
+        screen.getByRole('table', { name: 'Placar acumulado do jogo' }),
+      );
+      expect(screen.getByRole('separator', { name: 'Largura do placar' })).toBeInTheDocument();
+    });
+
+    describe('on a phone', () => {
+      let matchMedia: typeof window.matchMedia;
+
+      beforeEach(() => {
+        matchMedia = window.matchMedia;
+        window.matchMedia = (query: string) =>
+          Object.defineProperty(matchMedia(query), 'matches', { value: false });
+      });
+
+      afterEach(() => {
+        window.matchMedia = matchMedia;
+      });
+
+      it('shows the scoreboard in its own tab', async () => {
+        renderMatch();
+
+        expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+
+        await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
+
+        expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
+      });
     });
   });
 });

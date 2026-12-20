@@ -29,4 +29,22 @@ describe('useDevicePreference', () => {
 
     expect(result.current[0]).toBe(true);
   });
+
+  it('keeps a number, such as a width', () => {
+    const first = renderHook(() => useDevicePreference('test.width', 380));
+
+    act(() => first.result.current[1](420));
+
+    const second = renderHook(() => useDevicePreference('test.width', 380));
+
+    expect(second.result.current[0]).toBe(420);
+  });
+
+  it('ignores a stored value of another kind', () => {
+    localStorage.setItem('test.width', 'true');
+
+    const { result } = renderHook(() => useDevicePreference('test.width', 380));
+
+    expect(result.current[0]).toBe(380);
+  });
 });
