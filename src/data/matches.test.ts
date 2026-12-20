@@ -19,6 +19,7 @@ import {
   InvalidRecordError,
   joinMatch,
   MatchFullError,
+  NotLateJoinerError,
   OfferGoneError,
   offerOwnership,
   placeBid,
@@ -28,6 +29,7 @@ import {
   renamePlayer,
   reportTricks,
   saveSeats,
+  setStartingScore,
   setStatus,
   SettingsLockedError,
   StaleHandError,
@@ -421,32 +423,20 @@ describe('player operations', () => {
       return Object.values(players).find((stored) => stored.name === 'Bia') ?? {};
     }
 
-    const late = {
-      zeroBidScores: false,
-      zeroBidPoints: 5,
-      bidSumRule: 'free',
-      lateJoinStartingScore: -20,
-    };
-
-    it('starts a guest at 0 while the first hand is still open', async () => {
-      store.set('matches/match-1', {
-        ...storedMatch(),
-        settings: late,
-        currentHandId: 'h0',
-        handsPlayed: 0,
-      });
+    it('adds a guest at 0, not as a late joiner, while the first hand is still open', async () => {
+      store.set('matches/match-1', { ...storedMatch(), currentHandId: 'h0', handsPlayed: 0 });
 
       await addGuest(buildMatch({ id: 'match-1' }), 'Bia');
 
-      expect(newGuest().startingScore).toBe(0);
+      expect(newGuest()).toMatchObject({ startingScore: 0, lateJoiner: false });
     });
 
-    it('starts a guest with the late join score once a hand was closed', async () => {
-      store.set('matches/match-1', { ...storedMatch(), settings: late, handsPlayed: 1 });
+    it('adds a guest at 0, as a late joiner, once a hand was closed', async () => {
+      store.set('matches/match-1', { ...storedMatch(), handsPlayed: 1 });
 
       await addGuest(buildMatch({ id: 'match-1' }), 'Bia');
 
-      expect(newGuest().startingScore).toBe(-20);
+      expect(newGuest()).toMatchObject({ startingScore: 0, lateJoiner: true });
     });
   });
 
@@ -627,6 +617,39 @@ describe('player operations', () => {
     });
   });
 
+  describe('setStartingScore', () => {
+    beforeEach(() => {
+      const stored = storedMatch();
+
+      store.set('matches/match-1', {
+        ...stored,
+        players: { ...stored.players, p2: { ...stored.players.p2, lateJoiner: true } },
+      });
+    });
+
+    it("sets a late joiner's starting score, rounded", async () => {
+      const late = buildPlayer({ id: 'p2', seat: 2, lateJoiner: true });
+
+      await setStartingScore('match-1', late, -14.6);
+
+      expect(storedMatch().players.p2.startingScore).toBe(-15);
+    });
+
+    it('refuses a player who is not a late joiner', async () => {
+      await expect(
+        setStartingScore('match-1', buildPlayer({ id: 'p1', seat: 1 }), 10),
+      ).rejects.toThrow(NotLateJoinerError);
+      expect(storedMatch().players.p1.startingScore).toBe(0);
+    });
+
+    it('refuses a record that was replaced since the owner saw it', async () => {
+      const stale = buildPlayer({ id: 'p2', seat: 2, lateJoiner: true, joinedAt: new Date(0) });
+
+      await expect(setStartingScore('match-1', stale, 10)).rejects.toThrow(StalePlayerError);
+      expect(storedMatch().players.p2.startingScore).toBe(0);
+    });
+  });
+
   describe('saveSeats', () => {
     const seen = [buildPlayer({ id: 'p1', seat: 1 }), buildPlayer({ id: 'p2', seat: 2 })];
 
@@ -724,7 +747,6 @@ describe('hand operations', () => {
         zeroBidScores: false,
         zeroBidPoints: 5,
         bidSumRule: 'mustNotEqual',
-        lateJoinStartingScore: 0,
       },
       players: { p1: playerDoc(1), p2: playerDoc(2) },
       memberIds: ['owner-uid'],

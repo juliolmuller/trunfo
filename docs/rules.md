@@ -76,7 +76,6 @@ The players agree on these options when the match is created. They are stored in
 | `zeroBidScores`         | `false` | `true` / `false`                      |
 | `zeroBidPoints`         | `+5`    | `−20` to `+20`, in steps of `5`       |
 | `bidSumRule`            | `free`  | `free` / `mustEqual` / `mustNotEqual` |
-| `lateJoinStartingScore` | `0`     | any whole number                      |
 
 The settings can change until the first hand is dealt. From then on they are fixed; only the match name and its players can still change ([D13](./decisions.md#d13-answers-to-open-questions)). A canceled hand doesn't count: if the owner cancels the first hand, nobody has scored yet and the settings can change again until the next deal.
 
@@ -100,7 +99,7 @@ Let `Σa` be the sum of all bids in a hand. The three options are mutually exclu
 
 ### Late joiners
 
-Players may join a match in progress. A late joiner starts with `lateJoinStartingScore` points, which is `0` by default and can be changed.
+Players may join a match in progress. A player who joins after the first hand was closed is a late joiner (`lateJoiner`). Like everyone, they start with `0` points, and the players agree at the table on the score they should start with instead. The owner then sets it as that player's starting score (`startingScore`), at any time while they are at the table and the match is not closed. It counts toward their total on the scoreboard. Only a late joiner's starting score can be changed; the other players always start at `0` ([D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).
 
 ### Players leaving
 

@@ -25,6 +25,8 @@ service cloud.firestore {
 
     // A hit zero bid scores `zeroBidPoints` when `zeroBidScores` is on: −20 to
     // +20 in steps of 5 (docs/decisions.md#d13-answers-to-open-questions).
+    // `lateJoinStartingScore` is no longer a setting (D16); a match stored with
+    // it can still be played, and the app ignores it.
     function validSettings(settings) {
       return settings.keys().hasOnly(['zeroBidScores', 'zeroBidPoints', 'bidSumRule', 'lateJoinStartingScore'])
         && settings.zeroBidScores is bool
@@ -33,7 +35,7 @@ service cloud.firestore {
         && settings.zeroBidPoints <= 20
         && settings.zeroBidPoints % 5 == 0
         && settings.bidSumRule in ['free', 'mustEqual', 'mustNotEqual']
-        && settings.lateJoinStartingScore is int;
+        && settings.get('lateJoinStartingScore', 0) is int;
     }
 
     function validName(name) {
@@ -44,8 +46,9 @@ service cloud.firestore {
     // table is kept apart, in the match's `activePlayerIds`. A photo can only
     // come from Google's profile photo host, the one sign-in provider, so a
     // public scoreboard never makes its viewers load an image from elsewhere.
+    // `lateJoiner` is missing from records stored before it existed (D16).
     function validPlayer(id, player) {
-      return player.keys().hasOnly(['kind', 'name', 'userId', 'photoURL', 'seat', 'startingScore', 'joinedAt'])
+      return player.keys().hasOnly(['kind', 'name', 'userId', 'photoURL', 'seat', 'startingScore', 'lateJoiner', 'joinedAt'])
         && player.kind in ['user', 'guest']
         && validName(player.name)
         && (player.kind == 'user' ? player.userId == id : player.userId == null)
@@ -53,6 +56,7 @@ service cloud.firestore {
           || (player.photoURL is string && player.photoURL.size() <= 2048 && player.photoURL.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.+')))
         && player.seat is int && player.seat >= 1
         && player.startingScore is int
+        && player.get('lateJoiner', false) is bool
         && player.joinedAt is timestamp;
     }
 
@@ -148,10 +152,18 @@ service cloud.firestore {
           && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([id].toSet());
       }
 
-      // The score a player added now starts with: 0, or `lateJoinStartingScore`
-      // once a hand was played (`handsPlayed`, which only closing a hand raises).
-      function joiningScore() {
-        return resource.data.handsPlayed > 0 ? resource.data.settings.lateJoinStartingScore : 0;
+      // A player added now starts at 0, and is a late joiner once a hand was
+      // played (`handsPlayed`, which only closing a hand raises). The owner then
+      // sets the score the table agrees on (keepsPlayerIdentity, D16). The
+      // previous app version writes no `lateJoiner`, and gives a late joiner the
+      // match's former `lateJoinStartingScore` setting: its players are still
+      // accepted on its own terms, unmarked, so joining keeps working while the
+      // rules deploy first. Such a record keeps that score, as it did before.
+      function joinsWithStartingScore(player) {
+        let late = resource.data.handsPlayed > 0;
+        return 'lateJoiner' in player
+          ? player.startingScore == 0 && player.lateJoiner == late
+          : player.startingScore == (late ? resource.data.settings.get('lateJoinStartingScore', 0) : 0);
       }
 
       // A signed-in user adds themselves as a `user` player while players are joining.
@@ -168,7 +180,7 @@ service cloud.firestore {
           && player.kind == 'user'
           && takesNextSeat(uid(), player)
           && request.resource.data.activePlayerIds.size() <= 20
-          && player.startingScore == joiningScore()
+          && joinsWithStartingScore(player)
           && player.joinedAt == request.time
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
       }
@@ -219,6 +231,8 @@ service cloud.firestore {
           || (validPlayer(uid(), request.resource.data.players[uid()])
             && request.resource.data.players[uid()].kind == 'user'
             && request.resource.data.players[uid()].seat == 1
+            && request.resource.data.players[uid()].startingScore == 0
+            && request.resource.data.players[uid()].get('lateJoiner', false) == false
             && request.resource.data.players[uid()].joinedAt == request.time));
 
       // The owner adds guests, one at a time, with the same starting score a
@@ -233,7 +247,7 @@ service cloud.firestore {
       function isValidGuest(id, player) {
         return validPlayer(id, player)
           && player.kind == 'guest'
-          && player.startingScore == joiningScore()
+          && joinsWithStartingScore(player)
           && takesNextSeat(id, player);
       }
 
@@ -311,7 +325,8 @@ service cloud.firestore {
       }
 
       // A player record keeps who it is once added: only its `name` and `seat`
-      // change, so `kind`, `userId`, `joinedAt` and `startingScore` never do (D14). The rules can't loop over the map, so the
+      // change, and a late joiner's `startingScore` (D16), so `kind`, `userId`,
+      // `joinedAt` and `lateJoiner` never do (D14). The rules can't loop over the map, so the
       // owner edits only the records of players at the table, at most 20
       // (`activePlayerIds`), and at most two at once, as a rename or swapping
       // two seats does; the rules check each player at the table in turn. A
@@ -345,7 +360,11 @@ service cloud.firestore {
       }
 
       function keepsPlayerIdentity(before, after) {
-        return after.diff(before).affectedKeys().hasOnly(['name', 'seat']);
+        let changed = after.diff(before).affectedKeys();
+        return changed.hasOnly(['name', 'seat'])
+          || (before.get('lateJoiner', false) == true
+            && changed.hasOnly(['name', 'seat', 'startingScore'])
+            && after.startingScore is int);
       }
 
       // The owner runs an open match. `createdBy` and `createdAt` never change,

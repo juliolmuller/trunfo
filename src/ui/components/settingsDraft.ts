@@ -7,20 +7,16 @@ export function draftFromSettings(settings: MatchSettings): SettingsDraft {
     zeroBidScores: settings.zeroBidScores,
     zeroBidPoints: settings.zeroBidPoints,
     bidSumRule: settings.bidSumRule,
-    lateJoinStartingScore: String(settings.lateJoinStartingScore),
   };
 }
 
 /**
- * The settings a draft describes. The starting score for late joiners is
- * rounded, as the game has no fractional points, and an empty or invalid one
- * counts as zero.
+ * The settings a draft describes.
  */
 export function settingsFromDraft(draft: SettingsDraft): MatchSettings {
   return {
     zeroBidScores: draft.zeroBidScores,
     zeroBidPoints: draft.zeroBidPoints,
     bidSumRule: draft.bidSumRule,
-    lateJoinStartingScore: Math.round(Number(draft.lateJoinStartingScore) || 0),
   };
 }

@@ -35,7 +35,6 @@ describe('defaultSettings', () => {
       zeroBidScores: false,
       zeroBidPoints: 5,
       bidSumRule: 'free',
-      lateJoinStartingScore: 0,
     });
   });
 });

@@ -13,6 +13,8 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Dono do jogo | `owner` | The user who runs the match. Starts as its creator and can be transferred. |
 | Jogador-usuário | `kind: 'user'` | A player with an account in the app, who bids and reports for themselves. |
 | Jogador não controlado | `kind: 'guest'` | An avatar for someone playing offline. The owner records their values. |
+| Quem entra no meio | `lateJoiner` | A player who joined after the first hand was closed. |
+| Pontuação inicial | `startingScore` | The points a player starts with: `0`, or for a late joiner the score the players agreed on, set by the owner. |
 | Partida | `Hand` | One deal of cards, played to the end: bidding, tricks and scoring. |
 | Rodada de descarte (vaza) | `Trick` | One pass in which every player plays exactly one card; the highest qualifying card wins it. |
 | Palpite (`a`) | `bid` | How many tricks a player says they will win in a hand. |
@@ -34,7 +36,6 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Acertar zero pontua | `zeroBidScores` | Whether hitting a bid of zero earns points. Off by default. |
 | Pontos por acertar zero | `zeroBidPoints` | Points for a hit zero bid when `zeroBidScores` is on: `−20` to `+20` in steps of `5`, `+5` by default. |
 | Regra da soma dos palpites | `bidSumRule` | `free`, `mustEqual` (sum of bids must equal `r`) or `mustNotEqual` (sum of bids must not equal `r`). |
-| Pontuação inicial de quem entra no meio | `lateJoinStartingScore` | Starting score of a player who joins a match in progress. `0` by default. |
 
 ## Variables used in the rules
 

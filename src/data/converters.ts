@@ -51,8 +51,6 @@ function toSettings(value: unknown): MatchSettings {
     bidSumRule: rules.includes(data.bidSumRule as string)
       ? (data.bidSumRule as BidSumRule)
       : fallback.bidSumRule,
-    lateJoinStartingScore:
-      toNumberOrNull(data.lateJoinStartingScore) ?? fallback.lateJoinStartingScore,
   };
 }
 
@@ -75,6 +73,7 @@ function toPlayer(id: string, value: DocumentData, active: boolean): MatchPlayer
   return {
     id,
     kind: value.kind === 'user' ? 'user' : 'guest',
+    lateJoiner: value.lateJoiner === true,
     name: String(value.name ?? ''),
     userId: typeof value.userId === 'string' ? value.userId : null,
     photoURL: typeof value.photoURL === 'string' ? storedPhotoURL(value.photoURL) : null,
@@ -170,6 +169,7 @@ export function playerToDoc(
     photoURL: player.photoURL,
     seat: player.seat,
     startingScore: player.startingScore,
+    lateJoiner: player.lateJoiner,
     joinedAt,
   };
 }

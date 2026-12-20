@@ -276,3 +276,53 @@ test('the owner offers a match to someone from another match, who takes it', asy
   await expect(page.locator('.MuiCard-root').filter({ hasText: 'Sábado' })).toBeVisible();
   await expect(page.locator('.MuiCard-root').filter({ hasText: 'Domingo' })).toBeHidden();
 });
+
+test('the owner sets the starting score the table agreed on for a late joiner', async ({
+  page,
+}) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Ceia', { ownerPlays: false });
+  await addGuest(page, 'Vó Lurdes');
+  await addGuest(page, 'Tio Zé');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+
+  await dealHand(page, 1);
+  await recordFor(page, 'Palpites', 'Vó Lurdes', 'Registrar palpite', 1);
+  await recordFor(page, 'Palpites', 'Tio Zé', 'Registrar palpite', 0);
+  await page.getByRole('button', { name: 'Começar as rodadas' }).click();
+  await page.getByRole('button', { name: 'Coletar resultados' }).click();
+  await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 1);
+  await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 0);
+  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+
+  // Primo Léo sits down after the first hand and starts at 0.
+  await openTab(page, 'Mesa');
+  await page.getByRole('button', { name: /Gerenciar jogadores/ }).click();
+  await expect(
+    page.getByText('Entra no meio do jogo com 0 pontos.', { exact: false }),
+  ).toBeVisible();
+  await addGuest(page, 'Primo Léo');
+
+  const leo = page.getByRole('listitem').filter({ hasText: 'Primo Léo' });
+
+  await expect(leo).toContainText('Entrou no meio com 0 pontos');
+
+  // The players who started the match keep 0 as their starting score.
+  await page.getByRole('button', { name: 'Mais opções: Tio Zé' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Ajustar pontuação inicial' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // The table agrees he starts at −10.
+  await page.getByRole('button', { name: 'Mais opções: Primo Léo' }).click();
+  await page.getByRole('menuitem', { name: 'Ajustar pontuação inicial' }).click();
+
+  const dialog = page.getByRole('dialog');
+
+  await dialog.getByRole('spinbutton', { name: 'Pontuação inicial' }).fill('-10');
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(leo).toContainText('Entrou no meio com −10 pontos');
+
+  await openTab(page, 'Placar');
+  await expect(scoreRow(page, 'Primo Léo')).toContainText('−10');
+});

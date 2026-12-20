@@ -33,7 +33,6 @@ const settings = {
   zeroBidScores: false,
   zeroBidPoints: 5,
   bidSumRule: 'free',
-  lateJoinStartingScore: 0,
 };
 
 function userPlayer(id: string, seat: number) {
@@ -44,6 +43,7 @@ function userPlayer(id: string, seat: number) {
     photoURL: null,
     seat,
     startingScore: 0,
+    lateJoiner: false,
     joinedAt,
   };
 }
@@ -56,6 +56,7 @@ function guestPlayer(seat: number) {
     photoURL: null,
     seat,
     startingScore: 0,
+    lateJoiner: false,
     joinedAt,
   };
 }
@@ -346,32 +347,95 @@ describe('matches', () => {
 
     describe('once a hand was played', () => {
       beforeEach(async () => {
-        await env.withSecurityRulesDisabled(async (context) => {
-          await updateDoc(doc(context.firestore(), 'matches/m1'), {
-            'settings.lateJoinStartingScore': -10,
-            'handsPlayed': 1,
-          });
-        });
+        await updateMatch({ handsPlayed: 1 });
       });
 
-      it('lets a late joiner start with the late join starting score', async () => {
+      it('lets a late joiner join at 0 points, marked as a late joiner', async () => {
         await assertSucceeds(
-          updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: -10 })),
+          updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ lateJoiner: true })),
         );
       });
 
-      it('does not let a late joiner start with 0 points', async () => {
+      it('does not let a late joiner join unmarked', async () => {
         await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+      });
+
+      it('does not let a late joiner pick their own starting score', async () => {
+        await assertFails(
+          updateDoc(
+            doc(db(BOB), 'matches/m1'),
+            bobJoining({ lateJoiner: true, startingScore: -10 }),
+          ),
+        );
       });
     });
 
-    it('does not let an early joiner start with the late join starting score', async () => {
-      await env.withSecurityRulesDisabled(async (context) => {
-        await updateDoc(doc(context.firestore(), 'matches/m1'), {
-          'settings.lateJoinStartingScore': -10,
-        });
+    it('still lets the previous app, which writes no late joiner mark, add a player', async () => {
+      const { lateJoiner: _, ...unmarked } = userPlayer(BOB, 3);
+
+      await assertSucceeds(
+        updateDoc(doc(db(BOB), 'matches/m1'), {
+          ...bobJoining(),
+          [`players.${BOB}`]: { ...unmarked, joinedAt: serverTimestamp() },
+        }),
+      );
+    });
+
+    describe('from the previous app, once a hand was played', () => {
+      // The previous app writes no late joiner mark and gives a late joiner the
+      // match's former late join setting.
+      function unmarked(player: Record<string, unknown>): Record<string, unknown> {
+        const copy = { ...player };
+
+        delete copy.lateJoiner;
+
+        return copy;
+      }
+
+      beforeEach(async () => {
+        await updateMatch({ 'handsPlayed': 1, 'settings.lateJoinStartingScore': -10 });
       });
-      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: -10 })));
+
+      it('lets a user join with the former late join score', async () => {
+        await assertSucceeds(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            ...bobJoining(),
+            [`players.${BOB}`]: {
+              ...unmarked(userPlayer(BOB, 3)),
+              startingScore: -10,
+              joinedAt: serverTimestamp(),
+            },
+          }),
+        );
+      });
+
+      it('lets the owner add a guest with the former late join score', async () => {
+        await assertSucceeds(
+          updateDoc(doc(db(OWNER), 'matches/m1'), {
+            'players.g3': { ...unmarked(guestPlayer(3)), startingScore: -10 },
+            'activePlayerIds': [ALICE, 'g2', 'g3'],
+            'lastSeat': 3,
+          }),
+        );
+      });
+
+      it('does not let an unmarked late joiner pick another score', async () => {
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            ...bobJoining(),
+            [`players.${BOB}`]: { ...unmarked(userPlayer(BOB, 3)), joinedAt: serverTimestamp() },
+          }),
+        );
+      });
+    });
+
+    it('does not let an early joiner join marked as a late joiner', async () => {
+      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ lateJoiner: true })));
+    });
+
+    it('still accepts a match stored with the former late join setting', async () => {
+      await updateMatch({ 'settings.lateJoinStartingScore': -10 });
+      await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
     });
 
     it('does not let a user take a seat already in use', async () => {
@@ -725,8 +789,38 @@ describe('matches', () => {
         await assertSucceeds(editPlayers({ [`players.${ALICE}.name`]: 'Alice B.' }));
       });
 
-      it('does not let the owner change the starting score of a player', async () => {
+      it('does not let the owner change the starting score of a player who started the match', async () => {
         await assertFails(editPlayers({ 'players.g2.startingScore': 999 }));
+      });
+
+      describe('of a late joiner', () => {
+        beforeEach(async () => {
+          await updateMatch({ 'players.g2.lateJoiner': true });
+        });
+
+        it('lets the owner set their starting score', async () => {
+          await assertSucceeds(editPlayers({ 'players.g2.startingScore': -15 }));
+        });
+
+        it('does not accept a fractional starting score', async () => {
+          await assertFails(editPlayers({ 'players.g2.startingScore': 2.5 }));
+        });
+
+        it('does not let the owner unmark them', async () => {
+          await assertFails(
+            editPlayers({ 'players.g2.startingScore': 10, 'players.g2.lateJoiner': false }),
+          );
+        });
+      });
+
+      it('treats a record stored without the late joiner mark as an early joiner', async () => {
+        await updateMatch({ 'players.g2.lateJoiner': deleteField() });
+        await assertSucceeds(editPlayers({ 'players.g2.name': 'Gil' }));
+        await assertFails(editPlayers({ 'players.g2.startingScore': 10 }));
+      });
+
+      it('does not let the owner mark a player as a late joiner', async () => {
+        await assertFails(editPlayers({ 'players.g2.lateJoiner': true }));
       });
 
       it('lets the owner rename a player and swap two seats', async () => {
@@ -819,21 +913,19 @@ describe('matches', () => {
       );
     });
 
-    it('starts a guest added after the first hand with the late join score', async () => {
-      await env.withSecurityRulesDisabled(async (context) => {
-        await updateDoc(doc(context.firestore(), 'matches/m1'), {
-          handsPlayed: 1,
-          settings: { ...settings, lateJoinStartingScore: -20 },
-        });
-      });
+    it('adds a guest after the first hand at 0 points, marked as a late joiner', async () => {
+      await updateMatch({ handsPlayed: 1 });
 
-      await assertSucceeds(
+      const addGuest = (guest: Record<string, unknown>) =>
         updateDoc(doc(db(OWNER), 'matches/m1'), {
-          'players.g3': { ...guestPlayer(3), startingScore: -20 },
+          'players.g3': guest,
           'activePlayerIds': [ALICE, 'g2', 'g3'],
           'lastSeat': 3,
-        }),
-      );
+        });
+
+      await assertFails(addGuest({ ...guestPlayer(3), lateJoiner: true, startingScore: -20 }));
+      await assertFails(addGuest(guestPlayer(3)));
+      await assertSucceeds(addGuest({ ...guestPlayer(3), lateJoiner: true }));
     });
 
     it("does not let the owner put the match in another account's list", async () => {
