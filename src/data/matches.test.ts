@@ -315,7 +315,7 @@ describe('player operations', () => {
   });
 
   describe('joinMatch', () => {
-    const user = { id: 'u9', name: 'Ana', photoURL: null };
+    const user = { id: 'u9', name: 'Ana', photoURL: null, accountPhotoURL: null };
 
     it('seats the user after the last seat and counts them', async () => {
       await joinMatch(buildMatch({ id: 'match-1' }), user);

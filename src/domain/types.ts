@@ -140,8 +140,29 @@ export interface Hand {
   playerTurn: null | string;
 }
 
+/**
+ * A signed-in user, as the app shows them: their public profile when they set
+ * one, otherwise what their sign-in account says.
+ */
 export interface User {
+  /**
+   * The photo of the sign-in account, offered back when they edit their
+   * profile.
+   */
+  accountPhotoURL: null | string;
   id: string;
   name: string;
+  photoURL: null | string;
+}
+
+/**
+ * The name and photo a user chose to show in matches, stored apart from their
+ * sign-in account (docs/decisions.md#d17-users-edit-their-public-profile).
+ */
+export interface Profile {
+  name: string;
+  /**
+   * `null` shows no photo, only the player's seat card and initial.
+   */
   photoURL: null | string;
 }

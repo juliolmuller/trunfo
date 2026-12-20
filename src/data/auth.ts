@@ -5,15 +5,27 @@ import {
   signInWithPopup,
 } from 'firebase/auth';
 
-import { type User } from '~/domain/types';
+import { type Profile, type User } from '~/domain/types';
 
+import { storedPhotoURL } from './converters';
 import { auth } from './firebase';
 
-export function toUser(firebaseUser: FirebaseUser): User {
+/**
+ * The user as the app shows them: their public profile when they set one,
+ * otherwise their sign-in account's name and photo.
+ */
+export function toUser(firebaseUser: FirebaseUser, profile: null | Profile = null): User {
+  const accountPhotoURL = storedPhotoURL(firebaseUser.photoURL);
+
   return {
     id: firebaseUser.uid,
-    name: firebaseUser.displayName?.trim() || firebaseUser.email?.split('@')[0] || 'Jogador',
-    photoURL: firebaseUser.photoURL,
+    name:
+      profile?.name
+      || firebaseUser.displayName?.trim()
+      || firebaseUser.email?.split('@')[0]
+      || 'Jogador',
+    photoURL: profile ? profile.photoURL : accountPhotoURL,
+    accountPhotoURL,
   };
 }
 

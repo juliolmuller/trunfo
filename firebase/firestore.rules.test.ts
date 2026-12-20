@@ -26,6 +26,7 @@ const OWNER = 'owner';
 const ALICE = 'alice';
 const BOB = 'bob';
 const joinedAt = Timestamp.fromDate(new Date('2026-12-15T20:00:00Z'));
+const AVATAR = 'https://api.dicebear.com/10.x';
 
 let env: RulesTestEnvironment;
 
@@ -574,6 +575,33 @@ describe('matches', () => {
       );
     });
 
+    it('accepts a generated avatar', async () => {
+      await assertSucceeds(
+        updateDoc(
+          doc(db(BOB), 'matches/m1'),
+          bobJoining({ photoURL: `${AVATAR}/thumbs/svg?seed=bob123` }),
+        ),
+      );
+    });
+
+    it('does not accept a generated avatar in a style the app does not offer', async () => {
+      await assertFails(
+        updateDoc(
+          doc(db(BOB), 'matches/m1'),
+          bobJoining({ photoURL: `${AVATAR}/avataaars/svg?seed=bob123` }),
+        ),
+      );
+    });
+
+    it('does not accept a generated avatar with other options', async () => {
+      await assertFails(
+        updateDoc(
+          doc(db(BOB), 'matches/m1'),
+          bobJoining({ photoURL: `${AVATAR}/thumbs/svg?seed=bob&backgroundColor=000` }),
+        ),
+      );
+    });
+
     it('does not accept a photo from any other host', async () => {
       await assertFails(
         updateDoc(
@@ -1041,6 +1069,69 @@ describe('matches', () => {
           offeredTo: null,
           offeredToName: null,
         }),
+      );
+    });
+  });
+
+  describe('own profile', () => {
+    beforeEach(async () => {
+      await seed('bidding');
+    });
+
+    it('lets a user player change their own name and photo', async () => {
+      await assertSucceeds(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: `${AVATAR}/lorelei/svg?seed=abc`,
+        }),
+      );
+    });
+
+    it('lets a user player who left change their own name', async () => {
+      await updateMatch({ activePlayerIds: ['g2'] });
+      await assertSucceeds(
+        updateDoc(doc(db(ALICE), 'matches/m1'), { [`players.${ALICE}.name`]: 'Alice M.' }),
+      );
+    });
+
+    it('does not let a user player change anything else on their record', async () => {
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.startingScore`]: 50,
+        }),
+      );
+    });
+
+    it('does not let a user player change someone else', async () => {
+      await assertFails(updateDoc(doc(db(ALICE), 'matches/m1'), { 'players.g2.name': 'Zé' }));
+    });
+
+    it('does not let a user player change the match with it', async () => {
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          name: 'Ano Novo',
+        }),
+      );
+    });
+
+    it('does not accept a photo from any other host', async () => {
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.photoURL`]: 'https://tracker.example/pixel.png',
+        }),
+      );
+    });
+
+    it('does not let a user without a record add one this way', async () => {
+      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), { [`players.${BOB}.name`]: 'Bob' }));
+    });
+
+    it('does not change a closed match', async () => {
+      await updateMatch({ status: 'closed' });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1'), { [`players.${ALICE}.name`]: 'Alice M.' }),
       );
     });
   });
@@ -1889,5 +1980,58 @@ describe('hands', () => {
         updateDoc(doc(db(), 'matches/m1/hands/h0'), { [`entries.${ALICE}.tricksWon`]: 2 }),
       );
     });
+  });
+});
+
+describe('users', () => {
+  const profile = (overrides: Record<string, unknown> = {}) => ({
+    name: 'Alice',
+    photoURL: `${AVATAR}/thumbs/svg?seed=abc`,
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  });
+
+  it('lets a user save and read their own profile', async () => {
+    await assertSucceeds(setDoc(doc(db(ALICE), `users/${ALICE}`), profile()));
+    await assertSucceeds(getDoc(doc(db(ALICE), `users/${ALICE}`)));
+  });
+
+  it('accepts a profile without a photo', async () => {
+    await assertSucceeds(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ photoURL: null })));
+  });
+
+  it('does not let anyone else read or write it', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), `users/${ALICE}`), profile({ updatedAt: joinedAt }));
+    });
+    await assertFails(getDoc(doc(db(BOB), `users/${ALICE}`)));
+    await assertFails(getDoc(doc(db(), `users/${ALICE}`)));
+    await assertFails(setDoc(doc(db(BOB), `users/${ALICE}`), profile()));
+  });
+
+  it('does not accept an empty name or one longer than 40 characters', async () => {
+    await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ name: '' })));
+    await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ name: 'A'.repeat(41) })));
+  });
+
+  it('does not accept a photo from any other host', async () => {
+    await assertFails(
+      setDoc(
+        doc(db(ALICE), `users/${ALICE}`),
+        profile({ photoURL: 'https://tracker.example/pixel.png' }),
+      ),
+    );
+  });
+
+  it('does not accept other fields or a client time', async () => {
+    await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ email: 'a@b.c' })));
+    await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ updatedAt: joinedAt })));
+  });
+
+  it('does not let a user delete it', async () => {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), `users/${ALICE}`), profile({ updatedAt: joinedAt }));
+    });
+    await assertFails(deleteDoc(doc(db(ALICE), `users/${ALICE}`)));
   });
 });

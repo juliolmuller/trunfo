@@ -1,6 +1,7 @@
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
 import Logout from '@mui/icons-material/Logout';
+import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SettingsBrightnessOutlined from '@mui/icons-material/SettingsBrightnessOutlined';
 import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
@@ -18,6 +19,7 @@ import { useAuth } from '~/data/hooks';
 
 import { useFeedback } from '../components/Feedback';
 import { t } from '../i18n/t';
+import { ProfileDialog } from './ProfileDialog';
 
 type Mode = 'dark' | 'light' | 'system';
 
@@ -59,6 +61,7 @@ export function AccountMenu(): ReactNode {
   const signIn = useSignIn();
   const { notify } = useFeedback();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
 
   const close = (): void => setAnchor(null);
 
@@ -105,6 +108,20 @@ export function AccountMenu(): ReactNode {
             {user.name}
           </ListSubheader>
         )}
+        {user && (
+          <MenuItem
+            onClick={() => {
+              close();
+              setEditingProfile(true);
+            }}
+          >
+            <ListItemIcon>
+              <ManageAccountsOutlined fontSize="small" />
+            </ListItemIcon>
+            {t('profile.edit')}
+          </MenuItem>
+        )}
+        {user && <Divider />}
         <ListSubheader sx={{ lineHeight: 2.5, bgcolor: 'transparent' }}>
           {t('theme.label')}
         </ListSubheader>
@@ -139,6 +156,9 @@ export function AccountMenu(): ReactNode {
           </MenuItem>
         )}
       </Menu>
+      {user && (
+        <ProfileDialog open={editingProfile} user={user} onClose={() => setEditingProfile(false)} />
+      )}
     </>
   );
 }

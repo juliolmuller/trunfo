@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchFromDoc, storedPhotoURL } from './converters';
+import { matchFromDoc, profileFromDoc, storedPhotoURL } from './converters';
 
 const GOOGLE_PHOTO = 'https://lh3.googleusercontent.com/a/photo';
 
@@ -44,6 +44,35 @@ describe('storedPhotoURL', () => {
 
   it('drops a photo from another host', () => {
     expect(storedPhotoURL('https://tracker.example/pixel.png')).toBeNull();
+  });
+
+  it('keeps a generated avatar', () => {
+    const url = 'https://api.dicebear.com/10.x/thumbs/svg?seed=abc';
+
+    expect(storedPhotoURL(url)).toBe(url);
+  });
+});
+
+describe('profileFromDoc', () => {
+  it('reads the name and photo', () => {
+    expect(profileFromDoc({ name: ' Ana ', photoURL: GOOGLE_PHOTO })).toEqual({
+      name: 'Ana',
+      photoURL: GOOGLE_PHOTO,
+    });
+  });
+
+  it('drops a photo from another host', () => {
+    expect(profileFromDoc({ name: 'Ana', photoURL: 'https://tracker.example/a.png' })).toEqual({
+      name: 'Ana',
+      photoURL: null,
+    });
+  });
+
+  describe('without a usable name', () => {
+    it('returns null', () => {
+      expect(profileFromDoc(undefined)).toBeNull();
+      expect(profileFromDoc({ name: '  ', photoURL: null })).toBeNull();
+    });
   });
 });
 

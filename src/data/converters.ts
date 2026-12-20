@@ -1,5 +1,6 @@
 import { type DocumentData, Timestamp } from 'firebase/firestore';
 
+import { isAllowedPhotoURL, profileName } from '~/domain/profile';
 import { defaultSettings, isValidZeroBidPoints } from '~/domain/settings';
 import {
   BidSumRule,
@@ -10,6 +11,7 @@ import {
   type MatchPlayer,
   type MatchSettings,
   MatchStatus,
+  type Profile,
 } from '~/domain/types';
 
 /**
@@ -21,7 +23,8 @@ import {
  * matches/{matchId}/hands/{handId}: index, cardsPerHand, leadPlayer,
  * playerTurn, players, entries: { [playerId]: { bid, tricksWon } }, bidSum,
  * createdAt, closedAt. `bidSum` is kept for the security rules only; the app
- * adds up the bids from `entries`.
+ * adds up the bids from `entries`. users/{userId}: name, photoURL, updatedAt,
+ * the user's public profile.
  */
 
 function toDate(value: unknown): Date | null {
@@ -55,18 +58,13 @@ function toSettings(value: unknown): MatchSettings {
 }
 
 /**
- * Google's profile photo host, the only one the security rules accept, so a
- * public scoreboard never makes its viewers load an image from elsewhere.
- */
-const PHOTO_URL = /^https:\/\/[a-z0-9-]+\.googleusercontent\.com\/.+$/;
-
-/**
- * The user's profile photo, if it comes from Google's photo host. Applied when
- * a player is written and again when one is read, so the app never loads a
- * photo from another host, whatever a stored record holds.
+ * The user's photo, if it is one the security rules accept: from Google's
+ * profile photo host or a generated avatar (isAllowedPhotoURL). Applied when a
+ * player or profile is written and again when one is read, so the app never
+ * loads a photo from another host, whatever a stored record holds.
  */
 export function storedPhotoURL(photoURL: null | string): null | string {
-  return photoURL && photoURL.length <= 2048 && PHOTO_URL.test(photoURL) ? photoURL : null;
+  return photoURL && isAllowedPhotoURL(photoURL) ? photoURL : null;
 }
 
 function toPlayer(id: string, value: DocumentData, active: boolean): MatchPlayer {
@@ -171,5 +169,22 @@ export function playerToDoc(
     startingScore: player.startingScore,
     lateJoiner: player.lateJoiner,
     joinedAt,
+  };
+}
+
+/**
+ * A stored profile (users/{userId}: name, photoURL, updatedAt), or `null` when
+ * it is missing or its name is unusable, so the account's own name is shown.
+ */
+export function profileFromDoc(data: DocumentData | undefined): null | Profile {
+  const name = typeof data?.name === 'string' ? profileName(data.name) : '';
+
+  if (!name) {
+    return null;
+  }
+
+  return {
+    name,
+    photoURL: typeof data?.photoURL === 'string' ? storedPhotoURL(data.photoURL) : null,
   };
 }

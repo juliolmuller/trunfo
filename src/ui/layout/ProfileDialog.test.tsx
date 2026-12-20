@@ -1,0 +1,105 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { saveProfile } from '~/data/profile';
+import { type User } from '~/domain/types';
+import { renderWithTheme } from '~/test/render';
+
+import { FeedbackProvider } from '../components/Feedback';
+import { ProfileDialog } from './ProfileDialog';
+
+vi.mock('~/data/profile', () => ({ saveProfile: vi.fn() }));
+
+const GOOGLE_PHOTO = 'https://lh3.googleusercontent.com/a/ana';
+const GENERATED = 'https://api.dicebear.com/10.x/lorelei/svg?seed=ana42';
+
+function buildUser(overrides: Partial<User> = {}): User {
+  return {
+    id: 'u1',
+    name: 'Ana',
+    photoURL: GOOGLE_PHOTO,
+    accountPhotoURL: GOOGLE_PHOTO,
+    ...overrides,
+  };
+}
+
+function renderDialog(user = buildUser(), onClose = vi.fn()) {
+  renderWithTheme(
+    <FeedbackProvider>
+      <ProfileDialog open user={user} onClose={onClose} />
+    </FeedbackProvider>,
+  );
+
+  return { onClose };
+}
+
+describe('ProfileDialog', () => {
+  beforeEach(() => {
+    vi.mocked(saveProfile).mockReset().mockResolvedValue();
+  });
+
+  it('starts from the current name and photo', () => {
+    renderDialog();
+
+    expect(screen.getByRole('textbox', { name: 'Nome' })).toHaveValue('Ana');
+    expect(screen.getByRole('radio', { name: 'Foto da conta' })).toBeChecked();
+  });
+
+  it('saves a new name and a generated avatar, then closes', async () => {
+    const { onClose } = renderDialog();
+    const name = screen.getByRole('textbox', { name: 'Nome' });
+
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Aninha');
+    await userEvent.click(screen.getByRole('radio', { name: 'Avatar 1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(saveProfile).toHaveBeenCalledWith('u1', {
+      name: 'Aninha',
+      photoURL: expect.stringMatching(/^https:\/\/api\.dicebear\.com\/10\.x\/thumbs\/svg\?seed=/),
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('saves no photo', async () => {
+    renderDialog();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Sem foto' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(saveProfile).toHaveBeenCalledWith('u1', { name: 'Ana', photoURL: null });
+  });
+
+  describe('with a generated avatar', () => {
+    it('offers it first, in its style, selected', () => {
+      renderDialog(buildUser({ photoURL: GENERATED }));
+
+      expect(screen.getByRole('button', { name: 'Retratos' })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+      expect(screen.getByRole('radio', { name: 'Avatar 1' })).toBeChecked();
+    });
+  });
+
+  describe('without an account photo', () => {
+    it('does not offer it', () => {
+      renderDialog(buildUser({ photoURL: null, accountPhotoURL: null }));
+
+      expect(screen.queryByRole('radio', { name: 'Foto da conta' })).not.toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Sem foto' })).toBeChecked();
+    });
+  });
+
+  describe('with a blank name', () => {
+    it('does not save', async () => {
+      renderDialog();
+
+      await userEvent.clear(screen.getByRole('textbox', { name: 'Nome' }));
+
+      expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled();
+      expect(screen.getByText('Escreva um nome.')).toBeInTheDocument();
+    });
+  });
+});
