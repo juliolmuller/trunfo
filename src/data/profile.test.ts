@@ -2,7 +2,7 @@ import type * as firestore from 'firebase/firestore';
 import { type DocumentData } from 'firebase/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { saveProfile } from './profile';
+import { ProfileNotInMatchesError, saveProfile } from './profile';
 
 /**
  * Just enough of Firestore for `saveProfile`: a store of documents by path, a
@@ -38,14 +38,20 @@ vi.mock('firebase/firestore', async (importOriginal) => {
           )
           .map(([docPath, data]) => ({ ref: { path: docPath }, data: () => data })),
       }),
-    updateDoc: (ref: { path: string }, changes: DocumentData) => {
-      if (store.get(ref.path)?.locked) {
-        return Promise.reject(new Error('permission-denied'));
-      }
+    runTransaction: async (
+      _db: unknown,
+      run: (transaction: unknown) => Promise<void>,
+    ): Promise<void> => {
+      await run({
+        get: (ref: { path: string }) => Promise.resolve({ data: () => store.get(ref.path) }),
+        update: (ref: { path: string }, changes: DocumentData) => {
+          if (store.get(ref.path)?.locked) {
+            throw new Error('permission-denied');
+          }
 
-      writes.push({ path: ref.path, changes });
-
-      return Promise.resolve();
+          writes.push({ path: ref.path, changes });
+        },
+      });
     },
   };
 });
@@ -112,13 +118,30 @@ describe('saveProfile', () => {
   });
 
   describe('when one match refuses the write', () => {
-    it('still updates the others', async () => {
+    it('still updates the others, then says how many failed', async () => {
       store.set('matches/m1', match('bidding', anaPlayer, { locked: true }));
       store.set('matches/m2', match('awaiting', anaPlayer));
 
-      await saveProfile('u1', { name: 'Aninha', photoURL: null });
+      const saving = saveProfile('u1', { name: 'Aninha', photoURL: null });
 
+      await expect(saving).rejects.toThrow(ProfileNotInMatchesError);
+      await expect(saving).rejects.toMatchObject({ failedMatches: 1 });
       expect(writes.map((write) => write.path)).toEqual(['matches/m2']);
+    });
+  });
+
+  describe('when a newer save overtook it', () => {
+    it('leaves the matches to the newer profile', async () => {
+      store.set('matches/m1', match('bidding', anaPlayer));
+
+      const setDoc = (await import('firebase/firestore')).setDoc;
+      const saving = saveProfile('u1', { name: 'Aninha', photoURL: null });
+
+      // The newer save lands after this one stored its profile.
+      await setDoc({ path: 'users/u1' } as never, { name: 'Ana Maria', photoURL: null });
+      await saving;
+
+      expect(writes).toEqual([]);
     });
   });
 });

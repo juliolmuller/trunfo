@@ -2,14 +2,22 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { saveProfile } from '~/data/profile';
+import { ProfileNotInMatchesError, saveProfile } from '~/data/profile';
 import { type User } from '~/domain/types';
 import { renderWithTheme } from '~/test/render';
 
 import { FeedbackProvider } from '../components/Feedback';
 import { ProfileDialog } from './ProfileDialog';
 
-vi.mock('~/data/profile', () => ({ saveProfile: vi.fn() }));
+vi.mock('~/data/profile', async () => {
+  class ProfileNotInMatchesError extends Error {
+    public constructor(public readonly failedMatches: number) {
+      super('not in matches');
+    }
+  }
+
+  return { saveProfile: vi.fn(), ProfileNotInMatchesError };
+});
 
 const GOOGLE_PHOTO = 'https://lh3.googleusercontent.com/a/ana';
 const GENERATED = 'https://api.dicebear.com/10.x/lorelei/svg?seed=ana42';
@@ -69,6 +77,22 @@ describe('ProfileDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     expect(saveProfile).toHaveBeenCalledWith('u1', { name: 'Ana', photoURL: null });
+  });
+
+  describe('when some open matches were not updated', () => {
+    it('says so and stays open to save again', async () => {
+      vi.mocked(saveProfile).mockRejectedValue(new ProfileNotInMatchesError(2));
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+      const { onClose } = renderDialog();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+      expect(
+        await screen.findByText(/Perfil salvo, mas 2 partidas em andamento ainda mostram/),
+      ).toBeInTheDocument();
+      expect(onClose).not.toHaveBeenCalled();
+    });
   });
 
   describe('with a generated avatar', () => {

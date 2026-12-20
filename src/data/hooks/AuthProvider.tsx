@@ -28,8 +28,11 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
 
   useEffect(() => onAuthStateChanged(auth, setFirebaseUser), []);
 
-  // The public profile replaces the account's name and photo once it loads.
-  // Until then, or if it can't be read, the account's own are shown.
+  // The public profile replaces the account's name and photo. The user stays
+  // `undefined`, still loading, until it is read, so nothing written in the
+  // meantime (joining or creating a match) publishes the account's name and
+  // photo over a profile the user chose. If it can't be read, the account's
+  // own are used, as before profiles existed.
   useEffect(() => {
     if (!userId) {
       return undefined;
@@ -38,7 +41,10 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
     return subscribeProfile(
       userId,
       (profile) => setProfileState({ userId, profile }),
-      (error) => console.error('[auth] profile subscription failed', error),
+      (error) => {
+        console.error('[auth] profile subscription failed', error);
+        setProfileState({ userId, profile: null });
+      },
     );
   }, [userId]);
 
@@ -47,9 +53,11 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
       return firebaseUser;
     }
 
-    const profile = profileState?.userId === firebaseUser.uid ? profileState.profile : null;
+    if (profileState?.userId !== firebaseUser.uid) {
+      return undefined;
+    }
 
-    return toUser(firebaseUser, profile);
+    return toUser(firebaseUser, profileState.profile);
   }, [firebaseUser, profileState]);
 
   const value = useMemo(() => ({ user }), [user]);

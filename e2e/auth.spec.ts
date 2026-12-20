@@ -35,12 +35,23 @@ test('a player changes their public name and avatar, and the open match shows th
 
   await name.fill('Aninha');
   await dialog.getByRole('button', { name: 'Pixel' }).click();
-  await dialog.getByRole('radio', { name: 'Avatar 3' }).click();
-  await expect(dialog.getByRole('radio', { name: 'Avatar 3' })).toBeChecked();
+
+  const chosen = dialog.getByRole('radio', { name: 'Avatar 3' });
+
+  await chosen.click();
+  await expect(chosen).toBeChecked();
+
+  const avatar = await chosen.locator('img').getAttribute('src');
+
+  expect(avatar).toMatch(/^https:\/\/api\.dicebear\.com\/10\.x\/pixel-art\/svg\?seed=/);
   await dialog.getByRole('button', { name: 'Salvar' }).click();
 
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('listitem').filter({ hasText: 'Aninha' })).toBeVisible();
+
+  const row = page.getByRole('listitem').filter({ hasText: 'Aninha' });
+
+  await expect(row).toBeVisible();
+  await expect(row.locator(`img[src="${avatar}"]`)).toHaveCount(1);
 
   await page.getByRole('button', { name: 'Sua conta' }).click();
   await expect(page.getByRole('menu').getByText('Aninha')).toBeVisible();
@@ -56,4 +67,8 @@ test('a player changes their public name and avatar, and the open match shows th
     'true',
   );
   await expect(dialog.getByRole('radio', { name: 'Avatar 1' })).toBeChecked();
+  await expect(dialog.getByRole('radio', { name: 'Avatar 1' }).locator('img')).toHaveAttribute(
+    'src',
+    avatar ?? '',
+  );
 });

@@ -12,9 +12,9 @@ import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-import { saveProfile } from '~/data/profile';
+import { ProfileNotInMatchesError, saveProfile } from '~/data/profile';
 import {
   AVATAR_STYLES,
   avatarSeed,
@@ -27,7 +27,7 @@ import { MAX_NAME_LENGTH } from '~/domain/settings';
 import { type User } from '~/domain/types';
 
 import { useAction } from '../components/useAction';
-import { type MessageKey, t } from '../i18n/t';
+import { type MessageKey, t, tp } from '../i18n/t';
 
 /**
  * How many generated avatars are offered at a time.
@@ -126,11 +126,26 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
   const nameValid = isValidProfileName(name);
   const shownName = name.trim() || user.name;
 
+  // A save finishing after this form was closed, maybe while a new one is
+  // open, must not close that one.
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
   const save = (): void => {
     run(() => saveProfile(user.id, { name, photoURL }), {
       success: t('profile.saved'),
-      error: t('profile.saveError'),
-    }).then((ok) => ok && onClose());
+      error: (error) =>
+        error instanceof ProfileNotInMatchesError
+          ? tp('profile.matchesError', error.failedMatches)
+          : t('profile.saveError'),
+    }).then((ok) => ok && mounted.current && onClose());
   };
 
   return (

@@ -60,6 +60,10 @@ export const ptBR = {
   'profile.shuffle': 'Gerar outros',
   'profile.saved': 'Perfil salvo.',
   'profile.saveError': 'Não deu para salvar o perfil. Tente de novo.',
+  'profile.matchesError_one':
+    'Perfil salvo, mas {count} partida em andamento ainda mostra o anterior. Salve de novo para tentar outra vez.',
+  'profile.matchesError_other':
+    'Perfil salvo, mas {count} partidas em andamento ainda mostram o anterior. Salve de novo para tentar outra vez.',
   'profile.note':
     'A mudança aparece também nas partidas em andamento. Partidas encerradas ficam como foram jogadas.',
 
