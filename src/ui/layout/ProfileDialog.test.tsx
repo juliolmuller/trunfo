@@ -11,7 +11,7 @@ import { ProfileDialog } from './ProfileDialog';
 
 vi.mock('~/data/profile', async () => {
   class ProfileNotInMatchesError extends Error {
-    public constructor(public readonly failedMatches: number) {
+    public constructor(public readonly failedMatches: null | number) {
       super('not in matches');
     }
   }

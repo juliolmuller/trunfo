@@ -1,8 +1,8 @@
 import type * as firestore from 'firebase/firestore';
 import { type DocumentData } from 'firebase/firestore';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ProfileNotInMatchesError, saveProfile } from './profile';
+import { ProfileNotInMatchesError, saveProfile, subscribeProfile } from './profile';
 
 /**
  * Just enough of Firestore for `saveProfile`: a store of documents by path, a
@@ -11,6 +11,14 @@ import { ProfileNotInMatchesError, saveProfile } from './profile';
 const store = new Map<string, DocumentData>();
 const writes: Array<{ changes: DocumentData; path: string }> = [];
 const NOW = { sentinel: 'serverTimestamp' };
+let failListing = false;
+
+type SnapshotListener = (snapshot: {
+  data: () => DocumentData | undefined;
+  metadata: { fromCache: boolean };
+}) => void;
+
+let snapshotListener: SnapshotListener = () => undefined;
 
 vi.mock('./firebase', () => ({ db: {} }));
 
@@ -29,15 +37,22 @@ vi.mock('firebase/firestore', async (importOriginal) => {
 
       return Promise.resolve();
     },
+    onSnapshot: (_ref: unknown, _options: unknown, listener: SnapshotListener) => {
+      snapshotListener = listener;
+
+      return () => undefined;
+    },
     getDocs: ({ path, member }: { member: string; path: string }) =>
-      Promise.resolve({
-        docs: [...store.entries()]
-          .filter(
-            ([docPath, data]) =>
-              docPath.startsWith(`${path}/`) && (data.memberIds as string[]).includes(member),
-          )
-          .map(([docPath, data]) => ({ ref: { path: docPath }, data: () => data })),
-      }),
+      failListing
+        ? Promise.reject(new Error('unavailable'))
+        : Promise.resolve({
+            docs: [...store.entries()]
+              .filter(
+                ([docPath, data]) =>
+                  docPath.startsWith(`${path}/`) && (data.memberIds as string[]).includes(member),
+              )
+              .map(([docPath, data]) => ({ ref: { path: docPath }, data: () => data })),
+          }),
     runTransaction: async (
       _db: unknown,
       run: (transaction: unknown) => Promise<void>,
@@ -77,6 +92,7 @@ describe('saveProfile', () => {
   beforeEach(() => {
     store.clear();
     writes.length = 0;
+    failListing = false;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
@@ -130,6 +146,17 @@ describe('saveProfile', () => {
     });
   });
 
+  describe('when the matches cannot be listed', () => {
+    it('keeps the saved profile and says the matches were not updated', async () => {
+      failListing = true;
+
+      const saving = saveProfile('u1', { name: 'Aninha', photoURL: null });
+
+      await expect(saving).rejects.toMatchObject({ failedMatches: null });
+      expect(store.get('users/u1')?.name).toBe('Aninha');
+    });
+  });
+
   describe('when a newer save overtook it', () => {
     it('leaves the matches to the newer profile', async () => {
       store.set('matches/m1', match('bidding', anaPlayer));
@@ -142,6 +169,58 @@ describe('saveProfile', () => {
       await saving;
 
       expect(writes).toEqual([]);
+    });
+  });
+});
+
+describe('subscribeProfile', () => {
+  const cached = { data: () => ({ name: 'Old', photoURL: null }), metadata: { fromCache: true } };
+  const fresh = { data: () => ({ name: 'New', photoURL: null }), metadata: { fromCache: false } };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  describe('when online', () => {
+    it('holds a cached profile back until the server answers', () => {
+      const onNext = vi.fn();
+
+      subscribeProfile('u1', onNext, vi.fn());
+      snapshotListener(cached);
+
+      expect(onNext).not.toHaveBeenCalled();
+
+      snapshotListener(fresh);
+
+      expect(onNext).toHaveBeenCalledTimes(1);
+      expect(onNext).toHaveBeenCalledWith({ name: 'New', photoURL: null });
+    });
+
+    it('uses the cached profile if the server does not answer in time', () => {
+      const onNext = vi.fn();
+
+      subscribeProfile('u1', onNext, vi.fn());
+      snapshotListener(cached);
+      vi.advanceTimersByTime(5000);
+
+      expect(onNext).toHaveBeenCalledWith({ name: 'Old', photoURL: null });
+    });
+  });
+
+  describe('when offline', () => {
+    it('uses the cached profile right away', () => {
+      const onNext = vi.fn();
+
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      subscribeProfile('u1', onNext, vi.fn());
+      snapshotListener(cached);
+
+      expect(onNext).toHaveBeenCalledWith({ name: 'Old', photoURL: null });
     });
   });
 });

@@ -23,18 +23,49 @@ type Unsubscribe = () => void;
 const profileRef = (userId: string) => doc(db, 'users', userId);
 
 /**
- * The user's public profile, `null` while they have not set one.
+ * How long a profile from the device's cache waits for the server's answer
+ * before it is used anyway, as on a connection that is up but not answering.
+ */
+const CACHE_GRACE_MS = 5000;
+
+/**
+ * The user's public profile, `null` while they have not set one. Online, a copy
+ * from the device's cache is held back until the server answers, or for
+ * `CACHE_GRACE_MS`, since a profile saved on another device may have replaced
+ * it. Offline, the cache is all there is.
  */
 export function subscribeProfile(
   userId: string,
   onNext: (profile: null | Profile) => void,
   onError: (error: FirestoreError) => void,
 ): Unsubscribe {
-  return onSnapshot(
+  let fromServer = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  const unsubscribe = onSnapshot(
     profileRef(userId),
-    (snapshot) => onNext(profileFromDoc(snapshot.data())),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      const profile = profileFromDoc(snapshot.data());
+
+      if (!snapshot.metadata.fromCache) {
+        fromServer = true;
+        clearTimeout(timer);
+        onNext(profile);
+      } else if (fromServer || !navigator.onLine) {
+        onNext(profile);
+      } else {
+        clearTimeout(timer);
+        timer = setTimeout(() => onNext(profile), CACHE_GRACE_MS);
+      }
+    },
     onError,
   );
+
+  return () => {
+    clearTimeout(timer);
+    unsubscribe();
+  };
 }
 
 /**
@@ -42,8 +73,11 @@ export function subscribeProfile(
  * previous name or photo. Saving again retries them.
  */
 export class ProfileNotInMatchesError extends Error {
-  public constructor(public readonly failedMatches: number) {
-    super(`The profile could not be shown in ${failedMatches} open match(es).`);
+  /**
+   * `null` when the user's matches couldn't even be listed.
+   */
+  public constructor(public readonly failedMatches: null | number) {
+    super(`The profile could not be shown in ${failedMatches ?? 'some'} open match(es).`);
     this.name = 'ProfileNotInMatchesError';
   }
 }
@@ -60,9 +94,16 @@ export async function saveProfile(userId: string, profile: Profile): Promise<voi
 
   await setDoc(profileRef(userId), { ...stored, updatedAt: serverTimestamp() });
 
-  const failed = await updateOpenMatches(userId, stored);
+  let failed: null | number;
 
-  if (failed > 0) {
+  try {
+    failed = await updateOpenMatches(userId, stored);
+  } catch (error) {
+    console.error('[profile] could not list the matches to update', error);
+    failed = null;
+  }
+
+  if (failed !== 0) {
     throw new ProfileNotInMatchesError(failed);
   }
 }

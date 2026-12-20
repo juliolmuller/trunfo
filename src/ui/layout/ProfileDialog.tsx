@@ -143,7 +143,9 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
       success: t('profile.saved'),
       error: (error) =>
         error instanceof ProfileNotInMatchesError
-          ? tp('profile.matchesError', error.failedMatches)
+          ? error.failedMatches === null
+            ? t('profile.matchesError')
+            : tp('profile.matchesError', error.failedMatches)
           : t('profile.saveError'),
     }).then((ok) => ok && mounted.current && onClose());
   };

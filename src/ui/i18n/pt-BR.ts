@@ -62,6 +62,8 @@ export const ptBR = {
   'profile.saveError': 'Não deu para salvar o perfil. Tente de novo.',
   'profile.matchesError_one':
     'Perfil salvo, mas {count} partida em andamento ainda mostra o anterior. Salve de novo para tentar outra vez.',
+  'profile.matchesError':
+    'Perfil salvo, mas não deu para atualizar as partidas em andamento. Salve de novo para tentar outra vez.',
   'profile.matchesError_other':
     'Perfil salvo, mas {count} partidas em andamento ainda mostram o anterior. Salve de novo para tentar outra vez.',
   'profile.note':

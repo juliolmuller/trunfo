@@ -326,6 +326,20 @@ describe('player operations', () => {
       expect(storedMatch().memberIds).toContain('u9');
     });
 
+    it('shows the profile stored when they join, even one saved after the user was read', async () => {
+      store.set('users/u9', {
+        name: 'Aninha',
+        photoURL: 'https://api.dicebear.com/10.x/thumbs/svg?seed=abc',
+      });
+
+      await joinMatch(buildMatch({ id: 'match-1' }), user);
+
+      expect(storedMatch().players.u9.name).toBe('Aninha');
+      expect(storedMatch().players.u9.photoURL).toBe(
+        'https://api.dicebear.com/10.x/thumbs/svg?seed=abc',
+      );
+    });
+
     it('changes nothing when the user already joined', async () => {
       await joinMatch(buildMatch({ id: 'match-1' }), user);
       await joinMatch(buildMatch({ id: 'match-1' }), user);

@@ -50,10 +50,17 @@ import {
   type MatchSettings,
   MatchStatus,
   type OwnershipOffer,
+  type Profile,
   type User,
 } from '~/domain/types';
 
-import { handFromDoc, matchFromDoc, playerToDoc, storedPhotoURL } from './converters';
+import {
+  handFromDoc,
+  matchFromDoc,
+  playerToDoc,
+  profileFromDoc,
+  storedPhotoURL,
+} from './converters';
 import { db } from './firebase';
 
 /**
@@ -230,13 +237,19 @@ export class MatchFullError extends Error {
  */
 async function addPlayerInTransaction(
   matchId: string,
-  build: (seat: number, match: Match) => DocumentData,
+  build: (seat: number, match: Match, profile: null | Profile) => DocumentData,
   playerId: string,
   memberId?: string,
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(matchId));
     const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
+    // A user joining shows their profile as stored now, read in the same
+    // transaction, so a profile saved meanwhile can't be missed: the save
+    // either sees this match in their list or this join sees the new profile.
+    const profile = memberId
+      ? profileFromDoc((await transaction.get(doc(db, 'users', memberId))).data())
+      : null;
 
     const existing = match.players.find((player) => player.id === playerId);
 
@@ -266,7 +279,7 @@ async function addPlayerInTransaction(
 
     const seat = match.lastSeat + 1;
     const changes: DocumentData = {
-      [`players.${playerId}`]: build(seat, match),
+      [`players.${playerId}`]: build(seat, match, profile),
       activePlayerIds: arrayUnion(playerId),
       lastSeat: seat,
     };
@@ -289,7 +302,12 @@ async function addPlayerInTransaction(
 export async function joinMatch(match: Match, user: User): Promise<void> {
   await addPlayerInTransaction(
     match.id,
-    (seat, current) => userPlayerDoc(user, seat, isLateJoin(current.handsPlayed)),
+    (seat, current, profile) =>
+      userPlayerDoc(
+        profile ? { ...user, ...profile } : user,
+        seat,
+        isLateJoin(current.handsPlayed),
+      ),
     user.id,
     user.id,
   );
