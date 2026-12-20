@@ -33,6 +33,7 @@ vi.mock('~/data/matches', () => ({
 }));
 
 vi.mock('~/data/auth', () => ({ signInWithGoogle: vi.fn(), signOut: vi.fn() }));
+vi.mock('~/data/profile', () => ({ saveProfile: vi.fn() }));
 
 const OFFERED = buildMatch({
   offer: { id: 'o1', madeAt: new Date(0), name: 'Bruno Lima', userId: 'u2' },

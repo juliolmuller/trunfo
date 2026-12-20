@@ -39,6 +39,36 @@ export const ptBR = {
   'auth.signInError': 'Não deu para entrar agora. Tente de novo.',
   'auth.popupClosed': 'A janela de login foi fechada antes de terminar.',
 
+  // Profile
+  'profile.edit': 'Editar perfil',
+  'profile.title': 'Seu perfil',
+  'profile.body': 'É assim que você aparece para todos nas partidas.',
+  'profile.name': 'Nome',
+  'profile.nameRequired': 'Escreva um nome.',
+  'profile.photo': 'Foto',
+  'profile.photo.account': 'Foto da conta',
+  'profile.photo.none': 'Sem foto',
+  'profile.photo.generated': 'Avatar gerado',
+  'profile.style': 'Estilo do avatar',
+  'profile.style.thumbs': 'Carinhas',
+  'profile.style.lorelei': 'Retratos',
+  'profile.style.notionists': 'Rabiscos',
+  'profile.style.open-peeps': 'Pessoas',
+  'profile.style.pixel-art': 'Pixel',
+  'profile.style.shapes': 'Formas',
+  'profile.avatar': 'Avatar {number}',
+  'profile.shuffle': 'Gerar outros',
+  'profile.saved': 'Perfil salvo.',
+  'profile.saveError': 'Não deu para salvar o perfil. Tente de novo.',
+  'profile.matchesError_one':
+    'Perfil salvo, mas {count} partida em andamento ainda mostra o anterior. Salve de novo para tentar outra vez.',
+  'profile.matchesError':
+    'Perfil salvo, mas não deu para atualizar as partidas em andamento. Salve de novo para tentar outra vez.',
+  'profile.matchesError_other':
+    'Perfil salvo, mas {count} partidas em andamento ainda mostram o anterior. Salve de novo para tentar outra vez.',
+  'profile.note':
+    'A mudança aparece também nas partidas em andamento. Partidas encerradas ficam como foram jogadas.',
+
   // Home
   'home.hero.title': 'Chega de placar no papel.',
   'home.hero.body':

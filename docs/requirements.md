@@ -16,6 +16,7 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 | ------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | Anyone with the match URL, signed in or not | View the scoreboard, the hand history and the match events (read-only).                    |
 | Any signed-in user                          | Create a match, and join a match while it is accepting players.                            |
+| Any signed-in user, on their own account    | Set the name and photo they show in matches ([D18](./decisions.md#d18-users-edit-their-public-profile)). |
 | A user player in the match                  | Place their own bid when it is their turn, and report their own tricks won during scoring. |
 | The match owner                             | Everything listed under [Owner permissions](#owner-permissions).                           |
 
@@ -62,6 +63,8 @@ A player in a match (`MatchPlayer`) is one of two kinds (`kind`):
 
 The owner can record values for any player, of either kind.
 
+A `user` player shows the name and photo of their profile when they join. The photo is their account's, none, or a generated avatar. Changing the profile also changes their record in the matches they are in that are not closed; closed matches keep the name and photo they were played with ([D18](./decisions.md#d18-users-edit-their-public-profile)).
+
 ## Match status
 
 A match is always in one of these states (`MatchStatus`). The owner moves the match from one state to the next.
@@ -97,7 +100,7 @@ The owner can set any status by hand. The rules below say what the app checks wh
 - The owner can add `guest` players in any status before `CLOSED`. A `user` player always joins by themselves, so no one is put in a match without agreeing ([D14](./decisions.md#d14-users-join-matches-by-themselves)). A player added or joining after the first hand is a late joiner. They start with `0` points, and the owner can then set the starting score the players agreed on ([D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).
 - Between hands, the owner can move the match back to `PLAYERS_JOINING` to change the players: users can join by themselves again, and the owner can add, bring back and reorder players. When the players are set, the owner resumes the match, which goes back to `AWAITING`.
 - Only the owner removes a player, and only between hands, never while a hand is dealt. A removed player becomes inactive: they don't count toward the 20 at the table or the cards per hand. Once a hand was closed, their record stays, even for a player who joined later and never played; before that, it is deleted. They come back only while the match is `PLAYERS_JOINING` and no hand is dealt: the owner brings any of them back, and a removed user can also come back on their own with the Join button, keeping their seat and starting score. The security rules enforce both ([D13](./decisions.md#d13-answers-to-open-questions)).
-- A player keeps who they are once added: only their name and seat change, and a late joiner's starting score, so their `kind`, `userId`, `joinedAt` and `lateJoiner` never do, and neither does anyone else's starting score. The owner edits only the players at the table (their name, seat and, for a late joiner, starting score), at most two of them in one write, as a rename or a swap of two seats does; a player who left is renamed, or has their starting score set, after coming back. The security rules enforce this ([D14](./decisions.md#d14-users-join-matches-by-themselves), [D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).
+- A player keeps who they are once added: only their name and seat change, and a late joiner's starting score, so their `kind`, `userId`, `joinedAt` and `lateJoiner` never do, and neither does anyone else's starting score. The owner edits only the players at the table (their name, seat and, for a late joiner, starting score), at most two of them in one write, as a rename or a swap of two seats does; a player who left is renamed, or has their starting score set, after coming back. A `user` player changes only their own record's name and photo, from their profile. The security rules enforce this ([D14](./decisions.md#d14-users-join-matches-by-themselves), [D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score), [D18](./decisions.md#d18-users-edit-their-public-profile)).
 - Hands already played keep their records. Each hand lists only the players dealt into it: a player who joined later is not in earlier hands, and a player removed later stays listed in the hands they played, marked as having left. The match scoreboard lists the players at the table; players who left show there, dimmed, only with the *incluir inativos* switch on, a choice kept on each device ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Starting a hand

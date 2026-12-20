@@ -1,0 +1,89 @@
+import { act, render, screen } from '@testing-library/react';
+import { type User as FirebaseUser } from 'firebase/auth';
+import { type ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { type Profile } from '~/domain/types';
+
+import { AuthProvider } from './AuthProvider';
+import { useAuth } from './useAuth';
+
+let authListener: (user: FirebaseUser | null) => void = () => undefined;
+let profileListener: (profile: null | Profile) => void = () => undefined;
+
+vi.mock('../firebase', () => ({ auth: {} }));
+
+vi.mock('firebase/auth', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  onAuthStateChanged: (_auth: unknown, listener: typeof authListener) => {
+    authListener = listener;
+
+    return () => undefined;
+  },
+}));
+
+vi.mock('../profile', () => ({
+  subscribeProfile: (_userId: string, onNext: typeof profileListener) => {
+    profileListener = onNext;
+
+    return () => undefined;
+  },
+}));
+
+const ana = {
+  uid: 'u1',
+  displayName: 'Ana',
+  email: 'ana@example.com',
+  photoURL: null,
+} as FirebaseUser;
+
+function Shown(): ReactNode {
+  const { user } = useAuth();
+
+  if (user === undefined) {
+    return 'loading';
+  }
+
+  return user ? user.name : 'signed out';
+}
+
+describe('AuthProvider', () => {
+  beforeEach(() => {
+    render(
+      <AuthProvider>
+        <Shown />
+      </AuthProvider>,
+    );
+  });
+
+  it('keeps the user loading until their profile is read', () => {
+    act(() => authListener(ana));
+
+    expect(screen.getByText('loading')).toBeInTheDocument();
+
+    act(() => profileListener({ name: 'Aninha', photoURL: null }));
+
+    expect(screen.getByText('Aninha')).toBeInTheDocument();
+  });
+
+  it('shows the account name when there is no profile', () => {
+    act(() => authListener(ana));
+    act(() => profileListener(null));
+
+    expect(screen.getByText('Ana')).toBeInTheDocument();
+  });
+
+  describe('when the same user signs out and back in', () => {
+    it('waits for a fresh profile instead of showing the old one', () => {
+      act(() => authListener(ana));
+      act(() => profileListener({ name: 'Aninha', photoURL: null }));
+      act(() => authListener(null));
+
+      expect(screen.getByText('signed out')).toBeInTheDocument();
+
+      act(() => authListener(ana));
+
+      expect(screen.getByText('loading')).toBeInTheDocument();
+    });
+  });
+});
