@@ -370,6 +370,17 @@ describe('matches', () => {
       });
     });
 
+    it('still lets the previous app, which writes no late joiner mark, add a player', async () => {
+      const { lateJoiner: _, ...unmarked } = userPlayer(BOB, 3);
+
+      await assertSucceeds(
+        updateDoc(doc(db(BOB), 'matches/m1'), {
+          ...bobJoining(),
+          [`players.${BOB}`]: { ...unmarked, joinedAt: serverTimestamp() },
+        }),
+      );
+    });
+
     it('does not let an early joiner join marked as a late joiner', async () => {
       await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ lateJoiner: true })));
     });
