@@ -90,7 +90,7 @@ export class ProfileNotInMatchesError extends Error {
  * Saves the user's public profile, then shows it in the matches they play in
  * that are not closed, so the table sees the change right away. Closed matches
  * keep the name and photo they were played with
- * (docs/decisions.md#d17-users-edit-their-public-profile). Throws
+ * (docs/decisions.md#d18-users-edit-their-public-profile). Throws
  * `ProfileNotInMatchesError` if any open match could not be updated.
  *
  * Only the fields in `changes` are the user's choice. The others keep the

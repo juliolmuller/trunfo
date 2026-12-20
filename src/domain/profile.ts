@@ -8,7 +8,7 @@ export const MAX_PHOTO_URL_LENGTH = 2048;
 /**
  * Generated avatars come from DiceBear's HTTP API, pinned to one major version
  * so a stored avatar keeps looking the same
- * (docs/decisions.md#d17-users-edit-their-public-profile).
+ * (docs/decisions.md#d18-users-edit-their-public-profile).
  */
 export const AVATAR_API = 'https://api.dicebear.com/10.x';
 

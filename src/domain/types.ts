@@ -157,7 +157,7 @@ export interface User {
 
 /**
  * The name and photo a user chose to show in matches, stored apart from their
- * sign-in account (docs/decisions.md#d17-users-edit-their-public-profile).
+ * sign-in account (docs/decisions.md#d18-users-edit-their-public-profile).
  */
 export interface Profile {
   name: string;

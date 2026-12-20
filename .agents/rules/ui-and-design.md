@@ -26,7 +26,7 @@ In practice:
 Two main contexts:
 
 - **A player's phone at the table** (the most common). One hand, portrait, quick glances between card plays. Primary actions in thumb reach, large touch targets (at least 48×48 px), no hover-only interactions, no horizontal scrolling.
-- **The owner's laptop or a shared screen.** The owner may run the match from a laptop, or cast the scoreboard to a TV for everyone. Wide screens should show more at once (scoreboard, current hand and history side by side), with larger numbers readable from across the room. Do not just stretch the phone layout.
+- **The owner's laptop or a shared screen.** The owner may run the match from a laptop, or cast the scoreboard to a TV for everyone. Wide screens should show more at once: the scoreboard in a resizable side panel ([D17](../../docs/decisions.md#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens)), with the current hand and the history beside it, with larger numbers readable from across the room. Do not just stretch the phone layout.
 
 Rules:
 

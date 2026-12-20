@@ -44,7 +44,7 @@ service cloud.firestore {
 
     // A photo comes only from Google's profile photo host, the one sign-in
     // provider, or is an avatar DiceBear generates in one of the styles the app
-    // offers (D17), so a public scoreboard never makes its viewers load an
+    // offers (D18), so a public scoreboard never makes its viewers load an
     // image from anywhere else. Kept in step with src/domain/profile.ts.
     function validPhotoURL(url) {
       return url == null
@@ -53,7 +53,7 @@ service cloud.firestore {
             || url.matches('https://api[.]dicebear[.]com/10[.]x/(thumbs|lorelei|notionists|open-peeps|pixel-art|shapes)/svg[?]seed=[A-Za-z0-9]{1,32}')));
     }
 
-    // A user's public profile (D17): the name and photo they show in matches.
+    // A user's public profile (D18): the name and photo they show in matches.
     // Only they read and write it; matches keep their own copy in the player
     // record, which anyone with the link can read.
     match /users/{userId} {
@@ -229,7 +229,7 @@ service cloud.firestore {
           && request.resource.data.activePlayerIds.size() <= 20;
       }
 
-      // A user player shows their public profile (D17): they change their own
+      // A user player shows their public profile (D18): they change their own
       // record's name and photo, and nothing else, while the match is not
       // closed. Closed matches keep the name and photo they were played with.
       function isOwnProfileUpdate() {
@@ -249,7 +249,7 @@ service cloud.firestore {
 
       // The record shows exactly the profile the user saved, so a player can
       // only change it by saving their profile
-      // (docs/decisions.md#d17-users-edit-their-public-profile).
+      // (docs/decisions.md#d18-users-edit-their-public-profile).
       function showsStoredProfile(record) {
         let path = /databases/$(database)/documents/users/$(uid());
         let profile = get(path).data;

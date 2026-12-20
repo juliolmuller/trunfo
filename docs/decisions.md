@@ -168,7 +168,17 @@ Ju found that a starting score for late joiners doesn't belong in the match sett
 - The owner can change a late joiner's `startingScore` from the player's menu, at any time while they are at the table and the match is not closed. Like a rename, it waits for a player who left to come back: the security rules can only check the records of the players at the table. They allow that change on late joiners' records only; everyone else's starting score stays `0`.
 - Matches and player records stored before this change still load: the old setting is ignored, and a record without `lateJoiner` counts as not a late joiner. The rules also accept a new player written the previous app version's way, without `lateJoiner` and, for a late joiner, with the match's former `lateJoinStartingScore` (`0` when it has none), so joining keeps working while the rules are deployed ahead of the app. Such a record keeps that score, as before this change, and the owner can't change it. Once every client runs the new app, a follow-up can require `lateJoiner` on every new player.
 
-## D17. Users edit their public profile
+## D17. The scoreboard is a resizable side panel on wide screens
+
+**Date:** 2026-12-20 · **Status:** accepted
+
+Ju asked for the scoreboard to work like a split screen on laptops and TVs, and for the first screens of a match to stay simple. So:
+
+- On wide screens, the scoreboard is a panel fixed at the left edge of the screen, under the app bar, that stays in place while the page scrolls. The rest of the match page (the current hand, the players and the history) sits beside it.
+- The divider between the two resizes both. It can be dragged, or focused and moved with the arrow keys (Shift for bigger steps, Home and End for the narrowest and widest). A double click brings it back to its starting width. The width is kept on each device, like the _incluir inativos_ switch, and the panel never goes past half the screen.
+- Until the first hand is dealt there is no score to show, so the scoreboard is hidden: no side panel on wide screens and no _Placar_ tab on phones.
+
+## D18. Users edit their public profile
 
 **Date:** 2026-12-20 · **Status:** accepted
 
