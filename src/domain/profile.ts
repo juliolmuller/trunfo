@@ -98,7 +98,12 @@ export function isAllowedPhotoURL(url: string): boolean {
  * A profile name as it is stored: trimmed and at most `MAX_NAME_LENGTH` long.
  */
 export function profileName(name: string): string {
-  return name.trim().slice(0, MAX_NAME_LENGTH).trim();
+  const cut = name.trim().slice(0, MAX_NAME_LENGTH);
+  const last = cut.charCodeAt(cut.length - 1);
+  // A cut through an emoji would leave half of it.
+  const whole = last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+
+  return whole.trim();
 }
 
 export function isValidProfileName(name: string): boolean {

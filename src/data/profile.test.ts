@@ -261,6 +261,25 @@ describe('subscribeProfile', () => {
     });
   });
 
+  describe('when the connection drops with a cached profile waiting', () => {
+    it('shows the newer cached profile and never the older one', () => {
+      const onNext = vi.fn();
+      const newer = {
+        data: () => ({ name: 'Newer', photoURL: null }),
+        metadata: { fromCache: true },
+      };
+
+      subscribeProfile('u1', onNext, vi.fn());
+      snapshotListener(cached);
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      snapshotListener(newer);
+      vi.advanceTimersByTime(5000);
+
+      expect(onNext).toHaveBeenCalledTimes(1);
+      expect(onNext).toHaveBeenCalledWith({ name: 'Newer', photoURL: null });
+    });
+  });
+
   describe('when offline', () => {
     it('uses the cached profile right away', () => {
       const onNext = vi.fn();

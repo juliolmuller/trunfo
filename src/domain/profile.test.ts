@@ -82,6 +82,10 @@ describe('profileName', () => {
   it('cuts it to 40 characters', () => {
     expect(profileName('A'.repeat(45))).toHaveLength(40);
   });
+
+  it('drops an emoji the cut would split in half', () => {
+    expect(profileName(`${'A'.repeat(39)}😀`)).toBe('A'.repeat(39));
+  });
 });
 
 describe('isValidProfileName', () => {

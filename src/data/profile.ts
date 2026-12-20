@@ -47,14 +47,16 @@ export function subscribeProfile(
     (snapshot) => {
       const profile = profileFromDoc(snapshot.data());
 
+      // Any profile delivered or held back replaces one still waiting, so an
+      // older copy is never shown after a newer one.
+      clearTimeout(timer);
+
       if (!snapshot.metadata.fromCache) {
         fromServer = true;
-        clearTimeout(timer);
         onNext(profile);
       } else if (fromServer || !navigator.onLine) {
         onNext(profile);
       } else {
-        clearTimeout(timer);
         timer = setTimeout(() => onNext(profile), CACHE_GRACE_MS);
       }
     },
