@@ -94,6 +94,21 @@ describe('ProfileDialog', () => {
     );
   });
 
+  describe('while saving', () => {
+    it('lets nothing be edited', async () => {
+      vi.mocked(saveProfile).mockReturnValue(new Promise(() => undefined));
+
+      renderDialog();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+      expect(screen.getByRole('textbox', { name: 'Nome' })).toBeDisabled();
+      expect(screen.getByRole('radio', { name: 'Sem foto' })).toBeDisabled();
+      expect(screen.getByRole('radio', { name: 'Avatar 1' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Gerar outros' })).toBeDisabled();
+    });
+  });
+
   describe('when the saved profile changes while it is open', () => {
     it('follows it in the fields the user has not touched', async () => {
       const user = buildUser({ photoURL: null });

@@ -49,6 +49,7 @@ function initialSeeds(current: null | string): string[] {
 }
 
 interface PhotoOptionProps {
+  disabled: boolean;
   label: string;
   name: string;
   onSelect: () => void;
@@ -61,6 +62,7 @@ interface PhotoOptionProps {
  * One photo to choose, shown as the avatar it would be, marked when selected.
  */
 function PhotoOption({
+  disabled,
   label,
   name,
   photoURL,
@@ -73,6 +75,7 @@ function PhotoOption({
       role="radio"
       aria-checked={selected}
       aria-label={label}
+      disabled={disabled}
       onClick={onSelect}
       focusRipple
       sx={{
@@ -160,7 +163,8 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
       } catch (error) {
         // The profile was saved: from now on the form shows it as stored, so
         // saving again only retries the matches and never brings back a choice
-        // replaced meanwhile in another session.
+        // replaced meanwhile in another session. Nothing can be edited while
+        // it saves, so these drafts are the ones that were submitted.
         if (error instanceof ProfileNotInMatchesError && mounted.current) {
           setNameDraft(null);
           setPhotoDraft(null);
@@ -207,6 +211,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
             label={t('profile.name')}
             value={name}
             onChange={(event) => setNameDraft(event.target.value)}
+            disabled={pending}
             error={!nameValid}
             helperText={nameValid ? undefined : t('profile.nameRequired')}
             slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
@@ -224,6 +229,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
         >
           {user.accountPhotoURL && (
             <PhotoOption
+              disabled={pending}
               label={t('profile.photo.account')}
               name={shownName}
               photoURL={user.accountPhotoURL}
@@ -232,6 +238,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
             />
           )}
           <PhotoOption
+            disabled={pending}
             label={t('profile.photo.none')}
             name={shownName}
             photoURL={null}
@@ -256,6 +263,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
               color={option === style ? 'primary' : 'default'}
               variant={option === style ? 'filled' : 'outlined'}
               aria-pressed={option === style}
+              disabled={pending}
               onClick={() => setStyleDraft(option)}
             />
           ))}
@@ -275,6 +283,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
 
             return (
               <PhotoOption
+                disabled={pending}
                 key={seed}
                 label={t('profile.avatar', { number: index + 1 })}
                 name={shownName}
@@ -289,6 +298,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
         <Button
           startIcon={<Refresh />}
           onClick={() => setSeeds(newSeeds(CANDIDATES))}
+          disabled={pending}
           sx={{ mt: 1 }}
         >
           {t('profile.shuffle')}

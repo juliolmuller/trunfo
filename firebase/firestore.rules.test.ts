@@ -1141,12 +1141,18 @@ describe('matches', () => {
       await assertFails(
         updateDoc(doc(db(ALICE), 'matches/m1'), {
           [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: PHOTO,
           [`players.${ALICE}.startingScore`]: 50,
         }),
       );
     });
 
     it('does not let a user player change someone else', async () => {
+      // Her own record already shows her profile, so only the other change counts.
+      await updateMatch({
+        [`players.${ALICE}.name`]: 'Alice M.',
+        [`players.${ALICE}.photoURL`]: PHOTO,
+      });
       await assertFails(updateDoc(doc(db(ALICE), 'matches/m1'), { 'players.g2.name': 'Zé' }));
     });
 
@@ -1154,14 +1160,18 @@ describe('matches', () => {
       await assertFails(
         updateDoc(doc(db(ALICE), 'matches/m1'), {
           [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: PHOTO,
           name: 'Ano Novo',
         }),
       );
     });
 
     it('does not accept a photo from any other host', async () => {
+      // Even one the stored profile holds, as written around the rules.
+      await saveProfile('Alice M.', 'https://tracker.example/pixel.png');
       await assertFails(
         updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
           [`players.${ALICE}.photoURL`]: 'https://tracker.example/pixel.png',
         }),
       );
@@ -1174,7 +1184,10 @@ describe('matches', () => {
     it('does not change a closed match', async () => {
       await updateMatch({ status: 'closed' });
       await assertFails(
-        updateDoc(doc(db(ALICE), 'matches/m1'), { [`players.${ALICE}.name`]: 'Alice M.' }),
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: PHOTO,
+        }),
       );
     });
   });
@@ -2052,9 +2065,11 @@ describe('users', () => {
     await assertFails(setDoc(doc(db(BOB), `users/${ALICE}`), profile()));
   });
 
-  it('does not accept an empty name or one longer than 40 characters', async () => {
+  it('does not accept an empty, untrimmed or longer than 40 characters name', async () => {
     await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ name: '' })));
     await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ name: 'A'.repeat(41) })));
+    await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ name: '   ' })));
+    await assertFails(setDoc(doc(db(ALICE), `users/${ALICE}`), profile({ name: ' Alice ' })));
   });
 
   it('does not accept a photo from any other host', async () => {

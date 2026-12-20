@@ -250,13 +250,6 @@ async function addPlayerInTransaction(
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(matchId));
     const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
-    // A user joining shows their profile as stored now, read in the same
-    // transaction, so a profile saved meanwhile can't be missed: the save
-    // either sees this match in their list or this join sees the new profile.
-    const profile = memberId
-      ? profileFromDoc((await transaction.get(doc(db, 'users', memberId))).data())
-      : null;
-
     const existing = match.players.find((player) => player.id === playerId);
 
     if (existing) {
@@ -283,6 +276,13 @@ async function addPlayerInTransaction(
       throw new MatchFullError();
     }
 
+    // A user joining shows their profile as stored now, read in the same
+    // transaction, so a profile saved meanwhile can't be missed: the save
+    // either sees this match in their list or this join sees the new profile.
+    // A user coming back keeps the record they had, so needs no profile.
+    const profile = memberId
+      ? profileFromDoc((await transaction.get(doc(db, 'users', memberId))).data())
+      : null;
     const seat = match.lastSeat + 1;
     const changes: DocumentData = {
       [`players.${playerId}`]: build(seat, match, profile),
