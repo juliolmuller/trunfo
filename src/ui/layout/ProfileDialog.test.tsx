@@ -1,10 +1,11 @@
-import { screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProfileNotInMatchesError, saveProfile } from '~/data/profile';
 import { type User } from '~/domain/types';
-import { renderWithTheme } from '~/test/render';
+import { theme } from '~/ui/theme/theme';
 
 import { FeedbackProvider } from '../components/Feedback';
 import { ProfileDialog } from './ProfileDialog';
@@ -32,14 +33,20 @@ function buildUser(overrides: Partial<User> = {}): User {
   };
 }
 
-function renderDialog(user = buildUser(), onClose = vi.fn()) {
-  renderWithTheme(
-    <FeedbackProvider>
-      <ProfileDialog open user={user} onClose={onClose} />
-    </FeedbackProvider>,
+function dialog(user: User, onClose: () => void) {
+  return (
+    <ThemeProvider theme={theme}>
+      <FeedbackProvider>
+        <ProfileDialog open user={user} onClose={onClose} />
+      </FeedbackProvider>
+    </ThemeProvider>
   );
+}
 
-  return { onClose };
+function renderDialog(user = buildUser(), onClose = vi.fn()) {
+  const { rerender } = render(dialog(user, onClose));
+
+  return { onClose, rerender: (next: User) => rerender(dialog(next, onClose)) };
 }
 
 describe('ProfileDialog', () => {
@@ -77,6 +84,25 @@ describe('ProfileDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     expect(saveProfile).toHaveBeenCalledWith('u1', { name: 'Ana', photoURL: null });
+  });
+
+  describe('when the saved profile changes while it is open', () => {
+    it('follows it in the fields the user has not touched', async () => {
+      const user = buildUser({ photoURL: null });
+      const { rerender } = renderDialog(user);
+      const name = screen.getByRole('textbox', { name: 'Nome' });
+
+      await userEvent.clear(name);
+      await userEvent.type(name, 'Aninha');
+      rerender({ ...user, name: 'Ana B', photoURL: GENERATED });
+
+      expect(name).toHaveValue('Aninha');
+      expect(screen.getByRole('radio', { name: 'Avatar 1' })).toBeChecked();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+      expect(saveProfile).toHaveBeenCalledWith('u1', { name: 'Aninha', photoURL: GENERATED });
+    });
   });
 
   describe('when some open matches were not updated', () => {

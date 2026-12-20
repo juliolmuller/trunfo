@@ -210,6 +210,18 @@ describe('subscribeProfile', () => {
 
       expect(onNext).toHaveBeenCalledWith({ name: 'Old', photoURL: null });
     });
+
+    it('replaces the cached profile when the server answers late', () => {
+      const onNext = vi.fn();
+
+      subscribeProfile('u1', onNext, vi.fn());
+      snapshotListener(cached);
+      vi.advanceTimersByTime(5000);
+      snapshotListener(fresh);
+
+      expect(onNext).toHaveBeenCalledTimes(2);
+      expect(onNext).toHaveBeenLastCalledWith({ name: 'New', photoURL: null });
+    });
   });
 
   describe('when offline', () => {

@@ -117,12 +117,22 @@ export function ProfileDialog({ open, onClose, user }: ProfileDialogProps): Reac
 
 function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): ReactNode {
   const { pending, run } = useAction();
-  const [name, setName] = useState(user.name);
-  const [photoURL, setPhotoURL] = useState(user.photoURL);
-  const [style, setStyle] = useState<AvatarStyle>(
-    () => parseAvatarURL(user.photoURL)?.style ?? AVATAR_STYLES[0],
-  );
+  // A field the user has not touched follows the saved profile, which may
+  // still change while the form is open, as when the server's copy replaces
+  // the device's. Saving then never writes back a value the user didn't pick.
+  const [nameDraft, setNameDraft] = useState<null | string>(null);
+  const [photoDraft, setPhotoDraft] = useState<{ url: null | string } | null>(null);
+  const [styleDraft, setStyleDraft] = useState<AvatarStyle | null>(null);
   const [seeds, setSeeds] = useState(() => initialSeeds(user.photoURL));
+  const name = nameDraft ?? user.name;
+  const photoURL = photoDraft ? photoDraft.url : user.photoURL;
+  const generated = parseAvatarURL(photoURL);
+  const style = styleDraft ?? generated?.style ?? AVATAR_STYLES[0];
+  // The chosen generated avatar stays on offer, whatever seeds are shown.
+  const shownSeeds =
+    generated && !seeds.includes(generated.seed)
+      ? [generated.seed, ...seeds.slice(0, CANDIDATES - 1)]
+      : seeds;
   const nameValid = isValidProfileName(name);
   const shownName = name.trim() || user.name;
 
@@ -175,7 +185,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
             fullWidth
             label={t('profile.name')}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => setNameDraft(event.target.value)}
             error={!nameValid}
             helperText={nameValid ? undefined : t('profile.nameRequired')}
             slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
@@ -197,7 +207,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
               name={shownName}
               photoURL={user.accountPhotoURL}
               selected={photoURL === user.accountPhotoURL}
-              onSelect={() => setPhotoURL(user.accountPhotoURL)}
+              onSelect={() => setPhotoDraft({ url: user.accountPhotoURL })}
             />
           )}
           <PhotoOption
@@ -205,7 +215,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
             name={shownName}
             photoURL={null}
             selected={photoURL === null}
-            onSelect={() => setPhotoURL(null)}
+            onSelect={() => setPhotoDraft({ url: null })}
           />
         </Stack>
 
@@ -225,7 +235,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
               color={option === style ? 'primary' : 'default'}
               variant={option === style ? 'filled' : 'outlined'}
               aria-pressed={option === style}
-              onClick={() => setStyle(option)}
+              onClick={() => setStyleDraft(option)}
             />
           ))}
         </Stack>
@@ -239,7 +249,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
             gap: 0.5,
           }}
         >
-          {seeds.map((seed, index) => {
+          {shownSeeds.map((seed, index) => {
             const url = avatarURL(style, seed);
 
             return (
@@ -249,7 +259,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
                 name={shownName}
                 photoURL={url}
                 selected={photoURL === url}
-                onSelect={() => setPhotoURL(url)}
+                onSelect={() => setPhotoDraft({ url })}
                 size={52}
               />
             );
