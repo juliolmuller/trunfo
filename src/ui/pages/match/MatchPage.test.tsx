@@ -38,6 +38,20 @@ const OFFERED = buildMatch({
   offer: { id: 'o1', madeAt: new Date(0), name: 'Bruno Lima', userId: 'u2' },
 });
 
+const realMatchMedia = window.matchMedia;
+
+/**
+ * Makes every media query match on a wide screen, and none on a phone.
+ */
+function setScreen(size: 'phone' | 'wide'): void {
+  window.matchMedia = (query: string) =>
+    Object.defineProperty(realMatchMedia(query), 'matches', { value: size === 'wide' });
+}
+
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+});
+
 function renderMatch(): ReturnType<typeof renderWithTheme> {
   return renderWithTheme(
     <MemoryRouter initialEntries={['/matches/match-1']}>
@@ -129,13 +143,23 @@ describe('MatchPage', () => {
       };
     });
 
-    it('keeps the scoreboard out of the page', () => {
+    it('keeps the scoreboard panel out of wide screens', () => {
+      setScreen('wide');
       renderMatch();
 
       expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+      expect(screen.queryByRole('separator')).not.toBeInTheDocument();
       expect(
         screen.queryByRole('table', { name: 'Placar acumulado do jogo' }),
       ).not.toBeInTheDocument();
+    });
+
+    it('keeps the scoreboard tab out of phones', () => {
+      setScreen('phone');
+      renderMatch();
+
+      expect(screen.getByRole('tab', { name: 'Mesa' })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Placar' })).not.toBeInTheDocument();
     });
   });
 
@@ -153,6 +177,7 @@ describe('MatchPage', () => {
     });
 
     it('shows the scoreboard in a resizable side panel on wide screens', () => {
+      setScreen('wide');
       renderMatch();
 
       expect(screen.getByRole('complementary')).toContainElement(
@@ -161,28 +186,37 @@ describe('MatchPage', () => {
       expect(screen.getByRole('separator', { name: 'Largura do placar' })).toBeInTheDocument();
     });
 
-    describe('on a phone', () => {
-      let matchMedia: typeof window.matchMedia;
+    it('shows the scoreboard in its own tab on phones', async () => {
+      setScreen('phone');
+      renderMatch();
 
-      beforeEach(() => {
-        matchMedia = window.matchMedia;
-        window.matchMedia = (query: string) =>
-          Object.defineProperty(matchMedia(query), 'matches', { value: false });
-      });
+      expect(screen.queryByRole('separator')).not.toBeInTheDocument();
 
-      afterEach(() => {
-        window.matchMedia = matchMedia;
-      });
+      await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
 
-      it('shows the scoreboard in its own tab', async () => {
-        renderMatch();
+      expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
+    });
 
-        expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    it('keeps a pending answer to an offer when the side panel appears', async () => {
+      setScreen('wide');
+      state.match = { ...state.match, match: OFFERED, hands: undefined };
+      const page = renderMatch();
 
-        await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Aceitar' }));
 
-        expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
-      });
+      state.match = { ...state.match, hands: [buildHand()] };
+      page.rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter initialEntries={['/matches/match-1']}>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByRole('complementary')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Aceitar' })).toBeDisabled();
     });
   });
 });

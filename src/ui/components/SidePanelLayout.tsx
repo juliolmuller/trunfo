@@ -6,6 +6,7 @@ import {
   useId,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 
 import { APP_BAR_OFFSET } from '../layout/PageContainer';
@@ -29,9 +30,11 @@ export interface SidePanelLayoutProps {
   maxShare?: number;
   minWidth?: number;
   /**
-   * What the panel at the left edge of the screen shows.
+   * What the panel at the left edge of the screen shows. Without one, the page
+   * takes the whole width, and it keeps its place (and its state) when the
+   * panel comes or goes.
    */
-  panel: ReactNode;
+  panel?: ReactNode;
   /**
    * The name of the divider that resizes the panel, for assistive technology.
    */
@@ -62,8 +65,10 @@ export function SidePanelLayout({
   const [storedWidth, storeWidth] = useDevicePreference(storageKey, defaultWidth);
   const [dragWidth, setDragWidth] = useState<null | number>(null);
   const width = dragWidth ?? storedWidth;
+  // Read on every resize, so the divider's values follow the screen.
+  const screenWidth = useSyncExternalStore(subscribeToResize, readScreenWidth, () => 0);
 
-  const maxWidth = (): number => Math.max(minWidth, Math.round(window.innerWidth * maxShare));
+  const maxWidth = (): number => Math.max(minWidth, Math.round(screenWidth * maxShare));
   const clamp = (value: number): number => Math.min(maxWidth(), Math.max(minWidth, value));
   // The screen may have shrunk since the width was chosen.
   const shownWidth = (): number => Math.round(clamp(width));
@@ -113,72 +118,74 @@ export function SidePanelLayout({
 
   return (
     <Box sx={{ display: 'flex', flex: 1, alignItems: 'flex-start' }}>
-      <Box
-        sx={{
-          position: 'sticky',
-          top: APP_BAR_OFFSET,
-          flexShrink: 0,
-          height: `calc(100dvh - ${APP_BAR_OFFSET})`,
-          width: `clamp(${minWidth}px, ${width}px, ${maxShare * 100}vw)`,
-          borderRight: 1,
-          borderColor: 'divider',
-          bgcolor: 'background.paper',
-        }}
-      >
+      {panel !== undefined && panel !== null && (
         <Box
-          component="aside"
-          id={panelId}
           sx={{
-            height: '100%',
-            overflowY: 'auto',
-            overscrollBehavior: 'contain',
+            position: 'sticky',
+            top: APP_BAR_OFFSET,
+            flexShrink: 0,
+            height: `calc(100dvh - ${APP_BAR_OFFSET})`,
+            width: `clamp(${minWidth}px, ${width}px, ${maxShare * 100}vw)`,
+            borderRight: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
           }}
         >
-          {panel}
+          <Box
+            component="aside"
+            id={panelId}
+            sx={{
+              height: '100%',
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
+            }}
+          >
+            {panel}
+          </Box>
+          <Box
+            role="separator"
+            tabIndex={0}
+            aria-label={resizeLabel}
+            aria-controls={panelId}
+            aria-orientation="vertical"
+            aria-valuemin={minWidth}
+            aria-valuemax={maxWidth()}
+            aria-valuenow={Math.round(clamp(width))}
+            onPointerDown={startDrag}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+            onLostPointerCapture={endDrag}
+            onDoubleClick={() => storeWidth(defaultWidth)}
+            onKeyDown={handleKeyDown}
+            sx={{
+              'position': 'absolute',
+              'top': 0,
+              'bottom': 0,
+              'right': -6,
+              'width': 12,
+              'zIndex': 1,
+              'cursor': 'col-resize',
+              'touchAction': 'none',
+              'outline': 'none',
+              // The line that lights up where the divider is grabbed.
+              '&::after': {
+                content: '""',
+                position: 'absolute',
+                top: 0,
+                bottom: 0,
+                left: 5,
+                width: 2,
+                bgcolor: dragWidth === null ? 'transparent' : 'primary.main',
+                transition: 'background-color 120ms',
+              },
+              '&:hover::after, &:focus-visible::after': {
+                bgcolor: 'primary.main',
+              },
+            }}
+          />
         </Box>
-        <Box
-          role="separator"
-          tabIndex={0}
-          aria-label={resizeLabel}
-          aria-controls={panelId}
-          aria-orientation="vertical"
-          aria-valuemin={minWidth}
-          aria-valuemax={typeof window === 'undefined' ? undefined : maxWidth()}
-          aria-valuenow={Math.round(clamp(width))}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={endDrag}
-          onLostPointerCapture={endDrag}
-          onDoubleClick={() => storeWidth(defaultWidth)}
-          onKeyDown={handleKeyDown}
-          sx={{
-            'position': 'absolute',
-            'top': 0,
-            'bottom': 0,
-            'right': -6,
-            'width': 12,
-            'zIndex': 1,
-            'cursor': 'col-resize',
-            'touchAction': 'none',
-            'outline': 'none',
-            // The line that lights up where the divider is grabbed.
-            '&::after': {
-              content: '""',
-              position: 'absolute',
-              top: 0,
-              bottom: 0,
-              left: 5,
-              width: 2,
-              bgcolor: dragWidth === null ? 'transparent' : 'primary.main',
-              transition: 'background-color 120ms',
-            },
-            '&:hover::after, &:focus-visible::after': {
-              bgcolor: 'primary.main',
-            },
-          }}
-        />
-      </Box>
+      )}
       <Box
         sx={{
           flex: 1,
@@ -191,4 +198,14 @@ export function SidePanelLayout({
       </Box>
     </Box>
   );
+}
+
+function subscribeToResize(onChange: () => void): () => void {
+  window.addEventListener('resize', onChange);
+
+  return () => window.removeEventListener('resize', onChange);
+}
+
+function readScreenWidth(): number {
+  return window.innerWidth;
 }

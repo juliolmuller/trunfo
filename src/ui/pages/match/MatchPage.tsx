@@ -77,13 +77,20 @@ export function MatchPage(): ReactNode {
   // The notice and the page each keep their own place in every state below, so
   // neither a pending answer nor what the player was typing resets when the
   // history arrives or an offer comes and goes.
-  const withOffer = (body: ReactNode): ReactNode => (
-    <PageContainer>
-      <Stack spacing={2}>
-        {offerNotice}
-        {body}
-      </Stack>
-    </PageContainer>
+  // The side panel comes and goes around the page without remounting it.
+  const withOffer = (body: ReactNode, panel?: ReactNode): ReactNode => (
+    <SidePanelLayout
+      panel={panel}
+      resizeLabel={t('scoreboard.resize')}
+      storageKey="trunfo.scoreboard.width"
+    >
+      <PageContainer>
+        <Stack spacing={2}>
+          {offerNotice}
+          {body}
+        </Stack>
+      </PageContainer>
+    </SidePanelLayout>
   );
 
   if (error && (!match || !hands)) {
@@ -116,7 +123,7 @@ export function MatchPage(): ReactNode {
   const hasScoreboard = view.hands.length > 0;
   const shownTab = tab === 'scoreboard' && !hasScoreboard ? 'table' : tab;
 
-  const page = withOffer(
+  return withOffer(
     <Stack spacing={2}>
       <MatchHeader view={view} />
       {error && <Alert severity="error">{t('match.syncError')}</Alert>}
@@ -177,20 +184,7 @@ export function MatchPage(): ReactNode {
         </>
       )}
     </Stack>,
-  );
-
-  if (!wide || !hasScoreboard) {
-    return page;
-  }
-
-  return (
-    <SidePanelLayout
-      panel={<ScoreboardPanel view={view} embedded />}
-      resizeLabel={t('scoreboard.resize')}
-      storageKey="trunfo.scoreboard.width"
-    >
-      {page}
-    </SidePanelLayout>
+    wide && hasScoreboard ? <ScoreboardPanel view={view} embedded /> : undefined,
   );
 }
 

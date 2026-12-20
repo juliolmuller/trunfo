@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -72,6 +72,31 @@ describe('SidePanelLayout', () => {
     await userEvent.keyboard('{End}{ArrowRight}');
 
     expect(divider()).toHaveAttribute('aria-valuenow', '720');
+  });
+
+  it('follows the screen when it gets narrower', () => {
+    localStorage.setItem(KEY, '700');
+    renderLayout();
+
+    act(() => {
+      window.innerWidth = 1000;
+      window.dispatchEvent(new Event('resize'));
+    });
+
+    expect(divider()).toHaveAttribute('aria-valuenow', '500');
+    expect(divider()).toHaveAttribute('aria-valuemax', '500');
+  });
+
+  it('leaves the page alone when there is no panel', () => {
+    renderWithTheme(
+      <SidePanelLayout resizeLabel="Largura do painel" storageKey={KEY}>
+        <p>Conteúdo</p>
+      </SidePanelLayout>,
+    );
+
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(screen.getByText('Conteúdo')).toBeInTheDocument();
   });
 
   it('goes back to the default width on a double click', async () => {
