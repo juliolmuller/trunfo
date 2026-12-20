@@ -240,7 +240,19 @@ service cloud.firestore {
           && players.changedKeys() == [uid()].toSet()
           && before.kind == 'user'
           && after.diff(before).affectedKeys().hasOnly(['name', 'photoURL'])
-          && validPlayer(uid(), after);
+          && validPlayer(uid(), after)
+          && showsStoredProfile(after);
+      }
+
+      // The record shows exactly the profile the user saved, so a player can
+      // only change it by saving their profile
+      // (docs/decisions.md#d17-users-edit-their-public-profile).
+      function showsStoredProfile(record) {
+        let path = /databases/$(database)/documents/users/$(uid());
+        let profile = get(path).data;
+        return exists(path)
+          && record.name == profile.name
+          && record.get('photoURL', null) == profile.get('photoURL', null);
       }
 
       // Anyone with a match's link can open it (docs/requirements.md#access), but

@@ -1074,23 +1074,66 @@ describe('matches', () => {
   });
 
   describe('own profile', () => {
+    const PHOTO = `${AVATAR}/lorelei/svg?seed=abc`;
+
+    async function saveProfile(name: string, photoURL: null | string) {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), `users/${ALICE}`), {
+          name,
+          photoURL,
+          updatedAt: joinedAt,
+        });
+      });
+    }
+
     beforeEach(async () => {
       await seed('bidding');
+      await saveProfile('Alice M.', PHOTO);
     });
 
     it('lets a user player change their own name and photo', async () => {
       await assertSucceeds(
         updateDoc(doc(db(ALICE), 'matches/m1'), {
           [`players.${ALICE}.name`]: 'Alice M.',
-          [`players.${ALICE}.photoURL`]: `${AVATAR}/lorelei/svg?seed=abc`,
+          [`players.${ALICE}.photoURL`]: PHOTO,
         }),
       );
     });
 
-    it('lets a user player who left change their own name', async () => {
+    it('lets a user player who left change their own record', async () => {
       await updateMatch({ activePlayerIds: ['g2'] });
       await assertSucceeds(
-        updateDoc(doc(db(ALICE), 'matches/m1'), { [`players.${ALICE}.name`]: 'Alice M.' }),
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: PHOTO,
+        }),
+      );
+    });
+
+    it('does not accept a name or photo other than the saved profile', async () => {
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Outra',
+          [`players.${ALICE}.photoURL`]: PHOTO,
+        }),
+      );
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: null,
+        }),
+      );
+    });
+
+    it('does not let a user without a saved profile change their record', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await deleteDoc(doc(context.firestore(), `users/${ALICE}`));
+      });
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: PHOTO,
+        }),
       );
     });
 
