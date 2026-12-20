@@ -149,7 +149,12 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
   }, []);
 
   const save = (): void => {
-    run(() => saveProfile(user.id, { name, photoURL }), {
+    const changes = {
+      ...(nameDraft === null ? {} : { name: nameDraft }),
+      ...(photoDraft ? { photoURL: photoDraft.url } : {}),
+    };
+
+    run(() => saveProfile(user.id, changes, { name: user.name, photoURL: user.photoURL }), {
       success: t('profile.saved'),
       error: (error) =>
         error instanceof ProfileNotInMatchesError

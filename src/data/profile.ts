@@ -8,7 +8,6 @@ import {
   query,
   runTransaction,
   serverTimestamp,
-  setDoc,
   where,
 } from 'firebase/firestore';
 
@@ -88,11 +87,30 @@ export class ProfileNotInMatchesError extends Error {
  * keep the name and photo they were played with
  * (docs/decisions.md#d17-users-edit-their-public-profile). Throws
  * `ProfileNotInMatchesError` if any open match could not be updated.
+ *
+ * Only the fields in `changes` are the user's choice. The others keep the
+ * profile the server holds at the time of the write, or `fallback` when none is
+ * stored yet, so a field shown from an older copy is never written back over a
+ * newer one.
  */
-export async function saveProfile(userId: string, profile: Profile): Promise<void> {
-  const stored = { name: profileName(profile.name), photoURL: storedPhotoURL(profile.photoURL) };
+export async function saveProfile(
+  userId: string,
+  changes: Partial<Profile>,
+  fallback: Profile,
+): Promise<void> {
+  const stored = await runTransaction(db, async (transaction) => {
+    const current = profileFromDoc((await transaction.get(profileRef(userId))).data()) ?? fallback;
+    const next = {
+      name: profileName(changes.name ?? current.name),
+      photoURL: storedPhotoURL(
+        changes.photoURL === undefined ? current.photoURL : changes.photoURL,
+      ),
+    };
 
-  await setDoc(profileRef(userId), { ...stored, updatedAt: serverTimestamp() });
+    transaction.set(profileRef(userId), { ...next, updatedAt: serverTimestamp() });
+
+    return next;
+  });
 
   let failed: null | number;
 

@@ -6,12 +6,13 @@ import { ProfileNotInMatchesError, saveProfile, subscribeProfile } from './profi
 
 /**
  * Just enough of Firestore for `saveProfile`: a store of documents by path, a
- * query on `memberIds`, and the writes it makes.
+ * query on `memberIds`, and the writes it makes to matches.
  */
 const store = new Map<string, DocumentData>();
 const writes: Array<{ changes: DocumentData; path: string }> = [];
 const NOW = { sentinel: 'serverTimestamp' };
 let failListing = false;
+let beforeListing: () => void = () => undefined;
 
 type SnapshotListener = (snapshot: {
   data: () => DocumentData | undefined;
@@ -32,18 +33,13 @@ vi.mock('firebase/firestore', async (importOriginal) => {
     where: (_field: string, _op: string, value: unknown) => value,
     query: (ref: { path: string }, member: string) => ({ path: ref.path, member }),
     serverTimestamp: () => NOW,
-    setDoc: (ref: { path: string }, data: DocumentData) => {
-      store.set(ref.path, data);
-
-      return Promise.resolve();
-    },
     onSnapshot: (_ref: unknown, _options: unknown, listener: SnapshotListener) => {
       snapshotListener = listener;
 
       return () => undefined;
     },
     getDocs: ({ path, member }: { member: string; path: string }) =>
-      failListing
+      (beforeListing(), failListing)
         ? Promise.reject(new Error('unavailable'))
         : Promise.resolve({
             docs: [...store.entries()]
@@ -55,9 +51,9 @@ vi.mock('firebase/firestore', async (importOriginal) => {
           }),
     runTransaction: async (
       _db: unknown,
-      run: (transaction: unknown) => Promise<void>,
-    ): Promise<void> => {
-      await run({
+      run: (transaction: unknown) => Promise<unknown>,
+    ): Promise<unknown> =>
+      run({
         get: (ref: { path: string }) => Promise.resolve({ data: () => store.get(ref.path) }),
         update: (ref: { path: string }, changes: DocumentData) => {
           if (store.get(ref.path)?.locked) {
@@ -66,12 +62,15 @@ vi.mock('firebase/firestore', async (importOriginal) => {
 
           writes.push({ path: ref.path, changes });
         },
-      });
-    },
+        set: (ref: { path: string }, data: DocumentData) => {
+          store.set(ref.path, data);
+        },
+      }),
   };
 });
 
 const AVATAR = 'https://api.dicebear.com/10.x/thumbs/svg?seed=abc';
+const ACCOUNT = { name: 'Ana', photoURL: null };
 
 function match(
   status: string,
@@ -93,17 +92,34 @@ describe('saveProfile', () => {
     store.clear();
     writes.length = 0;
     failListing = false;
+    beforeListing = () => undefined;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   it('stores the trimmed name and the photo with the server time', async () => {
-    await saveProfile('u1', { name: '  Aninha ', photoURL: AVATAR });
+    await saveProfile('u1', { name: '  Aninha ', photoURL: AVATAR }, ACCOUNT);
 
     expect(store.get('users/u1')).toEqual({ name: 'Aninha', photoURL: AVATAR, updatedAt: NOW });
   });
 
+  describe('with only the name changed', () => {
+    it('keeps the photo stored on the server', async () => {
+      store.set('users/u1', { name: 'Ana', photoURL: AVATAR });
+
+      await saveProfile('u1', { name: 'Aninha' }, ACCOUNT);
+
+      expect(store.get('users/u1')).toEqual({ name: 'Aninha', photoURL: AVATAR, updatedAt: NOW });
+    });
+
+    it('takes the photo from the fallback while no profile is stored', async () => {
+      await saveProfile('u1', { name: 'Aninha' }, { name: 'Ana', photoURL: AVATAR });
+
+      expect(store.get('users/u1')?.photoURL).toBe(AVATAR);
+    });
+  });
+
   it('drops a photo from a host the rules refuse', async () => {
-    await saveProfile('u1', { name: 'Ana', photoURL: 'https://tracker.example/a.png' });
+    await saveProfile('u1', { name: 'Ana', photoURL: 'https://tracker.example/a.png' }, ACCOUNT);
 
     expect(store.get('users/u1')?.photoURL).toBeNull();
   });
@@ -111,7 +127,7 @@ describe('saveProfile', () => {
   it('updates the user’s own record in the open matches they play in', async () => {
     store.set('matches/m1', match('bidding', anaPlayer));
 
-    await saveProfile('u1', { name: 'Aninha', photoURL: AVATAR });
+    await saveProfile('u1', { name: 'Aninha', photoURL: AVATAR }, ACCOUNT);
 
     expect(writes).toEqual([
       {
@@ -127,7 +143,7 @@ describe('saveProfile', () => {
       store.set('matches/owned', match('awaiting', null));
       store.set('matches/same', match('awaiting', { ...anaPlayer, photoURL: AVATAR }));
 
-      await saveProfile('u1', { name: 'Ana', photoURL: AVATAR });
+      await saveProfile('u1', { name: 'Ana', photoURL: AVATAR }, ACCOUNT);
 
       expect(writes).toEqual([]);
     });
@@ -138,7 +154,7 @@ describe('saveProfile', () => {
       store.set('matches/m1', match('bidding', anaPlayer, { locked: true }));
       store.set('matches/m2', match('awaiting', anaPlayer));
 
-      const saving = saveProfile('u1', { name: 'Aninha', photoURL: null });
+      const saving = saveProfile('u1', { name: 'Aninha', photoURL: null }, ACCOUNT);
 
       await expect(saving).rejects.toThrow(ProfileNotInMatchesError);
       await expect(saving).rejects.toMatchObject({ failedMatches: 1 });
@@ -150,7 +166,7 @@ describe('saveProfile', () => {
     it('keeps the saved profile and says the matches were not updated', async () => {
       failListing = true;
 
-      const saving = saveProfile('u1', { name: 'Aninha', photoURL: null });
+      const saving = saveProfile('u1', { name: 'Aninha', photoURL: null }, ACCOUNT);
 
       await expect(saving).rejects.toMatchObject({ failedMatches: null });
       expect(store.get('users/u1')?.name).toBe('Aninha');
@@ -161,12 +177,10 @@ describe('saveProfile', () => {
     it('leaves the matches to the newer profile', async () => {
       store.set('matches/m1', match('bidding', anaPlayer));
 
-      const setDoc = (await import('firebase/firestore')).setDoc;
-      const saving = saveProfile('u1', { name: 'Aninha', photoURL: null });
-
       // The newer save lands after this one stored its profile.
-      await setDoc({ path: 'users/u1' } as never, { name: 'Ana Maria', photoURL: null });
-      await saving;
+      beforeListing = () => store.set('users/u1', { name: 'Ana Maria', photoURL: null });
+
+      await saveProfile('u1', { name: 'Aninha', photoURL: null }, ACCOUNT);
 
       expect(writes).toEqual([]);
     });

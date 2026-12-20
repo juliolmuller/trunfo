@@ -70,20 +70,28 @@ describe('ProfileDialog', () => {
     await userEvent.click(screen.getByRole('radio', { name: 'Avatar 1' }));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
-    expect(saveProfile).toHaveBeenCalledWith('u1', {
-      name: 'Aninha',
-      photoURL: expect.stringMatching(/^https:\/\/api\.dicebear\.com\/10\.x\/thumbs\/svg\?seed=/),
-    });
+    expect(saveProfile).toHaveBeenCalledWith(
+      'u1',
+      {
+        name: 'Aninha',
+        photoURL: expect.stringMatching(/^https:\/\/api\.dicebear\.com\/10\.x\/thumbs\/svg\?seed=/),
+      },
+      { name: 'Ana', photoURL: GOOGLE_PHOTO },
+    );
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('saves no photo', async () => {
+  it('saves no photo, leaving the untouched name to the stored profile', async () => {
     renderDialog();
 
     await userEvent.click(screen.getByRole('radio', { name: 'Sem foto' }));
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
-    expect(saveProfile).toHaveBeenCalledWith('u1', { name: 'Ana', photoURL: null });
+    expect(saveProfile).toHaveBeenCalledWith(
+      'u1',
+      { photoURL: null },
+      { name: 'Ana', photoURL: GOOGLE_PHOTO },
+    );
   });
 
   describe('when the saved profile changes while it is open', () => {
@@ -101,7 +109,12 @@ describe('ProfileDialog', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
-      expect(saveProfile).toHaveBeenCalledWith('u1', { name: 'Aninha', photoURL: GENERATED });
+      // Only the name is the user's choice: the photo is left to the stored profile.
+      expect(saveProfile).toHaveBeenCalledWith(
+        'u1',
+        { name: 'Aninha' },
+        { name: 'Ana B', photoURL: GENERATED },
+      );
     });
   });
 
