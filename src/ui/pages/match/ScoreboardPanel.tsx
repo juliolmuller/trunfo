@@ -23,7 +23,16 @@ import { type MatchView } from './types';
  * hand's change. Players who left show, dimmed, only with the _incluir
  * inativos_ switch on, a choice kept on this device (D13).
  */
-export function ScoreboardPanel({ view }: { view: MatchView }): ReactNode {
+export function ScoreboardPanel({
+  view,
+  embedded = false,
+}: {
+  /**
+   * Drawn without its own card, inside a side panel.
+   */
+  embedded?: boolean;
+  view: MatchView;
+}): ReactNode {
   const [includeInactive, setIncludeInactive] = useDevicePreference(
     'trunfo.scoreboard.includeInactive',
     false,
@@ -43,7 +52,19 @@ export function ScoreboardPanel({ view }: { view: MatchView }): ReactNode {
   const leader = rows[0];
 
   return (
-    <Card>
+    <Card
+      sx={
+        embedded
+          ? {
+              bgcolor: 'transparent',
+              backgroundImage: 'none',
+              border: 0,
+              borderRadius: 0,
+              boxShadow: 'none',
+            }
+          : undefined
+      }
+    >
       <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
           <EmojiEventsOutlined sx={{ color: 'secondary.main' }} />
@@ -107,7 +128,11 @@ export function ScoreboardPanel({ view }: { view: MatchView }): ReactNode {
               <Box
                 component="th"
                 scope="col"
-                sx={{ width: 36, textAlign: 'left !important', pl: '0 !important' }}
+                sx={{
+                  width: 36,
+                  textAlign: 'left !important',
+                  pl: '0 !important',
+                }}
               >
                 #
               </Box>

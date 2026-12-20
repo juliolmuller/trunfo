@@ -1,7 +1,7 @@
 import { createBrowserRouter } from 'react-router';
 
 import { PageLoader } from './components/PageLoader';
-import { AppLayout } from './layout/AppLayout';
+import { AppLayout, type RouteHandle } from './layout/AppLayout';
 import { RouteError } from './layout/RouteError';
 
 /**
@@ -28,6 +28,8 @@ export const router = createBrowserRouter([
           },
           {
             path: 'matches/:matchId',
+            // The scoreboard is a side panel at the left edge of the screen.
+            handle: { fullBleed: true } satisfies RouteHandle,
             lazy: async () => ({ Component: (await import('./pages/match/MatchPage')).default }),
           },
           {

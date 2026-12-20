@@ -1,11 +1,10 @@
 import Alert from '@mui/material/Alert';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
-import Container from '@mui/material/Container';
 import Link from '@mui/material/Link';
 import Toolbar from '@mui/material/Toolbar';
 import { type ReactNode, Suspense } from 'react';
-import { Outlet, Link as RouterLink } from 'react-router';
+import { Outlet, Link as RouterLink, useMatches } from 'react-router';
 
 import { useOnline } from '~/data/hooks';
 
@@ -13,10 +12,25 @@ import { BrandMark } from '../components/BrandMark';
 import { PageLoader } from '../components/PageLoader';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
+import { PageContainer } from './PageContainer';
 import { UpdatePrompt } from './UpdatePrompt';
+
+/**
+ * What a route can tell the layout through its `handle`.
+ */
+export interface RouteHandle {
+  /**
+   * The page lays itself out edge to edge, such as with a side panel, and
+   * places its own content with `PageContainer`.
+   */
+  fullBleed?: boolean;
+}
 
 export function AppLayout(): ReactNode {
   const online = useOnline();
+  const fullBleed = useMatches().some(
+    (match) => (match.handle as RouteHandle | undefined)?.fullBleed,
+  );
 
   return (
     <Box sx={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column' }}>
@@ -72,23 +86,33 @@ export function AppLayout(): ReactNode {
           {t('app.offline')}
         </Alert>
       )}
-      <Container
+      <Box
         component="main"
         id="main"
         tabIndex={-1}
-        maxWidth="xl"
         sx={{
           flex: 1,
-          py: { xs: 2, md: 4 },
-          pb: 'calc(24px + env(safe-area-inset-bottom))',
-          px: { xs: 'max(16px, env(safe-area-inset-left))', md: 4 },
+          display: 'flex',
+          flexDirection: 'column',
           outline: 'none',
         }}
       >
-        <Suspense fallback={<PageLoader />}>
-          <Outlet />
+        <Suspense
+          fallback={
+            <PageContainer>
+              <PageLoader />
+            </PageContainer>
+          }
+        >
+          {fullBleed ? (
+            <Outlet />
+          ) : (
+            <PageContainer>
+              <Outlet />
+            </PageContainer>
+          )}
         </Suspense>
-      </Container>
+      </Box>
       <UpdatePrompt />
     </Box>
   );

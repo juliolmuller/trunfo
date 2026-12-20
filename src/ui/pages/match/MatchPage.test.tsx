@@ -2,17 +2,23 @@ import { ThemeProvider } from '@mui/material/styles';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MatchState } from '~/data/hooks';
-import { buildMatch } from '~/test/factories';
+import { MatchStatus } from '~/domain/types';
+import { buildHand, buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 import { theme } from '~/ui/theme/theme';
 
 import { MatchPage } from './MatchPage';
 
 const state = vi.hoisted(() => ({
-  match: { match: undefined, hands: undefined, stale: false, error: null } as MatchState,
+  match: {
+    match: undefined,
+    hands: undefined,
+    stale: false,
+    error: null,
+  } as MatchState,
 }));
 
 vi.mock('~/data/hooks', () => ({
@@ -32,6 +38,20 @@ const OFFERED = buildMatch({
   offer: { id: 'o1', madeAt: new Date(0), name: 'Bruno Lima', userId: 'u2' },
 });
 
+const realMatchMedia = window.matchMedia;
+
+/**
+ * Makes every media query match on a wide screen, and none on a phone.
+ */
+function setScreen(size: 'phone' | 'wide'): void {
+  window.matchMedia = (query: string) =>
+    Object.defineProperty(realMatchMedia(query), 'matches', { value: size === 'wide' });
+}
+
+afterEach(() => {
+  window.matchMedia = realMatchMedia;
+});
+
 function renderMatch(): ReturnType<typeof renderWithTheme> {
   return renderWithTheme(
     <MemoryRouter initialEntries={['/matches/match-1']}>
@@ -45,7 +65,12 @@ function renderMatch(): ReturnType<typeof renderWithTheme> {
 describe('MatchPage', () => {
   describe('when the match is offered to the user', () => {
     beforeEach(() => {
-      state.match = { match: OFFERED, hands: undefined, stale: false, error: null };
+      state.match = {
+        match: OFFERED,
+        hands: undefined,
+        stale: false,
+        error: null,
+      };
     });
 
     it('lets them answer while the history is still loading', () => {
@@ -81,7 +106,10 @@ describe('MatchPage', () => {
 
       state.match = {
         ...state.match,
-        match: { ...OFFERED, offer: { ...OFFERED.offer!, id: 'o2', madeAt: new Date(1) } },
+        match: {
+          ...OFFERED,
+          offer: { ...OFFERED.offer!, id: 'o2', madeAt: new Date(1) },
+        },
       };
       page.rerender(
         <ThemeProvider theme={theme}>
@@ -102,6 +130,93 @@ describe('MatchPage', () => {
       renderMatch();
 
       expect(screen.getByRole('button', { name: 'Aceitar' })).toBeInTheDocument();
+    });
+  });
+
+  describe('before the first hand', () => {
+    beforeEach(() => {
+      state.match = {
+        match: buildMatch({ status: MatchStatus.PLAYERS_JOINING }),
+        hands: [],
+        stale: false,
+        error: null,
+      };
+    });
+
+    it('keeps the scoreboard panel out of wide screens', () => {
+      setScreen('wide');
+      renderMatch();
+
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+      expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('table', { name: 'Placar acumulado do jogo' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('keeps the scoreboard tab out of phones', () => {
+      setScreen('phone');
+      renderMatch();
+
+      expect(screen.getByRole('tab', { name: 'Mesa' })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Placar' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('once a hand has started', () => {
+    beforeEach(() => {
+      state.match = {
+        match: buildMatch({
+          status: MatchStatus.BIDDING,
+          currentHandId: 'hand-0',
+        }),
+        hands: [buildHand()],
+        stale: false,
+        error: null,
+      };
+    });
+
+    it('shows the scoreboard in a resizable side panel on wide screens', () => {
+      setScreen('wide');
+      renderMatch();
+
+      expect(screen.getByRole('complementary')).toContainElement(
+        screen.getByRole('table', { name: 'Placar acumulado do jogo' }),
+      );
+      expect(screen.getByRole('separator', { name: 'Largura do placar' })).toBeInTheDocument();
+    });
+
+    it('shows the scoreboard in its own tab on phones', async () => {
+      setScreen('phone');
+      renderMatch();
+
+      expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
+
+      expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
+    });
+
+    it('keeps a pending answer to an offer when the side panel appears', async () => {
+      setScreen('wide');
+      state.match = { ...state.match, match: OFFERED, hands: undefined };
+      const page = renderMatch();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Aceitar' }));
+
+      state.match = { ...state.match, hands: [buildHand()] };
+      page.rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter initialEntries={['/matches/match-1']}>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+
+      expect(screen.getByRole('complementary')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Aceitar' })).toBeDisabled();
     });
   });
 });

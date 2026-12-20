@@ -305,6 +305,7 @@ export const ptBR = {
   'scoreboard.lastHand': 'Última',
   'scoreboard.bidsHit': 'Acertos',
   'scoreboard.includeInactive': 'Incluir inativos',
+  'scoreboard.resize': 'Largura do placar',
   'scoreboard.empty': 'O placar aparece depois da primeira partida.',
   'scoreboard.points': '{score} pontos',
   'scoreboard.rankLabel': '{rank}º lugar',
