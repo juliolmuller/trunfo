@@ -99,6 +99,20 @@ describe('SidePanelLayout', () => {
     expect(screen.getByText('Conteúdo')).toBeInTheDocument();
   });
 
+  it('resizes the panel when the divider is dragged, and keeps the width', () => {
+    renderLayout();
+
+    fireEvent.pointerDown(divider(), { button: 0, clientX: 400, pointerId: 1 });
+    fireEvent.pointerMove(divider(), { clientX: 520, pointerId: 1 });
+
+    expect(divider()).toHaveAttribute('aria-valuenow', '520');
+    expect(localStorage.getItem(KEY)).toBeNull();
+
+    fireEvent.pointerUp(divider(), { clientX: 520, pointerId: 1 });
+
+    expect(localStorage.getItem(KEY)).toBe('520');
+  });
+
   it('goes back to the default width on a double click', async () => {
     localStorage.setItem(KEY, '600');
     renderLayout();

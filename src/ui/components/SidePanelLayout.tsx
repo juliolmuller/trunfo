@@ -3,6 +3,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useCallback,
   useId,
   useRef,
   useState,
@@ -84,6 +85,16 @@ export function SidePanelLayout({
     setDragWidth(dragRef.current.startWidth);
   };
 
+  // A drag still going when the divider goes away (the screen got narrow, say)
+  // is dropped, so it can't come back with the divider and follow the mouse.
+  const cancelDragOnUnmount = useCallback(
+    (): (() => void) => () => {
+      dragRef.current = null;
+      setDragWidth(null);
+    },
+    [],
+  );
+
   const moveDrag = (event: PointerEvent<HTMLElement>): void => {
     if (dragRef.current) {
       setDragWidth(clamp(dragRef.current.startWidth + event.clientX - dragRef.current.startX));
@@ -143,6 +154,7 @@ export function SidePanelLayout({
             {panel}
           </Box>
           <Box
+            ref={cancelDragOnUnmount}
             role="separator"
             tabIndex={0}
             aria-label={resizeLabel}
