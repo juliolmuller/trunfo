@@ -381,6 +381,54 @@ describe('matches', () => {
       );
     });
 
+    describe('from the previous app, once a hand was played', () => {
+      // The previous app writes no late joiner mark and gives a late joiner the
+      // match's former late join setting.
+      function unmarked(player: Record<string, unknown>): Record<string, unknown> {
+        const copy = { ...player };
+
+        delete copy.lateJoiner;
+
+        return copy;
+      }
+
+      beforeEach(async () => {
+        await updateMatch({ 'handsPlayed': 1, 'settings.lateJoinStartingScore': -10 });
+      });
+
+      it('lets a user join with the former late join score', async () => {
+        await assertSucceeds(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            ...bobJoining(),
+            [`players.${BOB}`]: {
+              ...unmarked(userPlayer(BOB, 3)),
+              startingScore: -10,
+              joinedAt: serverTimestamp(),
+            },
+          }),
+        );
+      });
+
+      it('lets the owner add a guest with the former late join score', async () => {
+        await assertSucceeds(
+          updateDoc(doc(db(OWNER), 'matches/m1'), {
+            'players.g3': { ...unmarked(guestPlayer(3)), startingScore: -10 },
+            'activePlayerIds': [ALICE, 'g2', 'g3'],
+            'lastSeat': 3,
+          }),
+        );
+      });
+
+      it('does not let an unmarked late joiner pick another score', async () => {
+        await assertFails(
+          updateDoc(doc(db(BOB), 'matches/m1'), {
+            ...bobJoining(),
+            [`players.${BOB}`]: { ...unmarked(userPlayer(BOB, 3)), joinedAt: serverTimestamp() },
+          }),
+        );
+      });
+    });
+
     it('does not let an early joiner join marked as a late joiner', async () => {
       await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ lateJoiner: true })));
     });

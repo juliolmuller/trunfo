@@ -155,12 +155,15 @@ service cloud.firestore {
       // A player added now starts at 0, and is a late joiner once a hand was
       // played (`handsPlayed`, which only closing a hand raises). The owner then
       // sets the score the table agrees on (keepsPlayerIdentity, D16). The
-      // previous app version writes no `lateJoiner`: its players are accepted
-      // unmarked, so joining keeps working while the rules deploy first.
+      // previous app version writes no `lateJoiner`, and gives a late joiner the
+      // match's former `lateJoinStartingScore` setting: its players are still
+      // accepted on its own terms, unmarked, so joining keeps working while the
+      // rules deploy first. Such a record keeps that score, as it did before.
       function joinsWithStartingScore(player) {
         let late = resource.data.handsPlayed > 0;
-        return player.startingScore == 0
-          && player.get('lateJoiner', late) == late;
+        return 'lateJoiner' in player
+          ? player.startingScore == 0 && player.lateJoiner == late
+          : player.startingScore == (late ? resource.data.settings.get('lateJoinStartingScore', 0) : 0);
       }
 
       // A signed-in user adds themselves as a `user` player while players are joining.
