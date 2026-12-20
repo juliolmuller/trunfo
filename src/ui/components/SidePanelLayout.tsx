@@ -103,7 +103,7 @@ export function SidePanelLayout({
 
   const endDrag = (): void => {
     if (dragRef.current && dragWidth !== null) {
-      storeWidth(dragWidth);
+      storeWidth(clamp(dragWidth));
     }
 
     dragRef.current = null;

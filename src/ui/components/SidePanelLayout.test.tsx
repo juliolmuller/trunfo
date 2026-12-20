@@ -1,8 +1,11 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { renderWithTheme } from '~/test/render';
+import { theme } from '~/ui/theme/theme';
 
 import { SidePanelLayout } from './SidePanelLayout';
 
@@ -111,6 +114,48 @@ describe('SidePanelLayout', () => {
     fireEvent.pointerUp(divider(), { clientX: 520, pointerId: 1 });
 
     expect(localStorage.getItem(KEY)).toBe('520');
+  });
+
+  it('drops a drag when the panel goes away mid-drag', () => {
+    const layout = (withPanel: boolean): ReactElement => (
+      <ThemeProvider theme={theme}>
+        <SidePanelLayout
+          panel={withPanel ? <p>Painel</p> : undefined}
+          resizeLabel="Largura do painel"
+          storageKey={KEY}
+        >
+          <p>Conteúdo</p>
+        </SidePanelLayout>
+      </ThemeProvider>
+    );
+    const view = render(layout(true));
+
+    fireEvent.pointerDown(divider(), { button: 0, clientX: 400, pointerId: 1 });
+    fireEvent.pointerMove(divider(), { clientX: 600, pointerId: 1 });
+    view.rerender(layout(false));
+    view.rerender(layout(true));
+
+    expect(divider()).toHaveAttribute('aria-valuenow', '400');
+
+    fireEvent.pointerMove(divider(), { clientX: 700, pointerId: 1 });
+    fireEvent.pointerUp(divider(), { clientX: 700, pointerId: 1 });
+
+    expect(divider()).toHaveAttribute('aria-valuenow', '400');
+    expect(localStorage.getItem(KEY)).toBeNull();
+  });
+
+  it('keeps a dragged width within the screen when the screen shrinks mid-drag', () => {
+    renderLayout();
+
+    fireEvent.pointerDown(divider(), { button: 0, clientX: 400, pointerId: 1 });
+    fireEvent.pointerMove(divider(), { clientX: 720, pointerId: 1 });
+    act(() => {
+      window.innerWidth = 1000;
+      window.dispatchEvent(new Event('resize'));
+    });
+    fireEvent.pointerUp(divider(), { clientX: 720, pointerId: 1 });
+
+    expect(localStorage.getItem(KEY)).toBe('500');
   });
 
   it('goes back to the default width on a double click', async () => {
