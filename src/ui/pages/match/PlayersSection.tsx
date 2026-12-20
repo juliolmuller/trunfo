@@ -13,6 +13,7 @@ import CardContent from '@mui/material/CardContent';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
+import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
@@ -33,14 +34,15 @@ import {
   removePlayer,
   renamePlayer,
   saveSeats,
+  setStartingScore,
 } from '~/data/matches';
 import {
   activePlayers,
   canBringBackPlayers,
+  canEditStartingScore,
   canRemovePlayers,
   hasRoomForPlayer,
   isLateJoin,
-  joiningScore,
   movePlayer,
 } from '~/domain/players';
 import { MAX_NAME_LENGTH, MAX_PLAYERS } from '~/domain/settings';
@@ -54,12 +56,18 @@ import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
 import { type MatchView } from './types';
 
+/**
+ * Whether a typed starting score is a whole number, negative ones included.
+ */
+function isWholeNumber(value: string): boolean {
+  return value.trim() !== '' && Number.isInteger(Number(value));
+}
+
 function AddGuestForm({ view }: { view: MatchView }): ReactNode {
   const { pending, run } = useAction();
   const [name, setName] = useState('');
   // The same rule the save applies: a late join once a hand was closed.
   const late = isLateJoin(view.match.handsPlayed);
-  const startingScore = joiningScore(view.match);
   const full = !hasRoomForPlayer(view.match);
 
   const submit = async (event: FormEvent): Promise<void> => {
@@ -101,11 +109,7 @@ function AddGuestForm({ view }: { view: MatchView }): ReactNode {
           label={t('players.addGuest.label')}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          helperText={
-            late
-              ? t('players.addGuest.lateHint', { score: formatScore(startingScore) })
-              : t('players.addGuest.hint')
-          }
+          helperText={late ? t('players.addGuest.lateHint') : t('players.addGuest.hint')}
           slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
         />
         <Button
@@ -136,8 +140,10 @@ function PlayerActions({
 }): ReactNode {
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const dialogs = useDialog<'remove' | 'rename'>();
+  const dialogs = useDialog<'remove' | 'rename' | 'startingScore'>();
   const [name, setName] = useState(player.name);
+  const [score, setScore] = useState(String(player.startingScore));
+  const scoreValid = isWholeNumber(score);
   // The record the owner saw on opening a dialog, which the save is bound to.
   const [target, setTarget] = useState(player);
   // Once a hand was closed, a removed player's record stays (removePlayer).
@@ -189,6 +195,18 @@ function PlayerActions({
             }}
           >
             {t('players.rename')}
+          </MenuItem>
+        )}
+        {player.active && canEditStartingScore(player) && (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              setTarget(player);
+              setScore(String(player.startingScore));
+              dialogs.open('startingScore');
+            }}
+          >
+            {t('players.startingScore')}
           </MenuItem>
         )}
         {player.active ? (
@@ -260,6 +278,46 @@ function PlayerActions({
         </DialogActions>
       </Dialog>
 
+      <Dialog
+        open={dialogs.dialog === 'startingScore'}
+        onClose={dialogs.close}
+        fullWidth
+        maxWidth="xs"
+      >
+        <DialogTitle>{t('players.startingScore.title', { name: player.name })}</DialogTitle>
+        <DialogContent>
+          <DialogContentText>{t('players.startingScore.body')}</DialogContentText>
+          <TextField
+            autoFocus
+            type="number"
+            label={t('players.startingScore.label')}
+            value={score}
+            onChange={(event) => setScore(event.target.value)}
+            error={!scoreValid}
+            helperText={scoreValid ? undefined : t('players.startingScore.invalid')}
+            slotProps={{ htmlInput: { inputMode: 'numeric', step: 1 } }}
+            sx={{ mt: 2 }}
+          />
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
+          <Button
+            variant="contained"
+            disabled={!scoreValid}
+            loading={pending}
+            onClick={() => {
+              const closeThis = dialogs.closer();
+
+              run(() => setStartingScore(view.match.id, target, Number(score))).then(
+                (ok) => ok && closeThis(),
+              );
+            }}
+          >
+            {t('common.save')}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
       <ConfirmDialog
         open={dialogs.dialog === 'remove'}
         title={t('players.remove.title', { name: player.name })}
@@ -285,6 +343,17 @@ function PlayerActions({
       />
     </Stack>
   );
+}
+
+/**
+ * How a player plays and, for a late joiner, the score they started with.
+ */
+function playerCaption(player: MatchPlayer): string {
+  const kind = player.kind === 'user' ? t('players.kind.user') : t('players.kind.guest');
+
+  return player.lateJoiner
+    ? `${kind} · ${t('players.lateJoiner', { score: formatScore(player.startingScore) })}`
+    : kind;
 }
 
 function PlayersList({ view }: { view: MatchView }): ReactNode {
@@ -316,7 +385,7 @@ function PlayersList({ view }: { view: MatchView }): ReactNode {
           <PlayerBadge
             player={player}
             isMe={player.id === view.me?.id}
-            caption={player.kind === 'user' ? t('players.kind.user') : t('players.kind.guest')}
+            caption={playerCaption(player)}
           />
         </ListItem>
       ))}

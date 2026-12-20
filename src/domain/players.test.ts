@@ -5,10 +5,10 @@ import { buildHand, buildMatch, buildPlayer, buildPlayers } from '~/test/factori
 import {
   activePlayers,
   canBringBackPlayers,
+  canEditStartingScore,
   canRemovePlayers,
   hasRoomForPlayer,
   isLateJoin,
-  joiningScore,
   movePlayer,
   nextLeadPlayer,
   playerOfUser,
@@ -101,15 +101,13 @@ describe('hasRoomForPlayer', () => {
   });
 });
 
-describe('joiningScore', () => {
-  const settings = { ...buildMatch().settings, lateJoinStartingScore: -10 };
-
-  it('is 0 before the first hand', () => {
-    expect(joiningScore(buildMatch({ handsPlayed: 0, settings }))).toBe(0);
+describe('canEditStartingScore', () => {
+  it("allows a late joiner's", () => {
+    expect(canEditStartingScore(buildPlayer({ lateJoiner: true }))).toBe(true);
   });
 
-  it('is the late join starting score once a hand was played', () => {
-    expect(joiningScore(buildMatch({ handsPlayed: 2, settings }))).toBe(-10);
+  it("refuses any other player's", () => {
+    expect(canEditStartingScore(buildPlayer())).toBe(false);
   });
 });
 

@@ -58,11 +58,11 @@ export function isLateJoin(handsPlayed: number): boolean {
 }
 
 /**
- * The score a player joining now starts with: 0, or `lateJoinStartingScore`
- * once a hand was played.
+ * Whether the owner can change a player's starting score: only a late joiner's,
+ * as the table agrees on it when they sit down (docs/rules.md#late-joiners).
  */
-export function joiningScore(match: Pick<Match, 'handsPlayed' | 'settings'>): number {
-  return isLateJoin(match.handsPlayed) ? match.settings.lateJoinStartingScore : 0;
+export function canEditStartingScore(player: Pick<MatchPlayer, 'lateJoiner'>): boolean {
+  return player.lateJoiner;
 }
 
 /**

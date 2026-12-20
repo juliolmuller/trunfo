@@ -157,3 +157,13 @@ Ju settled the details of the ownership transfer in D13 as follows, and the app 
 - **Notice:** the pending card at the top of the user's list is the only one. The user can open the match before answering, as anyone with its link can.
 - **What the offer shows:** the match keeps the recipient's id and name while the offer is pending. Like the player records, they are readable by anyone with the match's link.
 
+## D16. The owner sets a late joiner's starting score
+
+**Date:** 2026-12-20 · **Status:** accepted · **Supersedes:** the `lateJoinStartingScore` setting of [D4](#d4-group-the-agreed-variants-in-matchsettings)
+
+Ju found that a starting score for late joiners doesn't belong in the match settings: someone joining in the middle is rare, and the players agree on that score at the table, when it happens, rather than in advance. So:
+
+- `lateJoinStartingScore` is no longer a setting. Every player, late or not, joins with `0` points.
+- A player who joins after the first hand was closed is marked `lateJoiner` on their record, which never changes afterwards.
+- The owner can change a late joiner's `startingScore` at any time before the match is closed, from the player's menu. The security rules allow that change on late joiners' records only; everyone else's starting score stays `0`.
+- Matches and player records stored before this change still load: the old setting is ignored, and a record without `lateJoiner` counts as not a late joiner.

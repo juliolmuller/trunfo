@@ -22,6 +22,7 @@ export function buildPlayer(overrides: Partial<MatchPlayer> = {}): MatchPlayer {
     photoURL: null,
     seat,
     startingScore: 0,
+    lateJoiner: false,
     joinedAt: EPOCH,
     active: true,
     ...overrides,

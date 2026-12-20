@@ -29,9 +29,10 @@ import {
 import {
   activePlayers,
   canBringBackPlayers,
+  canEditStartingScore,
   canRemovePlayers,
   hasRoomForPlayer,
-  joiningScore,
+  isLateJoin,
 } from '~/domain/players';
 import { isValidTricks, scoringProblem } from '~/domain/reporting';
 import {
@@ -160,7 +161,7 @@ function playerName(name: string): string {
  * A user's player record. Their account name is cut to `MAX_NAME_LENGTH`, the
  * longest name the security rules accept.
  */
-function userPlayerDoc(user: User, seat: number, startingScore: number): DocumentData {
+function userPlayerDoc(user: User, seat: number, lateJoiner: boolean): DocumentData {
   return playerToDoc(
     {
       kind: 'user',
@@ -168,7 +169,8 @@ function userPlayerDoc(user: User, seat: number, startingScore: number): Documen
       userId: user.id,
       photoURL: storedPhotoURL(user.photoURL),
       seat,
-      startingScore,
+      startingScore: 0,
+      lateJoiner,
     },
     serverTimestamp(),
   );
@@ -199,7 +201,7 @@ export async function createMatch(
       createdAt: serverTimestamp(),
       status: MatchStatus.PLAYERS_JOINING,
       settings,
-      players: ownerPlays ? { [owner.id]: userPlayerDoc(owner, 1, 0) } : {},
+      players: ownerPlays ? { [owner.id]: userPlayerDoc(owner, 1, false) } : {},
       memberIds: [owner.id],
       currentHandId: null,
       handsPlayed: 0,
@@ -278,23 +280,25 @@ async function addPlayerInTransaction(
 }
 
 /**
- * Adds the signed-in user as a player, with the starting score the security
- * rules require, read from the match as it is now. A user who was removed but
- * kept their record comes back to the table with it instead.
+ * Adds the signed-in user as a player. Everyone starts at 0; one joining after
+ * the first hand was closed is marked a late joiner, read from the match as it
+ * is now, so the owner can set the score the table agrees on
+ * (setStartingScore). A user who was removed but kept their record comes back
+ * to the table with it instead.
  */
 export async function joinMatch(match: Match, user: User): Promise<void> {
   await addPlayerInTransaction(
     match.id,
-    (seat, current) => userPlayerDoc(user, seat, joiningScore(current)),
+    (seat, current) => userPlayerDoc(user, seat, isLateJoin(current.handsPlayed)),
     user.id,
     user.id,
   );
 }
 
 /**
- * Adds a guest player. Their starting score follows the same rule as a user
- * joining (`joiningScore`), read from the match in the transaction, so a guest
- * added while the first hand is still open starts at 0.
+ * Adds a guest player at 0 points. Like a user joining, they are a late joiner
+ * when added after the first hand was closed, read from the match in the
+ * transaction.
  */
 export async function addGuest(match: Match, name: string): Promise<void> {
   const id = doc(collection(db, 'ids')).id;
@@ -309,7 +313,8 @@ export async function addGuest(match: Match, name: string): Promise<void> {
           userId: null,
           photoURL: null,
           seat,
-          startingScore: joiningScore(current),
+          startingScore: 0,
+          lateJoiner: isLateJoin(current.handsPlayed),
         },
         serverTimestamp(),
       ),
@@ -353,6 +358,44 @@ export async function renamePlayer(
     }
 
     transaction.update(matchRef(matchId), { [`players.${player.id}.name`]: name.trim() });
+  });
+}
+
+/**
+ * Thrown when the owner changes the starting score of a player who is not a
+ * late joiner: the others start at 0 (docs/rules.md#late-joiners).
+ */
+export class NotLateJoinerError extends Error {
+  public constructor(message = 'Only a late joiner has a starting score to change.') {
+    super(message);
+    this.name = 'NotLateJoinerError';
+  }
+}
+
+/**
+ * Sets the starting score of a late joiner, the one the table agreed on when
+ * they sat down, rounded to a whole number. Bound to the record the owner saw,
+ * like a rename.
+ */
+export async function setStartingScore(
+  matchId: string,
+  player: MatchPlayer,
+  score: number,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const current = sameRecord(await currentMatchIn(transaction, matchId), player);
+
+    if (!current) {
+      throw new StalePlayerError();
+    }
+
+    if (!canEditStartingScore(current)) {
+      throw new NotLateJoinerError();
+    }
+
+    transaction.update(matchRef(matchId), {
+      [`players.${player.id}.startingScore`]: Math.round(score),
+    });
   });
 }
 

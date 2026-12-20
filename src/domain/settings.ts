@@ -45,7 +45,6 @@ export function defaultSettings(): MatchSettings {
     zeroBidScores: false,
     zeroBidPoints: DEFAULT_ZERO_BID_POINTS,
     bidSumRule: BidSumRule.FREE,
-    lateJoinStartingScore: 0,
   };
 }
 

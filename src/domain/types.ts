@@ -28,7 +28,6 @@ export type PlayerKind = 'guest' | 'user';
 
 export interface MatchSettings {
   bidSumRule: BidSumRule;
-  lateJoinStartingScore: number;
   /**
    * The points for a hit zero bid, used when `zeroBidScores` is on.
    */
@@ -44,6 +43,11 @@ export interface MatchPlayer {
   id: string;
   joinedAt: Date;
   kind: PlayerKind;
+  /**
+   * Whether the player joined after the first hand was closed. Only a late
+   * joiner's `startingScore` can be changed, by the owner.
+   */
+  lateJoiner: boolean;
   name: string;
   photoURL: null | string;
   /**

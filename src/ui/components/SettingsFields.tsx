@@ -7,7 +7,6 @@ import RadioGroup from '@mui/material/RadioGroup';
 import Slider from '@mui/material/Slider';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { type ReactNode } from 'react';
 
@@ -18,12 +17,10 @@ import { formatScore } from '../i18n/format';
 import { t } from '../i18n/t';
 
 /**
- * The editable form of `MatchSettings`: the starting score stays as typed until
- * it is saved.
+ * The editable form of `MatchSettings`.
  */
 export interface SettingsDraft {
   bidSumRule: BidSumRule;
-  lateJoinStartingScore: string;
   zeroBidPoints: number;
   zeroBidScores: boolean;
 }
@@ -110,15 +107,6 @@ export function SettingsFields({ value, onChange }: SettingsFieldsProps): ReactN
           <FormHelperText sx={{ mt: 0 }}>{t('settings.zeroBidScores.hint')}</FormHelperText>
         )}
       </FormControl>
-
-      <TextField
-        type="number"
-        label={t('settings.lateJoinStartingScore')}
-        value={value.lateJoinStartingScore}
-        onChange={(event) => set({ lateJoinStartingScore: event.target.value })}
-        slotProps={{ htmlInput: { inputMode: 'numeric', step: 5 } }}
-        sx={{ maxWidth: 360 }}
-      />
     </Stack>
   );
 }

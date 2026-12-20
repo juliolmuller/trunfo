@@ -106,7 +106,6 @@ export const ptBR = {
     'O jogo já começou: as regras ficam como estão. Só o nome ainda pode mudar.',
   'settings.lockedError':
     'Uma partida começou enquanto você editava, e as regras ficaram fixas. Só o nome ainda pode mudar.',
-  'settings.lateJoinStartingScore': 'Pontuação inicial de quem entra no meio',
   'settings.summary.sequence': 'Cartas: {sequence}',
   'settings.title': 'Configurações do jogo',
   'settings.save': 'Salvar',
@@ -196,7 +195,8 @@ export const ptBR = {
     'Para quem joga na mesa sem usar o app. Você registra os palpites e resultados dele.',
   'players.addGuest.submit': 'Adicionar',
   'players.addGuest.error': 'Não deu para adicionar {name}. Tente de novo.',
-  'players.addGuest.lateHint': 'Entra no meio do jogo com {score} pontos.',
+  'players.addGuest.lateHint':
+    'Entra no meio do jogo com 0 pontos. Depois, ajuste a pontuação inicial no menu do jogador.',
   'players.full': 'A mesa está cheia: o máximo é {max} jogadores.',
   'players.seat': 'Lugar {seat}',
   'players.kind.user': 'Joga pelo app',
@@ -206,6 +206,13 @@ export const ptBR = {
   'players.moveDown': 'Descer {name} na ordem da mesa',
   'players.rename': 'Renomear',
   'players.rename.title': 'Renomear jogador',
+  'players.lateJoiner': 'Entrou no meio com {score} pontos',
+  'players.startingScore': 'Ajustar pontuação inicial',
+  'players.startingScore.title': 'Pontuação inicial de {name}',
+  'players.startingScore.body':
+    'Quem entra no meio do jogo começa com a pontuação que a mesa combinar. Ela entra no total do placar.',
+  'players.startingScore.label': 'Pontuação inicial',
+  'players.startingScore.invalid': 'Digite um número inteiro.',
   'players.remove': 'Tirar da mesa',
   'players.remove.title': 'Tirar {name} da mesa?',
   'players.remove.bodyPlayed':

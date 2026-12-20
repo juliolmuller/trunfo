@@ -9,7 +9,6 @@ describe('settingsFromDraft', () => {
     zeroBidScores: true,
     zeroBidPoints: -10,
     bidSumRule: 'mustEqual' as const,
-    lateJoinStartingScore: '-10',
   };
 
   it('builds the settings the draft describes', () => {
@@ -17,23 +16,6 @@ describe('settingsFromDraft', () => {
       zeroBidScores: true,
       zeroBidPoints: -10,
       bidSumRule: 'mustEqual',
-      lateJoinStartingScore: -10,
-    });
-  });
-
-  describe('with an empty starting score', () => {
-    it('uses zero', () => {
-      expect(settingsFromDraft({ ...draft, lateJoinStartingScore: '' }).lateJoinStartingScore).toBe(
-        0,
-      );
-    });
-  });
-
-  describe('with a fractional starting score', () => {
-    it('rounds it', () => {
-      expect(
-        settingsFromDraft({ ...draft, lateJoinStartingScore: '7.6' }).lateJoinStartingScore,
-      ).toBe(8);
     });
   });
 });
