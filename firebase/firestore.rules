@@ -381,8 +381,9 @@ service cloud.firestore {
       // change, and a late joiner's `startingScore` (D16), so `kind`, `userId`,
       // `joinedAt` and `lateJoiner` never do (D14). The rules can't loop over the map, so the
       // owner edits only the records of players at the table, at most 20
-      // (`activePlayerIds`), and at most two at once, as a rename or swapping
-      // two seats does; the rules check each player at the table in turn. A
+      // (`activePlayerIds`), and at most two at once (changesAtMostTwoPlayers,
+      // checked first), as a rename or swapping two seats does; the rules check
+      // each player at the table in turn. A
       // record is deleted only with its player leaving the table, and only
       // before any hand was closed: from then on the record of a player who
       // left stays, for past hands and for them to come back with.
@@ -390,8 +391,7 @@ service cloud.firestore {
         let players = request.resource.data.players.diff(resource.data.players);
         let changed = players.changedKeys();
         let table = resource.data.activePlayerIds;
-        return changed.size() <= 2
-          && changed.hasOnly(table)
+        return changed.hasOnly(table)
           && (players.removedKeys().size() == 0
             || (resource.data.handsPlayed == 0 && players.removedKeys().hasOnly(table)))
           && keepsIdentityAt(table, changed, 0) && keepsIdentityAt(table, changed, 1)
@@ -420,9 +420,64 @@ service cloud.firestore {
             && after.startingScore is int);
       }
 
+      // The owner moves a player to another seat (D19). Dragging a player
+      // across the table changes the seat of everyone in between: more records
+      // than the update for the owner checks in one request. So a write that changes only seats has a rule of its own,
+      // which checks just that: each record it changes is of a player at the
+      // table, and only its seat changed, to a whole number of at least 1.
+      // Each record costs part of the 1,000 expressions Firestore evaluates in
+      // one request, so the app changes at most 10 records in one write and
+      // saves a longer move in hops (MAX_SEATS_PER_WRITE): keep these lean.
+      function onlyReseatsTable() {
+        let before = resource.data.players;
+        let after = request.resource.data.players;
+        let players = after.diff(before);
+        let changed = players.changedKeys();
+        let table = resource.data.activePlayerIds;
+        let seated = table.size();
+        // Nothing added or removed, and only players at the table changed.
+        return players.affectedKeys() == changed
+          && changed.hasOnly(table)
+          && (seated <= 0 || reseats(changed, before, after, table[0]))
+          && (seated <= 1 || reseats(changed, before, after, table[1]))
+          && (seated <= 2 || reseats(changed, before, after, table[2]))
+          && (seated <= 3 || reseats(changed, before, after, table[3]))
+          && (seated <= 4 || reseats(changed, before, after, table[4]))
+          && (seated <= 5 || reseats(changed, before, after, table[5]))
+          && (seated <= 6 || reseats(changed, before, after, table[6]))
+          && (seated <= 7 || reseats(changed, before, after, table[7]))
+          && (seated <= 8 || reseats(changed, before, after, table[8]))
+          && (seated <= 9 || reseats(changed, before, after, table[9]))
+          && (seated <= 10 || reseats(changed, before, after, table[10]))
+          && (seated <= 11 || reseats(changed, before, after, table[11]))
+          && (seated <= 12 || reseats(changed, before, after, table[12]))
+          && (seated <= 13 || reseats(changed, before, after, table[13]))
+          && (seated <= 14 || reseats(changed, before, after, table[14]))
+          && (seated <= 15 || reseats(changed, before, after, table[15]))
+          && (seated <= 16 || reseats(changed, before, after, table[16]))
+          && (seated <= 17 || reseats(changed, before, after, table[17]))
+          && (seated <= 18 || reseats(changed, before, after, table[18]))
+          && (seated <= 19 || reseats(changed, before, after, table[19]));
+      }
+
+      function reseats(changed, before, after, id) {
+        return !(id in changed) || onlyNewSeat(before[id], after[id]);
+      }
+
+      function onlyNewSeat(before, after) {
+        return after.diff(before).affectedKeys().hasOnly(['seat'])
+          && after.seat is int
+          && after.seat >= 1;
+      }
+
       // The owner runs an open match. `createdBy` and `createdAt` never change,
-      // and ownership only passes through an offer the new owner accepts.
+      // and ownership only passes through an offer the new owner accepts. A
+      // write that changes more than two player records can only be a move to
+      // another seat (below), so it is turned away first, before the checks
+      // that cost the most: every rule of a request shares one budget of
+      // expressions.
       allow update: if isOwner()
+        && changesAtMostTwoPlayers()
         && resource.data.status != 'closed'
         && validMatchShape(request.resource.data)
         && !changedKeys().hasAny(['createdBy', 'createdAt', 'owner', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
@@ -443,8 +498,24 @@ service cloud.firestore {
         && validOffer(request.resource.data)
         && isNewOfferStamped();
 
-      allow update: if isSelfJoin() || isSelfReturn() || isOfferAccepted() || isOfferDeclined()
-        || isOwnProfileUpdate();
+
+      allow update: if changesAtMostTwoPlayers()
+        && (isSelfJoin() || isSelfReturn() || isOfferAccepted() || isOfferDeclined()
+          || isOwnProfileUpdate());
+
+      // A move to another seat that changes more than two records (D19). Every
+      // rule of a request shares one budget of expressions, so this one turns
+      // away first what the update for the owner above takes: up to two
+      // records, as a rename or a swap of two seats.
+      allow update: if !changesAtMostTwoPlayers()
+        && isOwner()
+        && resource.data.status != 'closed'
+        && changedKeys().hasOnly(['players'])
+        && onlyReseatsTable();
+
+      function changesAtMostTwoPlayers() {
+        return request.resource.data.players.diff(resource.data.players).affectedKeys().size() <= 2;
+      }
 
       allow delete: if false;
 

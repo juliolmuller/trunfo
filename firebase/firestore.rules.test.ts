@@ -869,8 +869,80 @@ describe('matches', () => {
       it('does not let the owner change three records at once', async () => {
         await seatGuests(3, 3);
         await assertFails(
-          editPlayers({ 'players.g1.seat': 3, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          editPlayers({
+            'players.g1.name': 'Gil',
+            'players.g2.seat': 1,
+            'players.g3.seat': 2,
+          }),
         );
+      });
+
+      describe('when only seats change', () => {
+        it('lets the owner move a player across several seats at once', async () => {
+          await seatGuests(3, 3);
+          await assertSucceeds(
+            editPlayers({ 'players.g1.seat': 3, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          );
+        });
+
+        it('lets the owner move a player ten seats on a full table, as one hop', async () => {
+          const table = await seatGuests(20, 20);
+          // The last player moves nine seats up: they and the nine before them.
+          const moved = table.slice(10);
+          const seats = Object.fromEntries(
+            moved.map((id, index) => [
+              `players.${id}.seat`,
+              index === moved.length - 1 ? 11 : index + 12,
+            ]),
+          );
+
+          await assertSucceeds(editPlayers(seats));
+        });
+
+        it('does not let the owner change anything else with the seats', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'players.g3.joinedAt': new Date(0),
+            }),
+          );
+        });
+
+        it('does not let the owner give a seat below 1', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({ 'players.g1.seat': 0, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          );
+        });
+
+        it('does not let the owner move a player who left', async () => {
+          await seatGuests(4, 3);
+          await assertFails(
+            editPlayers({ 'players.g1.seat': 4, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          );
+        });
+
+        it('does not let another member move players', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            updateDoc(doc(db(BOB), 'matches/m1'), {
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+            }),
+          );
+        });
+
+        it('does not let the owner move players in a closed match', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({ status: 'closed' });
+          await assertFails(
+            editPlayers({ 'players.g1.seat': 3, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          );
+        });
       });
 
       it('does not let the owner turn a guest into a user', async () => {

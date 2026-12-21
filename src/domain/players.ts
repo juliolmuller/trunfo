@@ -66,32 +66,30 @@ export function canEditStartingScore(player: Pick<MatchPlayer, 'lateJoiner'>): b
 }
 
 /**
- * Moves a player one place up (`-1`) or down (`+1`) among `players`, by
- * swapping seats with their neighbor, and returns the players in the new order.
- * Seats are swapped, not renumbered, so a player left out of `players` (one who
- * left the table) keeps a seat no one else takes, and gets it back when they
- * return.
+ * Moves a player to the position `to` (from 0) among `players`, and returns the
+ * players in the new order. The seats `players` had are handed out again in the
+ * new order, not renumbered, so a player left out of `players` (one who left
+ * the table) keeps a seat no one else takes, and gets it back when they return.
+ * An unknown player or a position off the table keeps the order.
  */
 export function movePlayer(
   players: readonly MatchPlayer[],
   playerId: string,
-  offset: -1 | 1,
+  to: number,
 ): MatchPlayer[] {
   const ordered = [...players].sort((first, second) => first.seat - second.seat);
   const from = ordered.findIndex((player) => player.id === playerId);
-  const to = from + offset;
 
-  if (from < 0 || to < 0 || to >= ordered.length) {
+  if (from < 0 || to < 0 || to >= ordered.length || from === to) {
     return ordered;
   }
 
-  const moved = ordered[from] as MatchPlayer;
-  const neighbor = ordered[to] as MatchPlayer;
+  const seats = ordered.map((player) => player.seat);
+  const [moved] = ordered.splice(from, 1) as [MatchPlayer];
 
-  ordered[to] = { ...moved, seat: neighbor.seat };
-  ordered[from] = { ...neighbor, seat: moved.seat };
+  ordered.splice(to, 0, moved);
 
-  return ordered;
+  return ordered.map((player, index) => ({ ...player, seat: seats[index] as number }));
 }
 
 /**

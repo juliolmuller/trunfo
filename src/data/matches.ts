@@ -33,6 +33,7 @@ import {
   canRemovePlayers,
   hasRoomForPlayer,
   isLateJoin,
+  movePlayer,
 } from '~/domain/players';
 import { isValidTricks, scoringProblem } from '~/domain/reporting';
 import {
@@ -547,6 +548,49 @@ export async function saveSeats(
 
     transaction.update(matchRef(matchId), changes);
   });
+}
+
+/**
+ * Most player records one move to another seat changes in a single write. The
+ * security rules check each record a write changes, within the 1,000
+ * expressions Firestore evaluates per request, so a longer move on a big table
+ * is saved in hops
+ * (docs/decisions.md#d19-the-owner-drags-players-to-other-seats).
+ */
+export const MAX_SEATS_PER_WRITE = 10;
+
+/**
+ * Moves a player to the position `to` (from 0) at the table the owner saw
+ * (`seen`), giving them that seat and moving everyone in between by one seat. A
+ * move that changes up to `MAX_SEATS_PER_WRITE` seats is one atomic write. A
+ * longer one is saved in hops toward the new seat, each a complete table order
+ * of its own, so a failure midway leaves the player in a seat on the way and
+ * the table still in a valid order.
+ */
+export async function moveSeat(
+  matchId: string,
+  seen: readonly MatchPlayer[],
+  playerId: string,
+  to: number,
+): Promise<void> {
+  let table = activePlayers(seen);
+  let at = table.findIndex((player) => player.id === playerId);
+
+  if (at < 0 || to < 0 || to >= table.length) {
+    return;
+  }
+
+  while (at !== to) {
+    const hop = Math.sign(to - at) * Math.min(Math.abs(to - at), MAX_SEATS_PER_WRITE - 1);
+    const moved = movePlayer(table, playerId, at + hop);
+    const changed = moved.filter(
+      (player) => table.find((before) => before.id === player.id)?.seat !== player.seat,
+    );
+
+    await saveSeats(matchId, table, changed);
+    table = moved;
+    at += hop;
+  }
 }
 
 /**

@@ -21,6 +21,7 @@ import {
   InvalidRecordError,
   joinMatch,
   MatchFullError,
+  moveSeat,
   NotLateJoinerError,
   OfferGoneError,
   offerOwnership,
@@ -688,6 +689,68 @@ describe('player operations', () => {
 
       await expect(setStartingScore('match-1', stale, 10)).rejects.toThrow(StalePlayerError);
       expect(storedMatch().players.p2.startingScore).toBe(0);
+    });
+  });
+
+  describe('moveSeat', () => {
+    const seats = (): Record<string, number> =>
+      Object.fromEntries(
+        Object.entries(storedMatch().players as Record<string, DocumentData>).map(
+          ([id, player]) => [id, player.seat as number],
+        ),
+      );
+
+    describe('with a move of a few seats', () => {
+      it('gives the player the new seat and moves the players in between', async () => {
+        seatTwenty();
+
+        const seen = Array.from({ length: 20 }, (_, index) =>
+          buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+        );
+
+        await moveSeat('match-1', seen, 'p6', 0);
+
+        expect(seats()).toMatchObject({ p6: 4, p4: 5, p5: 6, p7: 7 });
+      });
+    });
+
+    describe('with a move across a full table', () => {
+      it('ends with the same order as a single move, in hops', async () => {
+        seatTwenty();
+
+        const seen = Array.from({ length: 20 }, (_, index) =>
+          buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+        );
+        const expected = Object.fromEntries(
+          ['p23', ...Array.from({ length: 19 }, (_, index) => `p${index + 4}`)].map((id, index) => [
+            id,
+            index + 4,
+          ]),
+        );
+
+        await moveSeat('match-1', seen, 'p23', 0);
+
+        expect(seats()).toEqual({ p3: 3, ...expected });
+      });
+    });
+
+    it('keeps the seat of a player who left', async () => {
+      seatTwenty();
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+
+      await moveSeat('match-1', seen, 'p4', 19);
+
+      expect(seats().p3).toBe(3);
+      expect(seats().p4).toBe(23);
+    });
+
+    it('refuses a move from a table that changed since the owner saw it', async () => {
+      const stale = [buildPlayer({ id: 'p1', seat: 2 }), buildPlayer({ id: 'p2', seat: 1 })];
+
+      await expect(moveSeat('match-1', stale, 'p1', 0)).rejects.toThrow(StalePlayerError);
     });
   });
 

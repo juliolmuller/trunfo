@@ -189,3 +189,16 @@ Ju asked for each user to choose the name and photo others see, instead of alway
 - **Photo hosts:** a photo used to come only from Google's photo host, so a public scoreboard never made its viewers load an image from elsewhere. DiceBear's API is now the one other host. The security rules accept only its exact URL shape (version, offered style and a letters-and-digits seed, no other options), so it can't be used to load anything else or to tell one viewer from another.
 - **Matches:** a player record keeps its own copy of the name and photo. Saving the profile also updates the user's own record in every match they are a member of that is not closed, players who left included; closed matches keep the name and photo they were played with. The security rules let a user change their own record's `name` and `photoURL`, and nothing else, while the match is not closed. A rename by the owner in an open match is replaced by the user's next profile change.
 - **Without a Google photo:** Google gives every account a `photoURL`, a letter on a colored background when the user set no photo of their own, so "the account's photo" is always offered for Google sign-in.
+
+## D19. The owner drags players to other seats
+
+**Date:** 2026-12-21 · **Status:** accepted
+
+Ju asked to replace the up and down arrows of the players list with drag and drop, with motion polished enough to show the family. So:
+
+- The owner moves a player to another seat by dragging their row by its grip, with a mouse or a finger, or from the keyboard (space or enter to pick the player up, the up and down arrows to move, space or enter to drop, Esc to cancel). Each step is announced to screen readers in Portuguese.
+- While a player is dragged, the other rows slide out of the way and every seat card shows the seat it would get. On drop, the row settles into place and lights up for a moment. Devices that ask for reduced motion get none of this motion.
+- A move takes the new seat and moves every player in between by one seat, so one move can change the seats of many records. The update rule for the owner checks at most two records at once (a rename, or a swap of two seats), so the security rules have a rule of their own for a write that changes only seats: every record it changes belongs to a player at the table, and only its seat changed, to a whole number of at least 1.
+- Every rule of a request shares Firestore's budget of 1,000 evaluated expressions, and each record costs part of it. So a move is one atomic transaction, bound to the table the owner saw, while it changes up to 10 seats; a longer one, only possible on a table of 11 or more, is saved in hops of up to 10 seats toward the new seat. Each hop is a complete, valid table order, so a failure midway leaves the player in a seat on the way. The owner sees the final order right away; others may see the player pass through a seat on the way.
+- The drag and drop comes from [dnd kit](https://dndkit.com) (`@dnd-kit/core` and `@dnd-kit/sortable`): MUI has no sortable list, and dnd kit supports React 19, touch, the keyboard and screen readers.
+
