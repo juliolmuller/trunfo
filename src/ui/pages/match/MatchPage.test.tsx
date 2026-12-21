@@ -155,12 +155,25 @@ describe('MatchPage', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('keeps the scoreboard tab out of phones', () => {
+    it('keeps the history out of wide screens', () => {
+      setScreen('wide');
+      renderMatch();
+
+      expect(
+        screen.queryByRole('heading', { name: 'Histórico de partidas' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows the table on phones without any tabs', () => {
       setScreen('phone');
       renderMatch();
 
-      expect(screen.getByRole('tab', { name: 'Mesa' })).toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Placar' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+      expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Histórico de partidas' }),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -198,6 +211,24 @@ describe('MatchPage', () => {
       expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
     });
 
+    it('keeps the history out of wide screens until a hand is closed', () => {
+      setScreen('wide');
+      renderMatch();
+
+      expect(
+        screen.queryByRole('heading', { name: 'Histórico de partidas' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('keeps the history tab out of phones until a hand is closed', () => {
+      setScreen('phone');
+      renderMatch();
+
+      expect(screen.getByRole('tab', { name: 'Mesa' })).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tab', { name: 'Placar' })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Histórico' })).not.toBeInTheDocument();
+    });
+
     it('keeps a pending answer to an offer when the side panel appears', async () => {
       setScreen('wide');
       state.match = { ...state.match, match: OFFERED, hands: undefined };
@@ -218,6 +249,36 @@ describe('MatchPage', () => {
 
       expect(screen.getByRole('complementary')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Aceitar' })).toBeDisabled();
+    });
+  });
+
+  describe('once a hand has been closed', () => {
+    beforeEach(() => {
+      state.match = {
+        match: buildMatch({ status: MatchStatus.BIDDING, currentHandId: 'hand-1' }),
+        hands: [
+          buildHand({ bids: [1, 0, 1], tricksWon: [1, 1, 1], closedAt: new Date(0) }),
+          buildHand({ index: 1 }),
+        ],
+        stale: false,
+        error: null,
+      };
+    });
+
+    it('shows the history below the table on wide screens', () => {
+      setScreen('wide');
+      renderMatch();
+
+      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+    });
+
+    it('shows the history in its own tab on phones', async () => {
+      setScreen('phone');
+      renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+
+      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
     });
   });
 });
