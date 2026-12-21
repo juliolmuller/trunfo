@@ -119,10 +119,13 @@ export function MatchPage(): ReactNode {
     </Stack>
   );
   const history = <HistoryPanel view={view} />;
-  // Before the first hand there is no score and no history to show, and the
-  // page stays simple: only the table, with no tabs on phones.
+  // A section with nothing in it is hidden, so the page stays simple: the
+  // scoreboard shows from the first hand, the history from the first closed
+  // one. With only the table left, phones show no tabs.
   const hasHands = view.hands.length > 0;
-  const shownTab = hasHands ? tab : 'table';
+  const hasHistory = view.hands.some((hand) => hand.closedAt !== null);
+  const shownTab =
+    (tab === 'scoreboard' && !hasHands) || (tab === 'history' && !hasHistory) ? 'table' : tab;
 
   return withOffer(
     <Stack spacing={2}>
@@ -162,12 +165,14 @@ export function MatchPage(): ReactNode {
                 id="tab-scoreboard"
                 aria-controls="panel-scoreboard"
               />
-              <Tab
-                value="history"
-                label={t('match.tabs.history')}
-                id="tab-history"
-                aria-controls="panel-history"
-              />
+              {hasHistory && (
+                <Tab
+                  value="history"
+                  label={t('match.tabs.history')}
+                  id="tab-history"
+                  aria-controls="panel-history"
+                />
+              )}
             </Tabs>
           )}
           <Box
@@ -185,11 +190,11 @@ export function MatchPage(): ReactNode {
       )}
 
       {/* Laptops and TVs: the table with the history below it, once a hand has
-          been dealt. The scoreboard is a side panel, outside this column. */}
+          been closed. The scoreboard is a side panel, outside this column. */}
       {wide && (
         <>
           {table}
-          {hasHands && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
+          {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
         </>
       )}
     </Stack>,

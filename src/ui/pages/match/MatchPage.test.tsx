@@ -211,22 +211,22 @@ describe('MatchPage', () => {
       expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
     });
 
-    it('shows the history below the table on wide screens', () => {
+    it('keeps the history out of wide screens until a hand is closed', () => {
       setScreen('wide');
       renderMatch();
 
-      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Histórico de partidas' }),
+      ).not.toBeInTheDocument();
     });
 
-    it('shows the history in its own tab on phones', async () => {
+    it('keeps the history tab out of phones until a hand is closed', () => {
       setScreen('phone');
       renderMatch();
 
       expect(screen.getByRole('tab', { name: 'Mesa' })).toHaveAttribute('aria-selected', 'true');
-
-      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
-
-      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Placar' })).toBeInTheDocument();
+      expect(screen.queryByRole('tab', { name: 'Histórico' })).not.toBeInTheDocument();
     });
 
     it('keeps a pending answer to an offer when the side panel appears', async () => {
@@ -249,6 +249,36 @@ describe('MatchPage', () => {
 
       expect(screen.getByRole('complementary')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Aceitar' })).toBeDisabled();
+    });
+  });
+
+  describe('once a hand has been closed', () => {
+    beforeEach(() => {
+      state.match = {
+        match: buildMatch({ status: MatchStatus.BIDDING, currentHandId: 'hand-1' }),
+        hands: [
+          buildHand({ bids: [1, 0, 1], tricksWon: [1, 1, 1], closedAt: new Date(0) }),
+          buildHand({ index: 1 }),
+        ],
+        stale: false,
+        error: null,
+      };
+    });
+
+    it('shows the history below the table on wide screens', () => {
+      setScreen('wide');
+      renderMatch();
+
+      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+    });
+
+    it('shows the history in its own tab on phones', async () => {
+      setScreen('phone');
+      renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+
+      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
     });
   });
 });

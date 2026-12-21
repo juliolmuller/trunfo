@@ -177,7 +177,7 @@ Ju asked for the scoreboard to work like a split screen on laptops and TVs, and 
 - On wide screens, the scoreboard is a panel fixed at the left edge of the screen, under the app bar, that stays in place while the page scrolls. The rest of the match page (the current hand, the players and the history) sits beside it.
 - The divider between the two resizes both. It can be dragged, or focused and moved with the arrow keys (Shift for bigger steps, Home and End for the narrowest and widest). A double click brings it back to its starting width. The width is kept on each device, like the _incluir inativos_ switch, and the panel never goes past half the screen.
 - Until the first hand is dealt there is no score to show, so the scoreboard is hidden: no side panel on wide screens and no _Placar_ tab on phones.
-- For the same reason the history is hidden until the first hand is dealt: no history below the table on wide screens and no _Histórico_ tab on phones. With only the table left, phones show it without any tabs.
+- For the same reason the history is hidden until the first hand is closed, in any phase of the match: no history below the table on wide screens and no _Histórico_ tab on phones. Before the first hand, with only the table left, phones show it without any tabs.
 
 ## D18. Users edit their public profile
 
