@@ -197,6 +197,8 @@ function PlayerRow({
           'transition': `transform ${DROP_MS}ms ${EASING}, box-shadow ${DROP_MS}ms ${EASING}`,
           // While dropping, the row straightens up and lands back on the table.
           [`.${DROPPING_CLASS} &`]: { transform: 'none', boxShadow: theme.shadows[1] },
+          // Less motion: the row is still lifted, but doesn't tilt or swing.
+          '@media (prefers-reduced-motion: reduce)': { '--tilt': '0deg', 'animation': 'none' },
         }),
       })}
       {...props}
@@ -414,7 +416,8 @@ export function SortablePlayers({
     setSaving((current) => (saved && current ? { ...current, saved: true } : null));
   };
 
-  const dropAnimation: DropAnimation | null = prefersReducedMotion()
+  const reducedMotion = prefersReducedMotion();
+  const dropAnimation: DropAnimation | null = reducedMotion
     ? null
     : {
         duration: DROP_MS,
@@ -461,12 +464,16 @@ export function SortablePlayers({
         )}
       </SortableContext>
 
-      <DragOverlay dropAnimation={dropAnimation}>
+      <DragOverlay
+        dropAnimation={dropAnimation}
+        // With the keyboard, the lifted row glides to its next place, or jumps when motion is reduced.
+        transition={reducedMotion ? 'none' : undefined}
+      >
         {active && (
           // A list of its own, so the lifted row looks the same as in the list.
           // Only a picture of the row being moved: screen readers follow the
           // announcements and the row in the list instead.
-          <List component="div" disablePadding aria-hidden>
+          <List component="div" disablePadding aria-hidden inert>
             <PlayerRow
               actions={
                 // Only the look of the actions: the lifted row is a picture of the real one.
