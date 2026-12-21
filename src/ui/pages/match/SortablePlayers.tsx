@@ -66,6 +66,12 @@ const LANDING_MS = 900;
 const DROPPING_CLASS = 'player-row-dropping';
 
 /**
+ * Class the row in the list gets while the lifted copy settles onto it, so its
+ * contents stay hidden until the copy lands.
+ */
+const SETTLING_CLASS = 'player-row-settling';
+
+/**
  * The lifted row: a little bigger and tilted, like a card picked up. Wide rows
  * tilt less (`--tilt`), so their far end doesn't swing far from the pointer.
  */
@@ -106,11 +112,13 @@ function buzz(): void {
 }
 
 /**
- * An order the owner just chose, and whether it was saved yet.
+ * An order the owner just chose, the table it was chosen from, and whether it
+ * was saved yet.
  */
 interface SavingOrder {
   order: MatchPlayer[];
   saved: boolean;
+  seen: readonly MatchPlayer[];
 }
 
 /**
@@ -185,6 +193,8 @@ function PlayerRow({
           'outlineOffset': -2,
           '& > *': { visibility: 'hidden' },
         }),
+        // While the lifted row settles onto it, the row in the list stays empty.
+        [`&.${SETTLING_CLASS} > *`]: { visibility: 'hidden' },
         ...(lifted && {
           '--tilt': '-1.5deg',
           [theme.breakpoints.up('md')]: { '--tilt': '-0.5deg' },
@@ -197,8 +207,12 @@ function PlayerRow({
           'transition': `transform ${DROP_MS}ms ${EASING}, box-shadow ${DROP_MS}ms ${EASING}`,
           // While dropping, the row straightens up and lands back on the table.
           [`.${DROPPING_CLASS} &`]: { transform: 'none', boxShadow: theme.shadows[1] },
-          // Less motion: the row is still lifted, but doesn't tilt or swing.
-          '@media (prefers-reduced-motion: reduce)': { '--tilt': '0deg', 'animation': 'none' },
+          // Less motion: no lift, tilt or swing.
+          '@media (prefers-reduced-motion: reduce)': {
+            '--tilt': '0deg',
+            'transform': 'none',
+            'animation': 'none',
+          },
         }),
       })}
       {...props}
@@ -210,6 +224,9 @@ function PlayerRow({
           disableRipple={lifted}
           sx={{
             'mr': 0.5,
+            'width': 48,
+            'height': 48,
+            'flexShrink': 0,
             'color': 'text.secondary',
             'cursor': lifted ? 'grabbing' : 'grab',
             // Dragging the grip on a touch screen moves the player, not the page.
@@ -258,6 +275,17 @@ function SortableRow({
   );
 }
 
+/**
+ * Methods a player's menu gets to move them without dragging, for a single
+ * pointer (WCAG 2.2 SC 2.5.7).
+ */
+export interface PlayerReorder {
+  canMoveDown: boolean;
+  canMoveUp: boolean;
+  moveDown: () => Promise<boolean>;
+  moveUp: () => Promise<boolean>;
+}
+
 export interface SortablePlayersProps {
   /**
    * The owner can drag players to other seats.
@@ -265,15 +293,16 @@ export interface SortablePlayersProps {
   canReorder: boolean;
   meId?: string;
   /**
-   * Saves a player's move to the position `to` (from 0) at the table. Resolves
-   * to whether it was saved.
+   * Saves a player's move to the position `to` (from 0), against the table
+   * `seen` (the order shown when it was chosen). Resolves to whether it was
+   * saved.
    */
-  onMove: (playerId: string, to: number) => Promise<boolean>;
+  onMove: (playerId: string, to: number, seen: readonly MatchPlayer[]) => Promise<boolean>;
   /**
    * Players at the table, in seat order.
    */
   players: readonly MatchPlayer[];
-  renderActions?: (player: MatchPlayer) => ReactNode;
+  renderActions?: (player: MatchPlayer, reorder: PlayerReorder) => ReactNode;
   renderCaption: (player: MatchPlayer) => string;
 }
 
@@ -300,6 +329,9 @@ export function SortablePlayers({
   const [pending, setPending] = useState(false);
   // The table of the last render, to tell when a new order arrives.
   const [lastPlayers, setLastPlayers] = useState(players);
+  // The latest table from the database, read when a save finishes.
+  const playersRef = useRef(players);
+  playersRef.current = players;
   // The seat last announced, so a screen reader hears each new seat once.
   const announcedOverRef = useRef<null | UniqueIdentifier>(null);
   const sensors = useSensors(
@@ -348,13 +380,12 @@ export function SortablePlayers({
   const nameOf = (id: UniqueIdentifier): string =>
     shown.find((player) => player.id === id)?.name ?? '';
   const seatAt = (id: UniqueIdentifier): number => shown[ids.indexOf(String(id))]?.seat ?? 0;
-  const count = shown.length;
 
   const announcements: Announcements = {
     onDragStart: ({ active: picked }) => {
       announcedOverRef.current = picked.id;
 
-      return t('players.drag.picked', { name: nameOf(picked.id), seat: seatAt(picked.id), count });
+      return t('players.drag.picked', { name: nameOf(picked.id), seat: seatAt(picked.id) });
     },
     onDragOver: ({ active: picked, over }) => {
       if (!over || over.id === announcedOverRef.current) {
@@ -363,11 +394,11 @@ export function SortablePlayers({
 
       announcedOverRef.current = over.id;
 
-      return t('players.drag.over', { name: nameOf(picked.id), seat: seatAt(over.id), count });
+      return t('players.drag.over', { name: nameOf(picked.id), seat: seatAt(over.id) });
     },
     onDragEnd: ({ active: picked, over }) =>
       over
-        ? t('players.drag.dropped', { name: nameOf(picked.id), seat: seatAt(over.id), count })
+        ? t('players.drag.dropped', { name: nameOf(picked.id), seat: seatAt(over.id) })
         : undefined,
     onDragCancel: ({ active: picked }) =>
       t('players.drag.canceled', { name: nameOf(picked.id), seat: seatAt(picked.id) }),
@@ -389,6 +420,31 @@ export function SortablePlayers({
     setOverId(over?.id ?? null);
   };
 
+  const commitMove = async (playerId: string, to: number): Promise<boolean> => {
+    const seen = shown;
+
+    setSaving({ order: movePlayer(seen, playerId, to), saved: false, seen });
+    setPending(true);
+
+    const saved = await onMove(playerId, to, seen);
+
+    setPending(false);
+    // Saved, the order stays until the match from the database shows it, so
+    // the list doesn't flash back to the old order in between. A snapshot that
+    // arrived while saving already holds the result, so it replaces the
+    // optimistic order right away. Failed, the list goes back to the order
+    // everyone else sees.
+    setSaving((current) => {
+      if (!saved || !current) {
+        return null;
+      }
+
+      return sameOrder(playersRef.current, current.seen) ? { ...current, saved: true } : null;
+    });
+
+    return saved;
+  };
+
   const handleDragEnd = async ({ active: picked, over }: DragEndEvent): Promise<void> => {
     reset();
 
@@ -402,18 +458,27 @@ export function SortablePlayers({
       return;
     }
 
-    const to = ids.indexOf(String(over.id));
+    await commitMove(String(picked.id), ids.indexOf(String(over.id)));
+  };
 
-    setSaving({ order: movePlayer(shown, String(picked.id), to), saved: false });
-    setPending(true);
+  const reorderFor = (player: MatchPlayer): PlayerReorder => {
+    const at = ids.indexOf(player.id);
+    const go = (to: number): Promise<boolean> => {
+      if (!canReorder || to < 0 || to >= shown.length || to === at) {
+        return Promise.resolve(false);
+      }
 
-    const saved = await onMove(String(picked.id), to);
+      setLandedId(player.id);
 
-    setPending(false);
-    // Saved, the order stays until the match from the database shows it, so
-    // the list doesn't flash back to the old order in between. Failed, the
-    // list goes back to the order everyone else sees.
-    setSaving((current) => (saved && current ? { ...current, saved: true } : null));
+      return commitMove(player.id, to);
+    };
+
+    return {
+      canMoveDown: canReorder && !pending && at >= 0 && at < shown.length - 1,
+      canMoveUp: canReorder && !pending && at > 0,
+      moveDown: () => go(at + 1),
+      moveUp: () => go(at - 1),
+    };
   };
 
   const reducedMotion = prefersReducedMotion();
@@ -422,9 +487,10 @@ export function SortablePlayers({
     : {
         duration: DROP_MS,
         easing: EASING,
-        // Keeps the empty slot in view while the row settles into it.
+        // Keeps the empty slot in view while the row settles into it, and
+        // straightens the lifted row as it lands.
         sideEffects: defaultDropAnimationSideEffects({
-          className: { dragOverlay: DROPPING_CLASS },
+          className: { active: SETTLING_CLASS, dragOverlay: DROPPING_CLASS },
         }),
       };
 
@@ -445,7 +511,7 @@ export function SortablePlayers({
           canReorder ? (
             <SortableRow
               key={player.id}
-              actions={renderActions?.(player)}
+              actions={renderActions?.(player, reorderFor(player))}
               disabled={pending || shown.length < 2}
               isMe={player.id === meId}
               landed={landedId === player.id}
@@ -455,7 +521,7 @@ export function SortablePlayers({
           ) : (
             <PlayerRow
               key={player.id}
-              actions={renderActions?.(player)}
+              actions={renderActions?.(player, reorderFor(player))}
               isMe={player.id === meId}
               player={player}
               renderCaption={renderCaption}

@@ -90,9 +90,9 @@ test('the owner drags a player to another seat @desktop', async ({ page }) => {
   await anaGrip.focus();
   // Each step waits for what a screen reader hears, as a person would.
   await page.keyboard.press('Space');
-  await expect(page.getByText('Ana na mão, no lugar 2 de 3.')).toBeAttached();
+  await expect(page.getByText('Ana na mão, no lugar 2.')).toBeAttached();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByText('Ana vai para o lugar 3 de 3.')).toBeAttached();
+  await expect(page.getByText('Ana vai para o lugar 3.')).toBeAttached();
   await page.keyboard.press('Space');
   await expect.poll(names).toEqual(['Caio', 'Bia', 'Ana']);
 
@@ -100,6 +100,32 @@ test('the owner drags a player to another seat @desktop', async ({ page }) => {
   await expect(anaGrip).toBeEnabled();
   await page.reload();
   await expect.poll(names).toEqual(['Caio', 'Bia', 'Ana']);
+});
+
+test('the owner moves a player from the player menu without dragging', async ({ page }) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Ceia de Natal');
+  await addGuest(page, 'Bia');
+  await addGuest(page, 'Caio');
+
+  const table = page.getByRole('list', { name: 'Jogadores na mesa' });
+  const names = (): Promise<string[]> =>
+    table
+      .getByRole('listitem')
+      .evaluateAll((items) =>
+        items.map((item) => item.textContent?.match(/Ana|Bia|Caio/)?.[0] ?? ''),
+      );
+
+  await expect.poll(names).toEqual(['Ana', 'Bia', 'Caio']);
+
+  await page.getByRole('button', { name: 'Mais opções: Caio' }).click();
+  await page.getByRole('menuitem', { name: 'Mover para cima' }).click();
+  await expect.poll(names).toEqual(['Ana', 'Caio', 'Bia']);
+
+  // The new order was saved, not only shown.
+  await expect(page.getByRole('button', { name: 'Mudar Caio de lugar na mesa' })).toBeEnabled();
+  await page.reload();
+  await expect.poll(names).toEqual(['Ana', 'Caio', 'Bia']);
 });
 
 test('a player joins by the link while the match is accepting players', async ({

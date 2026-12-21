@@ -51,7 +51,8 @@ import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
-import { SortablePlayers } from './SortablePlayers';
+import { type PlayerReorder, SortablePlayers } from './SortablePlayers';
+import { useTableOrder } from './TableOrder';
 import { type MatchView } from './types';
 
 /**
@@ -125,7 +126,15 @@ function AddGuestForm({ view }: { view: MatchView }): ReactNode {
   );
 }
 
-function PlayerActions({ view, player }: { player: MatchPlayer; view: MatchView }): ReactNode {
+function PlayerActions({
+  view,
+  player,
+  reorder,
+}: {
+  player: MatchPlayer;
+  reorder?: PlayerReorder;
+  view: MatchView;
+}): ReactNode {
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const dialogs = useDialog<'remove' | 'rename' | 'startingScore'>();
@@ -147,6 +156,28 @@ function PlayerActions({ view, player }: { player: MatchPlayer; view: MatchView 
         <MoreHoriz fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+        {reorder && (
+          <MenuItem
+            disabled={!reorder.canMoveUp}
+            onClick={() => {
+              setAnchor(null);
+              reorder.moveUp();
+            }}
+          >
+            {t('players.moveUp')}
+          </MenuItem>
+        )}
+        {reorder && (
+          <MenuItem
+            disabled={!reorder.canMoveDown}
+            onClick={() => {
+              setAnchor(null);
+              reorder.moveDown();
+            }}
+          >
+            {t('players.moveDown')}
+          </MenuItem>
+        )}
         {player.active && (
           <MenuItem
             onClick={() => {
@@ -320,6 +351,7 @@ function playerCaption(player: MatchPlayer): string {
 
 function PlayersList({ view }: { view: MatchView }): ReactNode {
   const { run } = useAction();
+  const { reorder } = useTableOrder();
   const active = activePlayers(view.match.players);
   const left = view.match.players.filter((player) => !player.active);
 
@@ -331,8 +363,8 @@ function PlayersList({ view }: { view: MatchView }): ReactNode {
     );
   }
 
-  const move = (playerId: string, to: number): Promise<boolean> =>
-    run(() => moveSeat(view.match.id, active, playerId, to));
+  const move = (playerId: string, to: number, seen: readonly MatchPlayer[]): Promise<boolean> =>
+    run(() => reorder(() => moveSeat(view.match.id, seen, playerId, to)));
 
   return (
     <List disablePadding aria-label={t('players.title')}>
@@ -342,7 +374,9 @@ function PlayersList({ view }: { view: MatchView }): ReactNode {
         players={active}
         renderActions={
           view.canManage
-            ? (player): ReactNode => <PlayerActions view={view} player={player} />
+            ? (player, order): ReactNode => (
+                <PlayerActions view={view} player={player} reorder={order} />
+              )
             : undefined
         }
         renderCaption={playerCaption}
