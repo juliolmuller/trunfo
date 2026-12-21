@@ -6,6 +6,7 @@ import {
   allTricksReported,
   hasReported,
   isValidTricks,
+  nextToReport,
   scoringProblem,
   tricksWonSum,
 } from './reporting';
@@ -64,6 +65,26 @@ describe('scoringProblem', () => {
   describe('when Σg = r', () => {
     it('returns null', () => {
       expect(scoringProblem(buildHand({ cardsPerHand: 3, tricksWon: [0, 1, 2] }))).toBeNull();
+    });
+  });
+});
+
+describe('nextToReport', () => {
+  it('returns the first player without a result, from the lead player', () => {
+    expect(nextToReport(buildHand({ leadPlayer: 'p2', tricksWon: [null, 1, null] }))).toBe('p3');
+  });
+
+  it('wraps around the table after the last seat', () => {
+    expect(nextToReport(buildHand({ leadPlayer: 'p2', tricksWon: [null, 1, 0] }))).toBe('p1');
+  });
+
+  it('counts zero as reported', () => {
+    expect(nextToReport(buildHand({ tricksWon: [0, null, null] }))).toBe('p2');
+  });
+
+  describe('when everyone has reported', () => {
+    it('returns null', () => {
+      expect(nextToReport(buildHand({ tricksWon: [1, 0, 2] }))).toBeNull();
     });
   });
 });
