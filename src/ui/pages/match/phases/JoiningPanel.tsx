@@ -1,5 +1,6 @@
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlineOutlined';
 import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -31,10 +32,26 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
     run(() => startMatch(match.id));
   };
 
+  // Phones stack the welcome card, the players and the start button. Wide
+  // screens put the players in a column of their own, beside the card and the
+  // start button, so the list uses the width instead of stretching across it.
   return (
-    <Stack spacing={2}>
+    <Box
+      sx={{
+        display: 'grid',
+        gap: 2,
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
+        gridTemplateRows: { md: 'auto 1fr' },
+        gridTemplateAreas: {
+          xs: '"welcome" "players" "start"',
+          md: '"welcome players" "start players"',
+        },
+        alignItems: 'start',
+      }}
+    >
       <Card
         sx={{
+          gridArea: 'welcome',
           bgcolor: 'felt.main',
           color: 'felt.contrastText',
           borderColor: 'transparent',
@@ -103,10 +120,15 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
         </CardContent>
       </Card>
 
-      <PlayersSection view={view} />
+      <Box sx={{ gridArea: 'players' }}>
+        <PlayersSection view={view} />
+      </Box>
 
       {view.canManage ? (
-        <Stack spacing={1} sx={{ alignItems: { xs: 'stretch', sm: 'flex-end' } }}>
+        <Stack
+          spacing={1}
+          sx={{ gridArea: 'start', alignItems: { xs: 'stretch', sm: 'flex-end' } }}
+        >
           <Button
             variant="contained"
             size="large"
@@ -126,10 +148,10 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
           )}
         </Stack>
       ) : (
-        <Alert severity="info" variant="outlined">
+        <Alert severity="info" variant="outlined" sx={{ gridArea: 'start' }}>
           {t('players.waitingOwner')}
         </Alert>
       )}
-    </Stack>
+    </Box>
   );
 }
