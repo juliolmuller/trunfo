@@ -185,17 +185,13 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
   await bruno.getByRole('button', { name: 'Confirmar palpite' }).click();
   await expect(page.getByText('Vez de Vó Lurdes', { exact: true })).toBeVisible();
 
-  // The guest is last: with Σa = 1 and r = 2, a bid of 1 is forbidden.
-  await page
-    .getByRole('list', { name: 'Palpites' })
-    .getByRole('button', { name: 'Mais opções: Vó Lurdes' })
-    .click();
-  await page.getByRole('menuitem', { name: 'Registrar palpite' }).click();
-  await expect(
-    page.getByRole('dialog').getByRole('radio', { name: '1', exact: true }),
-  ).toBeDisabled();
-  await page.getByRole('dialog').getByRole('radio', { name: '2', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
+  // The guest is last and the owner enters their bid in the card shown on their
+  // row: with Σa = 1 and r = 2, a bid of 1 is forbidden.
+  const guestBid = page.getByRole('radiogroup', { name: 'Quantas rodadas Vó Lurdes vai fazer?' });
+
+  await expect(guestBid.getByRole('radio', { name: '1', exact: true })).toBeDisabled();
+  await pick(page, 'Quantas rodadas Vó Lurdes vai fazer?', 2);
+  await page.getByRole('button', { name: 'Confirmar palpite' }).click();
 
   await expect(page.getByText('Todos palpitaram.', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Começar as rodadas' }).click();
@@ -203,12 +199,14 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
 
   await page.getByRole('button', { name: 'Coletar resultados' }).click();
 
-  // Everyone reports at the same time.
+  // Players report on their own while the owner collects one result at a time,
+  // in table order: Ana's own first, then the guest's, skipping Bruno's.
   await pick(bruno, 'Quantas rodadas você fez?', 1);
   await bruno.getByRole('button', { name: 'Confirmar resultado' }).click();
   await pick(page, 'Quantas rodadas você fez?', 1);
   await page.getByRole('button', { name: 'Confirmar resultado' }).click();
-  await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 1);
+  await pick(page, 'Quantas rodadas Vó Lurdes fez?', 1);
+  await page.getByRole('button', { name: 'Confirmar resultado' }).click();
 
   // Σg = 3 but the hand had 2 tricks: the owner can't close it.
   await expect(page.getByText(/somam 3, mas a partida teve 2/)).toBeVisible();

@@ -1,3 +1,4 @@
+import { biddingOrder } from './bidding';
 import { type Hand } from './types';
 
 /**
@@ -23,6 +24,17 @@ export function hasReported(hand: Pick<Hand, 'entries'>, playerId: string): bool
 
 export function allTricksReported(hand: Pick<Hand, 'entries' | 'players'>): boolean {
   return hand.players.every((playerId) => hasReported(hand, playerId));
+}
+
+/**
+ * The next player whose result the owner collects: the first one in bidding
+ * order, from the lead player, who has not reported yet. `null` when everyone
+ * has reported.
+ */
+export function nextToReport(
+  hand: Pick<Hand, 'entries' | 'leadPlayer' | 'players'>,
+): null | string {
+  return biddingOrder(hand).find((playerId) => !hasReported(hand, playerId)) ?? null;
 }
 
 export type ScoringProblem = 'missingResults' | 'sumMismatch';

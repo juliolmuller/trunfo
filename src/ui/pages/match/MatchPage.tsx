@@ -120,9 +120,13 @@ export function MatchPage(): ReactNode {
     </Stack>
   );
   const history = <HistoryPanel view={view} />;
-  // Before the first hand there is no score to show, and the page stays simple.
-  const hasScoreboard = view.hands.length > 0;
-  const shownTab = tab === 'scoreboard' && !hasScoreboard ? 'table' : tab;
+  // A section with nothing in it is hidden, so the page stays simple: the
+  // scoreboard shows from the first hand, the history from the first closed
+  // one. With only the table left, phones show no tabs.
+  const hasHands = view.hands.length > 0;
+  const hasHistory = view.hands.some((hand) => hand.closedAt !== null);
+  const shownTab =
+    (tab === 'scoreboard' && !hasHands) || (tab === 'history' && !hasHistory) ? 'table' : tab;
 
   return withOffer(
     <TableOrderProvider>
@@ -138,38 +142,48 @@ export function MatchPage(): ReactNode {
           <Alert severity="info">{t('match.readOnly')}</Alert>
         )}
 
-        {/* Phones: one section at a time, in tabs. */}
+        {/* Phones: one section at a time, in tabs. Before the first hand there is
+            only the table, so there are no tabs. The table keeps its place either
+            way, so nothing the owner was doing resets when the first hand starts. */}
         {!wide && (
           <Box>
-            <Tabs
-              value={shownTab}
-              onChange={(_, value: TabKey) => setTab(value)}
-              variant="fullWidth"
-              aria-label={t('match.tabs.label')}
-              sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
-            >
-              <Tab
-                value="table"
-                label={t('match.tabs.table')}
-                id="tab-table"
-                aria-controls="panel-table"
-              />
-              {hasScoreboard && (
+            {hasHands && (
+              <Tabs
+                value={shownTab}
+                onChange={(_, value: TabKey) => setTab(value)}
+                variant="fullWidth"
+                aria-label={t('match.tabs.label')}
+                sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
+              >
+                <Tab
+                  value="table"
+                  label={t('match.tabs.table')}
+                  id="tab-table"
+                  aria-controls="panel-table"
+                />
                 <Tab
                   value="scoreboard"
                   label={t('match.tabs.scoreboard')}
                   id="tab-scoreboard"
                   aria-controls="panel-scoreboard"
                 />
-              )}
-              <Tab
-                value="history"
-                label={t('match.tabs.history')}
-                id="tab-history"
-                aria-controls="panel-history"
-              />
-            </Tabs>
-            <Box role="tabpanel" id={`panel-${shownTab}`} aria-labelledby={`tab-${shownTab}`}>
+                {hasHistory && (
+                  <Tab
+                    value="history"
+                    label={t('match.tabs.history')}
+                    id="tab-history"
+                    aria-controls="panel-history"
+                  />
+                )}
+              </Tabs>
+            )}
+            <Box
+              {...(hasHands && {
+                'role': 'tabpanel',
+                'id': `panel-${shownTab}`,
+                'aria-labelledby': `tab-${shownTab}`,
+              })}
+            >
               {shownTab === 'table' && table}
               {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
               {shownTab === 'history' && history}
@@ -177,17 +191,17 @@ export function MatchPage(): ReactNode {
           </Box>
         )}
 
-        {/* Laptops and TVs: the table with the history below it. The scoreboard
-          is a side panel, outside this column. */}
+        {/* Laptops and TVs: the table with the history below it, once a hand has
+            been closed. The scoreboard is a side panel, outside this column. */}
         {wide && (
           <>
             {table}
-            <Card sx={{ p: { md: 3 } }}>{history}</Card>
+            {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
           </>
         )}
       </Stack>
     </TableOrderProvider>,
-    wide && hasScoreboard ? <ScoreboardPanel view={view} embedded /> : undefined,
+    wide && hasHands ? <ScoreboardPanel view={view} embedded /> : undefined,
   );
 }
 

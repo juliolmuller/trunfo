@@ -37,7 +37,13 @@ const glow = keyframes`
   50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--mui-palette-secondary-main) 0%, transparent); }
 `;
 
-function ruleHint(view: MatchView, hand: Hand, playerId: string, allowed: number[]): null | string {
+function ruleHint(
+  view: MatchView,
+  hand: Hand,
+  player: MatchPlayer,
+  isMe: boolean,
+  allowed: number[],
+): null | string {
   const rule = view.match.settings.bidSumRule;
 
   if (allowed.length === 0) {
@@ -45,17 +51,29 @@ function ruleHint(view: MatchView, hand: Hand, playerId: string, allowed: number
   }
 
   if (rule === BidSumRule.MUST_EQUAL && allowed.length === 1) {
-    return t('bidding.forced', { bid: allowed[0] ?? 0 });
+    const bid = allowed[0] ?? 0;
+
+    return isMe
+      ? t('bidding.forced', { bid })
+      : t('bidding.forcedOther', { name: player.name, bid });
   }
 
   if (rule === BidSumRule.MUST_NOT_EQUAL && allowed.length === hand.cardsPerHand) {
-    return t('bidding.forbidden', { bid: hand.cardsPerHand - bidSum(hand, playerId) });
+    const bid = hand.cardsPerHand - bidSum(hand, player.id);
+
+    return isMe
+      ? t('bidding.forbidden', { bid })
+      : t('bidding.forbiddenOther', { name: player.name, bid });
   }
 
   return null;
 }
 
-function OwnBid({
+/**
+ * The card where a bid is entered: by a player for themselves, or by the owner
+ * for the player on turn.
+ */
+function BidEntry({
   view,
   hand,
   player,
@@ -65,9 +83,11 @@ function OwnBid({
   view: MatchView;
 }): ReactNode {
   const { pending, run } = useAction();
+  const isMe = player.id === view.me?.id;
   const allowed = allowedBids(hand, view.match.settings, player.id);
   const [bid, setBid] = useState<null | number>(allowed.length === 1 ? (allowed[0] ?? null) : null);
-  const hint = ruleHint(view, hand, player.id, allowed);
+  const hint = ruleHint(view, hand, player, isMe, allowed);
+  const question = isMe ? t('bidding.pick') : t('bidding.pickOther', { name: player.name });
   // A bid picked before another bid changed the allowed values can't be sent.
   const valid = bid !== null && allowed.includes(bid);
 
@@ -82,12 +102,20 @@ function OwnBid({
         animation: `${glow} 2.4s ease-in-out infinite`,
       }}
     >
-      <Typography variant="h4" component="p">
-        {t('bidding.yourTurn')}
-      </Typography>
-      <Typography sx={{ color: 'text.secondary' }}>{t('bidding.pick')}</Typography>
+      {isMe ? (
+        <>
+          <Typography variant="h4" component="p">
+            {t('bidding.yourTurn')}
+          </Typography>
+          <Typography sx={{ color: 'text.secondary' }}>{question}</Typography>
+        </>
+      ) : (
+        <Typography variant="h6" component="p">
+          {question}
+        </Typography>
+      )}
       <NumberPicker
-        label={t('bidding.pick')}
+        label={question}
         max={hand.cardsPerHand}
         value={bid}
         onChange={setBid}
@@ -128,13 +156,18 @@ function BidRow({
   const dialogs = useDialog<'record'>();
   const bid = hand.entries[player.id]?.bid ?? null;
   const onTurn = hand.playerTurn === player.id;
+  // The owner collects the bids one at a time, right in the row of the player
+  // on turn, whoever they are.
+  const collecting = view.canManage && onTurn && bid === null;
 
   return (
     <ListItem
       disableGutters
       divider
       sx={{
-        gap: 1.5,
+        flexDirection: 'column',
+        alignItems: 'stretch',
+        gap: 1.25,
         py: 1.25,
         px: 1,
         bgcolor: onTurn
@@ -143,73 +176,78 @@ function BidRow({
         transition: 'background-color 300ms ease',
       }}
     >
-      <Box sx={{ flex: 1, minWidth: 0 }}>
-        <PlayerBadge player={player} isMe={player.id === view.me?.id} />
-      </Box>
-      <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
-        {hand.leadPlayer === player.id && (
-          <Chip size="small" variant="outlined" label={t('bidding.leadBadge')} />
-        )}
-        {onTurn && <Chip size="small" color="secondary" label={t('bidding.turnBadge')} />}
-      </Stack>
-      <PlayingCard
-        key={hand.id}
-        width={40}
-        value={bid ?? ''}
-        suit="orange"
-        faceDown={bid === null}
-        label={
-          bid === null
-            ? t('bidding.hidden', { name: player.name })
-            : t('bidding.bidOf', { name: player.name, bid })
-        }
-      />
-      {view.canManage && (
-        <>
-          <IconButton
-            size="small"
-            aria-label={`${t('common.more')}: ${player.name}`}
-            onClick={(event) => setAnchor(event.currentTarget)}
-          >
-            <MoreVert fontSize="small" />
-          </IconButton>
-          <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
-            <MenuItem
-              onClick={() => {
-                setAnchor(null);
-                dialogs.open('record');
-              }}
-            >
-              {t('bidding.record')}
-            </MenuItem>
-            <MenuItem
-              disabled={onTurn}
-              onClick={() => {
-                setAnchor(null);
-                run(() => givePlayerTurn(view.match.id, hand.id, player.id));
-              }}
-            >
-              {t('bidding.giveTurn')}
-            </MenuItem>
-          </Menu>
-          {dialogs.dialog === 'record' && (
-            <RecordDialog
-              title={t('bidding.pickFor', { name: player.name })}
-              max={hand.cardsPerHand}
-              initial={bid}
-              allowed={allowedBids(hand, view.match.settings, player.id)}
-              pending={pending}
-              onClose={dialogs.close}
-              onSave={(value) => {
-                const closeThis = dialogs.closer();
-
-                run(() => placeBid(view.match.id, hand.id, player.id, value)).then(
-                  (ok) => ok && closeThis(),
-                );
-              }}
-            />
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <PlayerBadge player={player} isMe={player.id === view.me?.id} />
+        </Box>
+        <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
+          {hand.leadPlayer === player.id && (
+            <Chip size="small" variant="outlined" label={t('bidding.leadBadge')} />
           )}
-        </>
+          {onTurn && <Chip size="small" color="secondary" label={t('bidding.turnBadge')} />}
+        </Stack>
+        <PlayingCard
+          key={hand.id}
+          width={40}
+          value={bid ?? ''}
+          suit="orange"
+          faceDown={bid === null}
+          label={
+            bid === null
+              ? t('bidding.hidden', { name: player.name })
+              : t('bidding.bidOf', { name: player.name, bid })
+          }
+        />
+        {view.canManage && (
+          <>
+            <IconButton
+              size="small"
+              aria-label={`${t('common.more')}: ${player.name}`}
+              onClick={(event) => setAnchor(event.currentTarget)}
+            >
+              <MoreVert fontSize="small" />
+            </IconButton>
+            <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+              <MenuItem
+                onClick={() => {
+                  setAnchor(null);
+                  dialogs.open('record');
+                }}
+              >
+                {t('bidding.record')}
+              </MenuItem>
+              <MenuItem
+                disabled={onTurn}
+                onClick={() => {
+                  setAnchor(null);
+                  run(() => givePlayerTurn(view.match.id, hand.id, player.id));
+                }}
+              >
+                {t('bidding.giveTurn')}
+              </MenuItem>
+            </Menu>
+            {dialogs.dialog === 'record' && (
+              <RecordDialog
+                title={t('bidding.pickFor', { name: player.name })}
+                max={hand.cardsPerHand}
+                initial={bid}
+                allowed={allowedBids(hand, view.match.settings, player.id)}
+                pending={pending}
+                onClose={dialogs.close}
+                onSave={(value) => {
+                  const closeThis = dialogs.closer();
+
+                  run(() => placeBid(view.match.id, hand.id, player.id, value)).then(
+                    (ok) => ok && closeThis(),
+                  );
+                }}
+              />
+            )}
+          </>
+        )}
+      </Stack>
+      {collecting && (
+        <BidEntry key={`${hand.id}-${player.id}`} view={view} hand={hand} player={player} />
       )}
     </ListItem>
   );
@@ -255,7 +293,10 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
             {status}
           </Typography>
 
-          {myTurn && view.me && <OwnBid view={view} hand={hand} player={view.me} />}
+          {/* The owner enters every bid in the list below, the player on turn's row. */}
+          {myTurn && !view.canManage && view.me && (
+            <BidEntry view={view} hand={hand} player={view.me} />
+          )}
 
           <List disablePadding aria-label={t('bidding.title')}>
             {order.map((player) => (
