@@ -155,12 +155,25 @@ describe('MatchPage', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('keeps the scoreboard tab out of phones', () => {
+    it('keeps the history out of wide screens', () => {
+      setScreen('wide');
+      renderMatch();
+
+      expect(
+        screen.queryByRole('heading', { name: 'Histórico de partidas' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows the table on phones without any tabs', () => {
       setScreen('phone');
       renderMatch();
 
-      expect(screen.getByRole('tab', { name: 'Mesa' })).toBeInTheDocument();
-      expect(screen.queryByRole('tab', { name: 'Placar' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+      expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+      expect(screen.queryByRole('tabpanel')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Histórico de partidas' }),
+      ).not.toBeInTheDocument();
     });
   });
 
@@ -196,6 +209,24 @@ describe('MatchPage', () => {
       await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
 
       expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
+    });
+
+    it('shows the history below the table on wide screens', () => {
+      setScreen('wide');
+      renderMatch();
+
+      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+    });
+
+    it('shows the history in its own tab on phones', async () => {
+      setScreen('phone');
+      renderMatch();
+
+      expect(screen.getByRole('tab', { name: 'Mesa' })).toHaveAttribute('aria-selected', 'true');
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+
+      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
     });
 
     it('keeps a pending answer to an offer when the side panel appears', async () => {
