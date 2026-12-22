@@ -31,10 +31,11 @@ describe('OwnerMenu', () => {
 
     const button = screen.getByRole('button', { name: 'Ações do dono do jogo' });
 
-    // jsdom has no layout: the button gets a place, and the menu has no size.
+    // jsdom has no layout: the button gets a place, and the menu a width.
+    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 100, 40, 40));
     fireEvent.click(button);
 
-    expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '940px', top: '140px' });
+    expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
   });
 });
