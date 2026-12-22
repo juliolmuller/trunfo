@@ -22,6 +22,7 @@
     "vitest.rules.config.ts",
     "playwright.config.ts",
     "e2e",
-    "firebase/**/*.ts"
+    "firebase/**/*.ts",
+    "scripts"
   ]
 }
