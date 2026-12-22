@@ -68,7 +68,7 @@ It needs a service account key, set up once:
 4. In the Vercel project, under **Settings > Environment Variables**, add `FIREBASE_SERVICE_ACCOUNT` with the whole content of the file. Mark it as sensitive, and limit it to the **Production** environment.
 5. Delete the downloaded file. Never commit it, and never give the variable a `VITE_` name, which would put the key in the public app.
 
-Redeploying an old commit of the release branch publishes that commit's rules too. To go back to an earlier app, use Vercel's rollback or promote an existing deployment, which don't build again, and read the notes on older rules below.
+Redeploying an old commit of the release branch publishes that commit's rules too, except for commits of `main` from before it became the release branch: their script still expects `rewrite/from-scratch`, so the build passes without publishing. To repair the live rules, don't rely on a green redeploy: check the build log for `Firestore rules published`, or deploy them with the Firebase CLI as shown below. To go back to an earlier app, use Vercel's rollback or promote an existing deployment, which don't build again, and read the notes on older rules below.
 
 ### Indexes
 
