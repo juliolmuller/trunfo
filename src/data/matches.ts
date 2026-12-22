@@ -13,6 +13,7 @@ import {
   query,
   runTransaction,
   serverTimestamp,
+  Timestamp,
   type Transaction,
   where,
 } from 'firebase/firestore';
@@ -33,6 +34,7 @@ import {
   canRemovePlayers,
   hasRoomForPlayer,
   isLateJoin,
+  movePlayer,
 } from '~/domain/players';
 import { isValidTricks, scoringProblem } from '~/domain/reporting';
 import {
@@ -61,7 +63,7 @@ import {
   profileFromDoc,
   storedPhotoURL,
 } from './converters';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 
 /**
  * Reads and writes matches. Writes touch only the fields that change, and a
@@ -358,6 +360,18 @@ export class StalePlayerError extends Error {
 }
 
 /**
+ * Thrown when another session is still saving a move to another seat. A long
+ * move is saved in hops and holds a reservation on the match until it ends
+ * (docs/decisions.md#d19-the-owner-drags-players-to-other-seats).
+ */
+export class SeatMoveInProgressError extends Error {
+  public constructor(message = 'The table is being reordered.') {
+    super(message);
+    this.name = 'SeatMoveInProgressError';
+  }
+}
+
+/**
  * The stored record of `player`, if it is still the one the owner saw.
  */
 function sameRecord(match: Match, player: MatchPlayer): MatchPlayer | undefined {
@@ -510,9 +524,118 @@ export async function rejoinPlayer(matchId: string, playerId: string): Promise<v
 }
 
 /**
- * Saves the seats of every player, after the owner reorders the table. Bound to
- * the table the owner saw (`seen`: who sat where, and which records), so a
- * stale order can't land after someone came back, left or moved meanwhile.
+ * How long a move saved in hops may hold its reservation on the match after its
+ * latest hop. The hops follow each other at once; the limit only lets another
+ * session recover the table if the tab that started the move closed midway. The
+ * security rules enforce the same limit with server time.
+ */
+export const SEAT_MOVE_TTL_MS = 30_000;
+
+/**
+ * The reservation that goes with the match while a long move is saved in hops.
+ */
+interface SeatMoveReservation {
+  /**
+   * Whether this hop starts the reservation or ends it; a middle hop is
+   * neither.
+   */
+  first: boolean;
+  id: string;
+  last: boolean;
+}
+
+/**
+ * Clears a reservation the rules accepted as abandoned, or that was not held.
+ */
+const NO_SEAT_MOVE: DocumentData = { seatMove: null, seatMoveAt: null, seatMoveBy: null };
+
+/**
+ * Clears a reservation from the session that holds it, stamped with the time of
+ * the write so the rules know it is the holder finishing or releasing it.
+ */
+function holderClearsSeatMove(): DocumentData {
+  return { seatMove: null, seatMoveAt: serverTimestamp(), seatMoveBy: null };
+}
+
+/**
+ * The signed-in owner's id, whose reservation the move takes. The security
+ * rules only let the holder renew or clear a reservation before it expires.
+ */
+function ownerUid(): string {
+  const id = auth.currentUser?.uid;
+
+  if (!id) {
+    throw new Error('A signed-in owner is required to move players.');
+  }
+
+  return id;
+}
+
+/**
+ * The id of the reservation on a stored match, if any.
+ */
+function seatMoveId(data: DocumentData): null | string {
+  return typeof data.seatMove === 'string' && data.seatMove !== '' ? data.seatMove : null;
+}
+
+/**
+ * Whether the stored match holds a reservation that has not expired. A missing
+ * timestamp is the one written with a server timestamp in the same transaction
+ * or the test double; treat it as live.
+ */
+function seatMoveLive(data: DocumentData, now = Date.now()): boolean {
+  if (seatMoveId(data) === null) {
+    return false;
+  }
+
+  const at: unknown = data.seatMoveAt;
+  const startedAt =
+    at instanceof Timestamp ? at.toDate().getTime() : at instanceof Date ? at.getTime() : null;
+
+  return startedAt === null || now - startedAt < SEAT_MOVE_TTL_MS;
+}
+
+/**
+ * The seat changes of a move, bound to the table the owner saw (`seen`: who sat
+ * where, and which records), so a stale order can't land after someone came
+ * back, left or moved meanwhile.
+ */
+function seatChanges(
+  match: Match,
+  seen: readonly MatchPlayer[],
+  players: readonly MatchPlayer[],
+): DocumentData {
+  const table = activePlayers(match.players);
+  const ordered = activePlayers(seen);
+  const unchanged =
+    table.length === ordered.length
+    && table.every((player, index) => {
+      const saw = ordered[index];
+
+      return (
+        !!saw
+        && player.id === saw.id
+        && player.seat === saw.seat
+        && player.joinedAt.getTime() === saw.joinedAt.getTime()
+      );
+    });
+  const changes: DocumentData = {};
+
+  for (const player of players) {
+    if (!unchanged || !sameRecord(match, player)) {
+      throw new StalePlayerError();
+    }
+
+    changes[`players.${player.id}.seat`] = player.seat;
+  }
+
+  return changes;
+}
+
+/**
+ * Saves the seats of every player in one write, after the owner reorders the
+ * table. Refuses while another session holds a move reservation; one left
+ * behind by an abandoned move is cleared along with the seats.
  */
 export async function saveSeats(
   matchId: string,
@@ -520,33 +643,164 @@ export async function saveSeats(
   players: readonly MatchPlayer[],
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
-    const match = await currentMatchIn(transaction, matchId);
-    const table = activePlayers(match.players);
-    const ordered = activePlayers(seen);
-    const unchanged =
-      table.length === ordered.length
-      && table.every((player, index) => {
-        const saw = ordered[index];
+    const { data, match } = await currentMatchStateIn(transaction, matchId);
 
-        return (
-          !!saw
-          && player.id === saw.id
-          && player.seat === saw.seat
-          && player.joinedAt.getTime() === saw.joinedAt.getTime()
-        );
-      });
-    const changes: DocumentData = {};
+    if (seatMoveLive(data)) {
+      throw new SeatMoveInProgressError();
+    }
 
-    for (const player of players) {
-      if (!unchanged || !sameRecord(match, player)) {
-        throw new StalePlayerError();
-      }
+    const changes = seatChanges(match, seen, players);
 
-      changes[`players.${player.id}.seat`] = player.seat;
+    if (seatMoveId(data) !== null) {
+      Object.assign(changes, NO_SEAT_MOVE);
     }
 
     transaction.update(matchRef(matchId), changes);
   });
+}
+
+/**
+ * One hop of a move saved across several writes. The first hop takes the
+ * reservation on the match, the hops inside it require the same one, and the
+ * last hop releases it, all in the same transaction as the seats.
+ */
+async function saveSeatHop(
+  matchId: string,
+  seen: readonly MatchPlayer[],
+  players: readonly MatchPlayer[],
+  reservation: SeatMoveReservation,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const { data, match } = await currentMatchStateIn(transaction, matchId);
+    const current = seatMoveId(data);
+    const changes = seatChanges(match, seen, players);
+    const otherMoveLive = current !== null && current !== reservation.id && seatMoveLive(data);
+
+    if (reservation.first) {
+      if (otherMoveLive) {
+        throw new SeatMoveInProgressError();
+      }
+
+      if (current !== reservation.id) {
+        changes.seatMove = reservation.id;
+        changes.seatMoveBy = ownerUid();
+      }
+
+      changes.seatMoveAt = serverTimestamp();
+    } else {
+      if (current !== reservation.id) {
+        if (otherMoveLive) {
+          throw new SeatMoveInProgressError();
+        }
+
+        throw new StalePlayerError();
+      }
+
+      Object.assign(
+        changes,
+        reservation.last ? holderClearsSeatMove() : { seatMoveAt: serverTimestamp() },
+      );
+    }
+
+    transaction.update(matchRef(matchId), changes);
+  });
+}
+
+/**
+ * Drops this move's reservation after a failed hop, when the match still holds
+ * it. Best effort: if the write fails too, the reservation expires instead.
+ */
+async function releaseSeatMove(matchId: string, id: string): Promise<void> {
+  try {
+    await runTransaction(db, async (transaction) => {
+      const data = await currentMatchDataIn(transaction, matchId);
+
+      if (seatMoveId(data) !== id) {
+        return;
+      }
+
+      transaction.update(matchRef(matchId), holderClearsSeatMove());
+    });
+  } catch {
+    // The reservation expires on its own, so the failure to release it is harmless.
+  }
+}
+
+/**
+ * Most player records one move to another seat changes in a single write. The
+ * security rules check each record a write changes, within the 1,000
+ * expressions Firestore evaluates per request, so a longer move on a big table
+ * is saved in hops
+ * (docs/decisions.md#d19-the-owner-drags-players-to-other-seats).
+ */
+export const MAX_SEATS_PER_WRITE = 10;
+
+/**
+ * Moves a player to the position `to` (from 0) at the table the owner saw
+ * (`seen`), giving them that seat and moving everyone in between by one seat. A
+ * move that changes up to `MAX_SEATS_PER_WRITE` seats is one atomic write. A
+ * longer one is saved in hops toward the new seat, each a complete table order
+ * of its own, under a reservation on the match that keeps another session from
+ * dealing from an intermediate order. A failure midway releases the reservation
+ * and leaves the player in a seat on the way.
+ */
+export async function moveSeat(
+  matchId: string,
+  seen: readonly MatchPlayer[],
+  playerId: string,
+  to: number,
+  onHop?: (order: readonly MatchPlayer[]) => void,
+): Promise<void> {
+  let table = activePlayers(seen);
+  let at = table.findIndex((player) => player.id === playerId);
+
+  if (at < 0 || to < 0 || to >= table.length) {
+    return;
+  }
+
+  const positions: number[] = [];
+
+  while (at !== to) {
+    at += Math.sign(to - at) * Math.min(Math.abs(to - at), MAX_SEATS_PER_WRITE - 1);
+    positions.push(at);
+  }
+
+  if (positions.length === 0) {
+    return;
+  }
+
+  const reservation = positions.length > 1 ? crypto.randomUUID() : null;
+
+  try {
+    for (const [index, position] of positions.entries()) {
+      const moved = movePlayer(table, playerId, position);
+      const changed = moved.filter(
+        (player) => table.find((before) => before.id === player.id)?.seat !== player.seat,
+      );
+
+      if (reservation === null) {
+        await saveSeats(matchId, table, changed);
+      } else {
+        await saveSeatHop(matchId, table, changed, {
+          first: index === 0,
+          id: reservation,
+          last: index === positions.length - 1,
+        });
+      }
+
+      table = moved;
+
+      if (index < positions.length - 1) {
+        onHop?.(table);
+      }
+    }
+  } catch (error) {
+    if (reservation !== null) {
+      await releaseSeatMove(matchId, reservation);
+    }
+
+    throw error;
+  }
 }
 
 /**
@@ -795,10 +1049,29 @@ export class SettingsLockedError extends Error {
   }
 }
 
-async function currentMatchIn(transaction: Transaction, matchId: string): Promise<Match> {
+async function currentMatchStateIn(
+  transaction: Transaction,
+  matchId: string,
+): Promise<{ data: DocumentData; match: Match }> {
+  const snapshot = await transaction.get(matchRef(matchId));
+  const data = snapshot.data() ?? {};
+
+  return { data, match: matchFromDoc(snapshot.id, data) };
+}
+
+async function currentMatchDataIn(
+  transaction: Transaction,
+  matchId: string,
+): Promise<DocumentData> {
   const snapshot = await transaction.get(matchRef(matchId));
 
-  return matchFromDoc(snapshot.id, snapshot.data() ?? {});
+  return snapshot.data() ?? {};
+}
+
+async function currentMatchIn(transaction: Transaction, matchId: string): Promise<Match> {
+  const { match } = await currentMatchStateIn(transaction, matchId);
+
+  return match;
 }
 
 async function handIn(transaction: Transaction, matchId: string, handId: string): Promise<Hand> {
@@ -845,7 +1118,11 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
   }
 
   await runTransaction(db, async (transaction) => {
-    const match = await currentMatchIn(transaction, matchId);
+    const { data, match } = await currentMatchStateIn(transaction, matchId);
+
+    if (seatMoveLive(data)) {
+      throw new SeatMoveInProgressError();
+    }
 
     if (match.currentHandId !== null) {
       throw new StaleHandError('A hand is already in progress.');
@@ -882,7 +1159,17 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
       createdAt: serverTimestamp(),
       closedAt: null,
     });
-    transaction.update(matchRef(matchId), { status: MatchStatus.BIDDING, currentHandId: ref.id });
+
+    const matchChanges: DocumentData = {
+      status: MatchStatus.BIDDING,
+      currentHandId: ref.id,
+    };
+
+    if (seatMoveId(data) !== null) {
+      Object.assign(matchChanges, NO_SEAT_MOVE);
+    }
+
+    transaction.update(matchRef(matchId), matchChanges);
   });
 }
 

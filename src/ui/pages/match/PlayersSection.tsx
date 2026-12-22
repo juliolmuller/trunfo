@@ -1,5 +1,3 @@
-import ArrowDownward from '@mui/icons-material/ArrowDownward';
-import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import PersonAddAlt1Outlined from '@mui/icons-material/PersonAddAlt1Outlined';
@@ -29,11 +27,12 @@ import { type FormEvent, type ReactNode, useState } from 'react';
 import {
   addGuest,
   HandInProgressError,
+  moveSeat,
   PlayersNotJoiningError,
   rejoinPlayer,
   removePlayer,
   renamePlayer,
-  saveSeats,
+  SeatMoveInProgressError,
   setStartingScore,
 } from '~/data/matches';
 import {
@@ -43,7 +42,6 @@ import {
   canRemovePlayers,
   hasRoomForPlayer,
   isLateJoin,
-  movePlayer,
 } from '~/domain/players';
 import { MAX_NAME_LENGTH, MAX_PLAYERS } from '~/domain/settings';
 import { type MatchPlayer } from '~/domain/types';
@@ -54,6 +52,8 @@ import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
+import { type PlayerReorder, SortablePlayers } from './SortablePlayers';
+import { useTableOrder } from './TableOrder';
 import { type MatchView } from './types';
 
 /**
@@ -130,12 +130,10 @@ function AddGuestForm({ view }: { view: MatchView }): ReactNode {
 function PlayerActions({
   view,
   player,
-  index,
-  count,
+  reorder,
 }: {
-  count: number;
-  index: number;
   player: MatchPlayer;
+  reorder?: PlayerReorder;
   view: MatchView;
 }): ReactNode {
   const { pending, run } = useAction();
@@ -149,34 +147,8 @@ function PlayerActions({
   // Once a hand was closed, a removed player's record stays (removePlayer).
   const keepsRecord = view.match.handsPlayed > 0;
 
-  const move = (offset: -1 | 1): void => {
-    const seen = activePlayers(view.match.players);
-
-    run(() => saveSeats(view.match.id, seen, movePlayer(seen, player.id, offset)));
-  };
-
   return (
     <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
-      {player.active && (
-        <>
-          <IconButton
-            size="small"
-            disabled={index === 0 || pending}
-            onClick={() => move(-1)}
-            aria-label={t('players.moveUp', { name: player.name })}
-          >
-            <ArrowUpward fontSize="small" />
-          </IconButton>
-          <IconButton
-            size="small"
-            disabled={index === count - 1 || pending}
-            onClick={() => move(1)}
-            aria-label={t('players.moveDown', { name: player.name })}
-          >
-            <ArrowDownward fontSize="small" />
-          </IconButton>
-        </>
-      )}
       <IconButton
         size="small"
         aria-label={`${t('common.more')}: ${player.name}`}
@@ -185,6 +157,28 @@ function PlayerActions({
         <MoreHoriz fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+        {reorder && (
+          <MenuItem
+            disabled={!reorder.canMoveUp}
+            onClick={() => {
+              setAnchor(null);
+              reorder.moveUp();
+            }}
+          >
+            {t('players.moveUp')}
+          </MenuItem>
+        )}
+        {reorder && (
+          <MenuItem
+            disabled={!reorder.canMoveDown}
+            onClick={() => {
+              setAnchor(null);
+              reorder.moveDown();
+            }}
+          >
+            {t('players.moveDown')}
+          </MenuItem>
+        )}
         {player.active && (
           <MenuItem
             onClick={() => {
@@ -357,6 +351,8 @@ function playerCaption(player: MatchPlayer): string {
 }
 
 function PlayersList({ view }: { view: MatchView }): ReactNode {
+  const { run } = useAction();
+  const { reorder } = useTableOrder();
   const active = activePlayers(view.match.players);
   const left = view.match.players.filter((player) => !player.active);
 
@@ -368,19 +364,44 @@ function PlayersList({ view }: { view: MatchView }): ReactNode {
     );
   }
 
+  const move = (
+    playerId: string,
+    to: number,
+    seen: readonly MatchPlayer[],
+    onHop?: (order: readonly MatchPlayer[]) => void,
+  ): Promise<boolean> =>
+    run(() => reorder(() => moveSeat(view.match.id, seen, playerId, to, onHop)), {
+      error: (error) =>
+        error instanceof SeatMoveInProgressError
+          ? t('players.tableMoving')
+          : t('match.actionError'),
+    });
+
   return (
     <List disablePadding aria-label={t('players.title')}>
-      {[...active, ...left].map((player, index) => (
+      <SortablePlayers
+        canReorder={view.canManage}
+        meId={view.me?.id}
+        players={active}
+        renderActions={
+          view.canManage
+            ? (player, order): ReactNode => (
+                <PlayerActions view={view} player={player} reorder={order} />
+              )
+            : undefined
+        }
+        renderCaption={playerCaption}
+        onMove={move}
+      />
+      {left.map((player) => (
         <ListItem
           key={player.id}
           disableGutters
           divider
           secondaryAction={
-            view.canManage ? (
-              <PlayerActions view={view} player={player} index={index} count={active.length} />
-            ) : undefined
+            view.canManage ? <PlayerActions view={view} player={player} /> : undefined
           }
-          sx={{ pr: view.canManage ? 16 : 0, py: 1, animation: 'none' }}
+          sx={{ pr: view.canManage ? 7 : 0, py: 1 }}
         >
           <PlayerBadge
             player={player}

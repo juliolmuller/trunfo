@@ -14,7 +14,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { type ReactNode, useState } from 'react';
 
-import { startHand } from '~/data/matches';
+import { SeatMoveInProgressError, startHand } from '~/data/matches';
 import { activePlayers, nextLeadPlayer } from '~/domain/players';
 import { maxCardsPerHand, MIN_PLAYERS, suggestCardsPerHand } from '~/domain/settings';
 
@@ -22,6 +22,7 @@ import { CardFan } from '../../../cards/CardFan';
 import { PlayingCard } from '../../../cards/PlayingCard';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
+import { useTableOrder } from '../TableOrder';
 import { type MatchView } from '../types';
 
 function useNextHand(view: MatchView): {
@@ -52,6 +53,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
   const next = useNextHand(view);
   const players = activePlayers(view.match.players);
   const { pending, run } = useAction();
+  const { reordering } = useTableOrder();
   const [pickedCards, setPickedCards] = useState(next.cardsPerHand);
   const [pickedLead, setPickedLead] = useState(next.leadPlayer ?? '');
   // The table can change while the dialog is open: the picks are kept within
@@ -60,16 +62,27 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
   const lead = players.some((player) => player.id === pickedLead)
     ? pickedLead
     : (next.leadPlayer ?? '');
-  const valid = players.length >= MIN_PLAYERS && next.max >= 1 && lead !== '';
+  const valid = players.length >= MIN_PLAYERS && next.max >= 1 && lead !== '' && !reordering;
 
   const deal = (): void => {
-    run(() =>
-      startHand(view.match.id, {
-        index: next.index,
-        cardsPerHand: cards,
-        leadPlayer: lead,
-        players: players.map((player) => player.id),
-      }),
+    if (reordering) {
+      return;
+    }
+
+    run(
+      () =>
+        startHand(view.match.id, {
+          index: next.index,
+          cardsPerHand: cards,
+          leadPlayer: lead,
+          players: players.map((player) => player.id),
+        }),
+      {
+        error: (error) =>
+          error instanceof SeatMoveInProgressError
+            ? t('players.tableMoving')
+            : t('match.actionError'),
+      },
     ).then((ok) => ok && onClose());
   };
 
@@ -143,6 +156,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
  */
 export function AwaitingPanel({ view }: { view: MatchView }): ReactNode {
   const [dealing, setDealing] = useState(false);
+  const { reordering } = useTableOrder();
   const next = useNextHand(view);
   const lead = next.leadPlayer ? view.playerById(next.leadPlayer) : undefined;
   const enoughPlayers = next.playerCount >= MIN_PLAYERS;
@@ -179,7 +193,7 @@ export function AwaitingPanel({ view }: { view: MatchView }): ReactNode {
                 variant="contained"
                 size="large"
                 onClick={() => setDealing(true)}
-                disabled={!enoughPlayers}
+                disabled={!enoughPlayers || reordering}
               >
                 {t('awaiting.deal')}
               </Button>

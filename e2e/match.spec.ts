@@ -41,6 +41,101 @@ test('the owner creates a match with its settings and adds guest players', async
   );
 });
 
+test('the owner drags a player to another seat @desktop', async ({ page }) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Ceia de Natal');
+  await addGuest(page, 'Bia');
+  await addGuest(page, 'Caio');
+
+  const table = page.getByRole('list', { name: 'Jogadores na mesa' });
+  const names = (): Promise<string[]> =>
+    table
+      .getByRole('listitem')
+      .evaluateAll((items) =>
+        items.map((item) => item.textContent?.match(/Ana|Bia|Caio/)?.[0] ?? ''),
+      );
+
+  await expect.poll(names).toEqual(['Ana', 'Bia', 'Caio']);
+
+  // Caio, dragged by the grip, from the last seat to the first.
+  const grip = page.getByRole('button', { name: 'Mudar Caio de lugar na mesa' });
+  const first = await table.getByRole('listitem').first().boundingBox();
+  const from = await grip.boundingBox();
+
+  if (!first || !from) {
+    throw new Error('The players list is not on the screen.');
+  }
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+
+  for (let step = 1; step <= 10; step += 1) {
+    const y = from.y + from.height / 2 + ((first.y - from.y) * step) / 10;
+
+    await page.mouse.move(from.x + from.width / 2, y);
+  }
+
+  await page.mouse.up();
+  await expect.poll(names).toEqual(['Caio', 'Ana', 'Bia']);
+  // The lifted row is gone once it has settled into its new place.
+  await expect(
+    page.getByRole('button', { name: 'Mudar Caio de lugar na mesa', includeHidden: true }),
+  ).toHaveCount(1);
+
+  // With the keyboard: Ana, from the second seat to the last, once the first
+  // move is saved.
+  const anaGrip = page.getByRole('button', { name: 'Mudar Ana de lugar na mesa' });
+
+  await expect(anaGrip).toBeEnabled();
+  await anaGrip.focus();
+  // Each step waits for what a screen reader hears, as a person would.
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Ana na mão, no lugar 2.')).toBeAttached();
+  // Waits for the lifted copy and a frame, so dnd-kit has finished measuring
+  // the row; a key sent before that is ignored.
+  await expect(
+    page.getByRole('button', { name: 'Mudar Ana de lugar na mesa', includeHidden: true }),
+  ).toHaveCount(2);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByText('Ana vai para o lugar 3.')).toBeAttached();
+  await page.keyboard.press('Space');
+  await expect.poll(names).toEqual(['Caio', 'Bia', 'Ana']);
+
+  // The new order was saved, not only shown.
+  await expect(anaGrip).toBeEnabled();
+  await page.reload();
+  await expect.poll(names).toEqual(['Caio', 'Bia', 'Ana']);
+});
+
+test('the owner moves a player from the player menu without dragging', async ({ page }) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Ceia de Natal');
+  await addGuest(page, 'Bia');
+  await addGuest(page, 'Caio');
+
+  const table = page.getByRole('list', { name: 'Jogadores na mesa' });
+  const names = (): Promise<string[]> =>
+    table
+      .getByRole('listitem')
+      .evaluateAll((items) =>
+        items.map((item) => item.textContent?.match(/Ana|Bia|Caio/)?.[0] ?? ''),
+      );
+
+  await expect.poll(names).toEqual(['Ana', 'Bia', 'Caio']);
+
+  await page.getByRole('button', { name: 'Mais opções: Caio' }).click();
+  await page.getByRole('menuitem', { name: 'Mover para cima' }).click();
+  await expect.poll(names).toEqual(['Ana', 'Caio', 'Bia']);
+
+  // The new order was saved, not only shown.
+  await expect(page.getByRole('button', { name: 'Mudar Caio de lugar na mesa' })).toBeEnabled();
+  await page.reload();
+  await expect.poll(names).toEqual(['Ana', 'Caio', 'Bia']);
+});
+
 test('a player joins by the link while the match is accepting players', async ({
   page,
   browser,

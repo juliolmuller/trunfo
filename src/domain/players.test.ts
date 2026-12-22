@@ -112,37 +112,48 @@ describe('canEditStartingScore', () => {
 });
 
 describe('movePlayer', () => {
-  const players = buildPlayers(3);
+  const players = buildPlayers(4);
+  const seats = (moved: MatchPlayer[]): string[] =>
+    moved.map((player) => `${player.id}@${player.seat}`);
 
-  it('moves a player one seat up, swapping seats with their neighbor', () => {
-    expect(movePlayer(players, 'p3', -1).map((player) => `${player.id}@${player.seat}`)).toEqual([
-      'p1@1',
-      'p3@2',
-      'p2@3',
-    ]);
+  describe('when the player moves up', () => {
+    it('takes the new seat and moves the players in between one seat down', () => {
+      expect(seats(movePlayer(players, 'p4', 1))).toEqual(['p1@1', 'p4@2', 'p2@3', 'p3@4']);
+    });
+  });
+
+  describe('when the player moves down', () => {
+    it('takes the new seat and moves the players in between one seat up', () => {
+      expect(seats(movePlayer(players, 'p1', 2))).toEqual(['p2@1', 'p3@2', 'p1@3', 'p4@4']);
+    });
+  });
+
+  it('moves a player to a neighboring seat, swapping seats with the neighbor', () => {
+    expect(seats(movePlayer(players, 'p3', 1))).toEqual(['p1@1', 'p3@2', 'p2@3', 'p4@4']);
   });
 
   it('keeps the seats of players left out, such as those who left', () => {
     const [first, , third] = players as [MatchPlayer, MatchPlayer, MatchPlayer];
 
-    expect(
-      movePlayer([first, third], 'p3', -1).map((player) => `${player.id}@${player.seat}`),
-    ).toEqual(['p3@1', 'p1@3']);
+    expect(seats(movePlayer([first, third], 'p3', 0))).toEqual(['p3@1', 'p1@3']);
   });
 
-  it('keeps the order when moving past the end', () => {
-    expect(movePlayer(players, 'p3', 1).map((player) => player.id)).toEqual(['p1', 'p2', 'p3']);
+  describe('when the player stays in place', () => {
+    it('keeps the order and the seats', () => {
+      expect(seats(movePlayer(players, 'p2', 1))).toEqual(['p1@1', 'p2@2', 'p3@3', 'p4@4']);
+    });
   });
 
-  it('keeps the order when moving past the start', () => {
-    expect(movePlayer(players, 'p1', -1).map((player) => player.id)).toEqual(['p1', 'p2', 'p3']);
+  describe('with a position off the table', () => {
+    it('keeps the order and the seats', () => {
+      expect(seats(movePlayer(players, 'p1', 4))).toEqual(['p1@1', 'p2@2', 'p3@3', 'p4@4']);
+      expect(seats(movePlayer(players, 'p1', -1))).toEqual(['p1@1', 'p2@2', 'p3@3', 'p4@4']);
+    });
   });
 
   describe('with an unknown player', () => {
     it('keeps the order and the seats', () => {
-      expect(
-        movePlayer(players, 'nobody', 1).map((player) => `${player.id}@${player.seat}`),
-      ).toEqual(['p1@1', 'p2@2', 'p3@3']);
+      expect(seats(movePlayer(players, 'nobody', 1))).toEqual(['p1@1', 'p2@2', 'p3@3', 'p4@4']);
     });
   });
 });

@@ -28,6 +28,13 @@ const BOB = 'bob';
 const joinedAt = Timestamp.fromDate(new Date('2026-12-15T20:00:00Z'));
 const AVATAR = 'https://api.dicebear.com/10.x';
 
+/**
+ * A reservation stamp that is still live when the rules evaluate the write.
+ */
+function liveMoveTime(): Timestamp {
+  return Timestamp.fromMillis(Date.now());
+}
+
 let env: RulesTestEnvironment;
 
 const settings = {
@@ -346,6 +353,24 @@ describe('matches', () => {
       await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
     });
 
+    it('does not let a user join while a seat move is live', async () => {
+      await updateMatch({
+        seatMove: 'move-1',
+        seatMoveBy: OWNER,
+        seatMoveAt: liveMoveTime(),
+      });
+      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+    });
+
+    it('lets a user join once a seat move reservation expired', async () => {
+      await updateMatch({
+        seatMove: 'move-1',
+        seatMoveBy: OWNER,
+        seatMoveAt: joinedAt,
+      });
+      await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+    });
+
     describe('once a hand was played', () => {
       beforeEach(async () => {
         await updateMatch({ handsPlayed: 1 });
@@ -529,6 +554,24 @@ describe('matches', () => {
       it('does not let a removed user come back while a hand is dealt', async () => {
         await updateMatch({ currentHandId: 'h0' });
         await assertFails(comeBack());
+      });
+
+      it('does not let a removed user come back while a seat move is live', async () => {
+        await updateMatch({
+          seatMove: 'move-1',
+          seatMoveBy: OWNER,
+          seatMoveAt: liveMoveTime(),
+        });
+        await assertFails(comeBack());
+      });
+
+      it('lets a removed user come back once a seat move reservation expired', async () => {
+        await updateMatch({
+          seatMove: 'move-1',
+          seatMoveBy: OWNER,
+          seatMoveAt: joinedAt,
+        });
+        await assertSucceeds(comeBack());
       });
 
       it('does not let a returning user take more than one place at the table', async () => {
@@ -869,8 +912,467 @@ describe('matches', () => {
       it('does not let the owner change three records at once', async () => {
         await seatGuests(3, 3);
         await assertFails(
-          editPlayers({ 'players.g1.seat': 3, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          editPlayers({
+            'players.g1.name': 'Gil',
+            'players.g2.seat': 1,
+            'players.g3.seat': 2,
+          }),
         );
+      });
+
+      describe('when only seats change', () => {
+        it('lets the owner move a player across several seats at once', async () => {
+          await seatGuests(3, 3);
+          await assertSucceeds(
+            editPlayers({ 'players.g1.seat': 3, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          );
+        });
+
+        it('lets the owner move a player ten seats on a full table, as one hop', async () => {
+          const table = await seatGuests(20, 20);
+          // The last player moves nine seats up: they and the nine before them.
+          const moved = table.slice(10);
+          const seats = Object.fromEntries(
+            moved.map((id, index) => [
+              `players.${id}.seat`,
+              index === moved.length - 1 ? 11 : index + 12,
+            ]),
+          );
+
+          await assertSucceeds(editPlayers(seats));
+        });
+
+        it('does not let the owner change anything else with the seats', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'players.g3.joinedAt': new Date(0),
+            }),
+          );
+        });
+
+        it('does not let the owner give a seat below 1', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({ 'players.g1.seat': 0, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          );
+        });
+
+        it('does not let the owner move a player who left', async () => {
+          await seatGuests(4, 3);
+          await assertFails(
+            editPlayers({ 'players.g1.seat': 4, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          );
+        });
+
+        it('does not let another member move players', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            updateDoc(doc(db(BOB), 'matches/m1'), {
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+            }),
+          );
+        });
+
+        it('does not let the owner move players in a closed match', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({ status: 'closed' });
+          await assertFails(
+            editPlayers({ 'players.g1.seat': 3, 'players.g2.seat': 1, 'players.g3.seat': 2 }),
+          );
+        });
+
+        it('lets the owner hold a reservation across hops and release it', async () => {
+          await seatGuests(3, 3);
+
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-1',
+              'seatMoveBy': OWNER,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 1,
+              'players.g2.seat': 3,
+              'players.g3.seat': 2,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'players.g3.seat': 3,
+              'seatMove': null,
+              'seatMoveAt': serverTimestamp(),
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('lets the owner renew a reservation on a hop that changes many seats', async () => {
+          await seatGuests(3, 3);
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-1',
+              'seatMoveBy': OWNER,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 1,
+              'players.g2.seat': 2,
+              'players.g3.seat': 3,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+        });
+
+        it('lets the owner clear an expired reservation while swapping two seats', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: joinedAt,
+          });
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'seatMove': null,
+              'seatMoveAt': null,
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('lets the holder clear a live reservation while swapping two seats', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'seatMove': null,
+              'seatMoveAt': serverTimestamp(),
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let the owner clear a live reservation while swapping two seats', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'seatMove': null,
+              'seatMoveAt': null,
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let a non-holder clear a live reservation while swapping two seats', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'seatMove': null,
+              'seatMoveAt': serverTimestamp(),
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let the owner change reservation fields without a reservation', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMoveBy': 'other-holder',
+            }),
+          );
+        });
+
+        it('lets the owner release a reservation on its own', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertSucceeds(
+            updateDoc(doc(db(OWNER), 'matches/m1'), {
+              seatMove: null,
+              seatMoveAt: serverTimestamp(),
+              seatMoveBy: null,
+            }),
+          );
+        });
+
+        it('does not let a non-holder clear a live reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-3',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': null,
+              'seatMoveAt': serverTimestamp(),
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let a non-holder renew a live reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-3',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+        });
+
+        it('lets the owner change the match while a reservation is held', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { name: 'Outro nome' }));
+        });
+
+        it('lets the owner rename a player while a reservation is held', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertSucceeds(editPlayers({ 'players.g2.name': 'Gil' }));
+        });
+
+        it('does not let a legacy seat move run while a reservation is live', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+            }),
+          );
+        });
+
+        it('does not let a legacy two-seat swap run while a reservation is live', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(editPlayers({ 'players.g1.seat': 2, 'players.g2.seat': 1 }));
+        });
+
+        it('does not let the owner add or remove players while a reservation is live', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            currentHandId: null,
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            updateDoc(doc(db(OWNER), 'matches/m1'), {
+              'players.g4': guestPlayer(4),
+              'activePlayerIds': ['g1', 'g2', 'g3', 'g4'],
+              'lastSeat': 4,
+            }),
+          );
+          await assertFails(
+            updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: ['g1', 'g2'] }),
+          );
+        });
+
+        it('lets the owner change the roster after a reservation expired', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            currentHandId: null,
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: joinedAt,
+          });
+          await assertSucceeds(
+            updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: ['g1', 'g2'] }),
+          );
+        });
+
+        it('does not let the owner take over a live reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-2',
+              'seatMoveBy': OWNER,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+        });
+
+        it('lets the owner take over an abandoned reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-3',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: joinedAt,
+          });
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-2',
+              'seatMoveBy': OWNER,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+        });
+
+        it('lets the owner move seats and clear an abandoned reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-3',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: joinedAt,
+          });
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': null,
+              'seatMoveAt': null,
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let the owner start a reservation without the server time', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-1',
+              'seatMoveBy': OWNER,
+              'seatMoveAt': joinedAt,
+            }),
+          );
+        });
+
+        it('does not let the owner start a reservation for another holder', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-3',
+              'seatMoveBy': 'other-holder',
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+        });
+
+        it('does not let the owner clear a reservation without its timestamp', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': null,
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let the owner store a malformed reservation', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-1',
+              'seatMoveBy': OWNER,
+              'seatMoveAt': 'now',
+            }),
+          );
+        });
       });
 
       it('does not let the owner turn a guest into a user', async () => {
@@ -1092,6 +1594,20 @@ describe('matches', () => {
     });
 
     it('lets a user player change their own name and photo', async () => {
+      await assertSucceeds(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: PHOTO,
+        }),
+      );
+    });
+
+    it('lets a user player change their own record while a reservation is held', async () => {
+      await updateMatch({
+        seatMove: 'move-1',
+        seatMoveBy: OWNER,
+        seatMoveAt: liveMoveTime(),
+      });
       await assertSucceeds(
         updateDoc(doc(db(ALICE), 'matches/m1'), {
           [`players.${ALICE}.name`]: 'Alice M.',
@@ -1471,6 +1987,105 @@ describe('hands', () => {
       it('does not let the owner deal more cards than the deck has', async () => {
         await assertFails(deal(41));
       });
+    });
+
+    it('does not let the owner deal while a move to another seat is in progress', async () => {
+      await seed('awaiting', { closedAt: joinedAt });
+      await updateMatch({
+        currentHandId: null,
+        handsPlayed: 1,
+        seatMove: 'move-1',
+        seatMoveBy: OWNER,
+        seatMoveAt: liveMoveTime(),
+      });
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.set(doc(ownerDb, 'matches/m1/hands/h1'), {
+        index: 1,
+        cardsPerHand: 2,
+        leadPlayer: 'g2',
+        playerTurn: 'g2',
+        players: [ALICE, 'g2'],
+        entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+        bidSum: 0,
+        createdAt: serverTimestamp(),
+        closedAt: null,
+      });
+      batch.update(doc(ownerDb, 'matches/m1'), { status: 'bidding', currentHandId: 'h1' });
+
+      await assertFails(batch.commit());
+    });
+
+    it('does not let the owner deal by clearing a live seat move', async () => {
+      await seed('awaiting', { closedAt: joinedAt });
+      await updateMatch({
+        currentHandId: null,
+        handsPlayed: 1,
+        seatMove: 'move-3',
+        seatMoveBy: 'other-holder',
+        seatMoveAt: liveMoveTime(),
+      });
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.set(doc(ownerDb, 'matches/m1/hands/h1'), {
+        index: 1,
+        cardsPerHand: 2,
+        leadPlayer: 'g2',
+        playerTurn: 'g2',
+        players: [ALICE, 'g2'],
+        entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+        bidSum: 0,
+        createdAt: serverTimestamp(),
+        closedAt: null,
+      });
+      batch.update(doc(ownerDb, 'matches/m1'), {
+        status: 'bidding',
+        currentHandId: 'h1',
+        seatMove: null,
+        seatMoveAt: serverTimestamp(),
+        seatMoveBy: null,
+      });
+
+      await assertFails(batch.commit());
+    });
+
+    it('lets the owner deal while clearing an abandoned seat move', async () => {
+      await seed('awaiting', { closedAt: joinedAt });
+      await updateMatch({
+        currentHandId: null,
+        handsPlayed: 1,
+        seatMove: 'move-3',
+        seatMoveBy: 'other-holder',
+        seatMoveAt: joinedAt,
+      });
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.set(doc(ownerDb, 'matches/m1/hands/h1'), {
+        index: 1,
+        cardsPerHand: 2,
+        leadPlayer: 'g2',
+        playerTurn: 'g2',
+        players: [ALICE, 'g2'],
+        entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+        bidSum: 0,
+        createdAt: serverTimestamp(),
+        closedAt: null,
+      });
+      batch.update(doc(ownerDb, 'matches/m1'), {
+        status: 'bidding',
+        currentHandId: 'h1',
+        seatMove: null,
+        seatMoveAt: null,
+        seatMoveBy: null,
+      });
+
+      await assertSucceeds(batch.commit());
     });
 
     it('does not let the owner deal a hand while another one is open', async () => {

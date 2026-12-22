@@ -3,7 +3,7 @@ import { type DocumentData } from 'firebase/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defaultSettings } from '~/domain/settings';
-import { MatchStatus, type OwnershipOffer } from '~/domain/types';
+import { type MatchPlayer, MatchStatus, type OwnershipOffer } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 
 import {
@@ -21,6 +21,7 @@ import {
   InvalidRecordError,
   joinMatch,
   MatchFullError,
+  moveSeat,
   NotLateJoinerError,
   OfferGoneError,
   offerOwnership,
@@ -31,6 +32,7 @@ import {
   renamePlayer,
   reportTricks,
   saveSeats,
+  SeatMoveInProgressError,
   setStartingScore,
   setStatus,
   SettingsLockedError,
@@ -74,7 +76,7 @@ const NOW = { sentinel: 'serverTimestamp' };
 
 let nextId = 0;
 
-vi.mock('./firebase', () => ({ db: {} }));
+vi.mock('./firebase', () => ({ auth: { currentUser: { uid: 'owner-uid' } }, db: {} }));
 
 vi.mock('firebase/firestore', async (importOriginal) => {
   const original = await importOriginal<typeof firestore>();
@@ -691,6 +693,137 @@ describe('player operations', () => {
     });
   });
 
+  describe('moveSeat', () => {
+    const seats = (): Record<string, number> =>
+      Object.fromEntries(
+        Object.entries(storedMatch().players as Record<string, DocumentData>).map(
+          ([id, player]) => [id, player.seat as number],
+        ),
+      );
+
+    describe('with a move of a few seats', () => {
+      it('gives the player the new seat and moves the players in between', async () => {
+        seatTwenty();
+
+        const seen = Array.from({ length: 20 }, (_, index) =>
+          buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+        );
+
+        await moveSeat('match-1', seen, 'p6', 0);
+
+        expect(seats()).toMatchObject({ p6: 4, p4: 5, p5: 6, p7: 7 });
+      });
+    });
+
+    describe('with a move across a full table', () => {
+      it('ends with the same order as a single move, in hops', async () => {
+        seatTwenty();
+
+        const seen = Array.from({ length: 20 }, (_, index) =>
+          buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+        );
+        const expected = Object.fromEntries(
+          ['p23', ...Array.from({ length: 19 }, (_, index) => `p${index + 4}`)].map((id, index) => [
+            id,
+            index + 4,
+          ]),
+        );
+
+        await moveSeat('match-1', seen, 'p23', 0);
+
+        expect(seats()).toEqual({ p3: 3, ...expected });
+      });
+    });
+
+    it('keeps the seat of a player who left', async () => {
+      seatTwenty();
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+
+      await moveSeat('match-1', seen, 'p4', 19);
+
+      expect(seats().p3).toBe(3);
+      expect(seats().p4).toBe(23);
+    });
+
+    it('refuses a move from a table that changed since the owner saw it', async () => {
+      const stale = [buildPlayer({ id: 'p1', seat: 2 }), buildPlayer({ id: 'p2', seat: 1 })];
+
+      await expect(moveSeat('match-1', stale, 'p1', 0)).rejects.toThrow(StalePlayerError);
+    });
+
+    it('leaves the reservation free after saving a long move in hops', async () => {
+      seatTwenty();
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+
+      await moveSeat('match-1', seen, 'p23', 0);
+
+      expect(storedMatch().seatMove).toBeNull();
+      expect(storedMatch().seatMoveAt).toBe(NOW);
+      expect(storedMatch().seatMoveBy).toBeNull();
+    });
+
+    it('reports the complete order after each intermediate hop', async () => {
+      seatTwenty();
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+      const hops: Array<readonly MatchPlayer[]> = [];
+      const holders: unknown[] = [];
+
+      await moveSeat('match-1', seen, 'p23', 0, (order) => {
+        hops.push(order);
+        holders.push(storedMatch().seatMoveBy);
+      });
+
+      expect(hops).toHaveLength(2);
+      expect(hops[0]?.find((player) => player.id === 'p23')?.seat).toBe(14);
+      expect(hops[1]?.find((player) => player.id === 'p23')?.seat).toBe(5);
+      expect(holders).toEqual(['owner-uid', 'owner-uid']);
+    });
+
+    it('refuses a long move while another session holds the table', async () => {
+      seatTwenty();
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'other-move',
+        seatMoveAt: new Date(),
+      });
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+
+      await expect(moveSeat('match-1', seen, 'p23', 0)).rejects.toThrow(SeatMoveInProgressError);
+      expect(storedMatch().players.p23.seat).toBe(23);
+      expect(storedMatch().seatMove).toBe('other-move');
+    });
+
+    it('takes over a reservation left behind by an abandoned move', async () => {
+      seatTwenty();
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'old-move',
+        seatMoveAt: new Date(0),
+      });
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+
+      await moveSeat('match-1', seen, 'p23', 0);
+
+      expect(storedMatch().players.p23.seat).toBe(4);
+      expect(storedMatch().seatMove).toBeNull();
+    });
+  });
+
   describe('saveSeats', () => {
     const seen = [buildPlayer({ id: 'p1', seat: 1 }), buildPlayer({ id: 'p2', seat: 2 })];
 
@@ -740,6 +873,39 @@ describe('player operations', () => {
           buildPlayer({ id: 'p1', seat: 2 }),
         ]),
       ).rejects.toThrow(StalePlayerError);
+    });
+
+    it('refuses while another session holds the table', async () => {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'other-move',
+        seatMoveAt: new Date(),
+      });
+
+      await expect(
+        saveSeats('match-1', seen, [
+          buildPlayer({ id: 'p2', seat: 1 }),
+          buildPlayer({ id: 'p1', seat: 2 }),
+        ]),
+      ).rejects.toThrow(SeatMoveInProgressError);
+      expect(storedMatch().players.p1.seat).toBe(1);
+    });
+
+    it('clears an abandoned reservation with the new order', async () => {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'old-move',
+        seatMoveAt: new Date(0),
+      });
+
+      await saveSeats('match-1', seen, [
+        buildPlayer({ id: 'p2', seat: 1 }),
+        buildPlayer({ id: 'p1', seat: 2 }),
+      ]);
+
+      expect(storedMatch().players.p2.seat).toBe(1);
+      expect(storedMatch().seatMove).toBeNull();
+      expect(storedMatch().seatMoveAt).toBeNull();
     });
   });
 
@@ -813,6 +979,34 @@ describe('hand operations', () => {
 
     it('refuses to deal while a hand is in progress', async () => {
       await expect(startHand('match-1', newHand)).rejects.toThrow(StaleHandError);
+    });
+
+    it('refuses to deal while a move to another seat is being saved', async () => {
+      betweenHands();
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'move-1',
+        seatMoveAt: new Date(),
+      });
+
+      await expect(startHand('match-1', newHand)).rejects.toThrow(SeatMoveInProgressError);
+      expect(storedMatch().currentHandId).toBeNull();
+      expect(storedMatch().seatMove).toBe('move-1');
+    });
+
+    it('deals and clears a reservation left behind by an abandoned move', async () => {
+      betweenHands();
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'old-move',
+        seatMoveAt: new Date(0),
+      });
+
+      await startHand('match-1', newHand);
+
+      expect(storedMatch().currentHandId).not.toBeNull();
+      expect(storedMatch().seatMove).toBeNull();
+      expect(storedMatch().seatMoveAt).toBeNull();
     });
 
     it('deals a hand with no bids, points the match at it and opens the bidding', async () => {
