@@ -109,7 +109,8 @@ export function NumberPicker({
               sx={{
                 'transition': 'transform 160ms ease, opacity 160ms ease',
                 'transform': selected ? 'scale(1)' : 'scale(0.88)',
-                'opacity': blocked ? 0.25 : selected ? 1 : 0.5,
+                // 0.7 keeps the large numeral at 3:1 or more in both themes.
+                'opacity': blocked ? 0.25 : selected ? 1 : 0.7,
                 '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
               }}
             />

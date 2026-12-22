@@ -52,7 +52,7 @@ describe('NumberPicker', () => {
 
       for (const name of ['0', '2']) {
         expect(cardOf(screen.getByRole('radio', { name }))).toHaveStyle({
-          opacity: '0.5',
+          opacity: '0.7',
           transform: 'scale(0.88)',
         });
       }
