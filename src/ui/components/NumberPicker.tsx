@@ -97,16 +97,22 @@ export function NumberPicker({
               'borderRadius': 2,
               'minHeight': 72,
               'flexDirection': 'column',
-              'transition': 'transform 160ms ease, opacity 160ms ease',
-              'transform': selected ? 'translateY(-6px) scale(1.06)' : 'none',
-              'opacity': blocked ? 0.28 : 1,
-              'outline': selected ? 3 : 0,
-              'outlineColor': 'secondary.main',
               'outlineOffset': 2,
               '&.Mui-focusVisible': { outline: 3, outlineColor: 'primary.main' },
             }}
           >
-            <PlayingCard width={48} value={option} suit={suit} simple />
+            <PlayingCard
+              width={48}
+              value={option}
+              suit={suit}
+              simple
+              sx={{
+                'transition': 'transform 160ms ease, opacity 160ms ease',
+                'transform': selected ? 'scale(1)' : 'scale(0.88)',
+                'opacity': selected ? 1 : blocked ? 0.25 : 0.5,
+                '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+              }}
+            />
           </ButtonBase>
         );
       })}
