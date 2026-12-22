@@ -1042,6 +1042,78 @@ describe('matches', () => {
           );
         });
 
+        it('lets the owner clear an expired reservation while swapping two seats', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: joinedAt,
+          });
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'seatMove': null,
+              'seatMoveAt': null,
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('lets the holder clear a live reservation while swapping two seats', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'seatMove': null,
+              'seatMoveAt': serverTimestamp(),
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let the owner clear a live reservation while swapping two seats', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'seatMove': null,
+              'seatMoveAt': null,
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let a non-holder clear a live reservation while swapping two seats', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 2,
+              'players.g2.seat': 1,
+              'seatMove': null,
+              'seatMoveAt': serverTimestamp(),
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
         it('does not let the owner change reservation fields without a reservation', async () => {
           await seatGuests(3, 3);
           await assertFails(

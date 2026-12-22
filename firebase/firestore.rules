@@ -179,16 +179,18 @@ service cloud.firestore {
                 && request.resource.data.get('seatMoveAt', null) == request.time)
               : changed.hasOnly(['players', 'seatMove', 'seatMoveAt', 'seatMoveBy'])
                 ? (before != null
-                  && resource.data.get('seatMoveBy', null) == uid()
                   && request.resource.data.get('seatMove', null) == null
-                  && request.resource.data.get('seatMoveAt', null) == request.time)
+                  && ((request.resource.data.get('seatMoveAt', null) == request.time
+                      && resource.data.get('seatMoveBy', null) == uid())
+                    || (request.resource.data.get('seatMoveAt', null) == null
+                      && seatMoveExpired(resource.data.get('seatMoveAt', null)))))
                 : seatMoveFieldsChanged())
-            && (before == null
+              && (before == null
+                || !changed.hasAny(['activePlayerIds'])
+                || seatMoveExpired(resource.data.get('seatMoveAt', null)))
+            : (before == null
               || !changed.hasAny(['activePlayerIds'])
-              || seatMoveExpired(resource.data.get('seatMoveAt', null)))
-          : (before == null
-            || !changed.hasAny(['activePlayerIds'])
-            || seatMoveExpired(resource.data.get('seatMoveAt', null)));
+              || seatMoveExpired(resource.data.get('seatMoveAt', null)));
       }
 
       function seatWriteAllowed() {
@@ -218,8 +220,8 @@ service cloud.firestore {
       function seatMoveAllowsSeats() {
         let before = resource.data.get('seatMove', null);
         return before == null
-          || (resource.data.get('seatMoveBy', null) == uid()
-            && request.resource.data.get('seatMoveAt', null) == request.time)
+          || (request.resource.data.get('seatMoveAt', null) == request.time
+            && resource.data.get('seatMoveBy', null) == uid())
           || seatMoveExpired(resource.data.get('seatMoveAt', null));
       }
 
@@ -488,35 +490,39 @@ service cloud.firestore {
         let players = request.resource.data.players.diff(resource.data.players);
         let changed = players.changedKeys();
         let table = resource.data.activePlayerIds;
+        // Computed once per write: the checks per player below share one
+        // expression budget.
+        let seatsAllowed = seatMoveAllowsSeats();
         return changed.hasOnly(table)
           && (players.removedKeys().size() == 0
             || (resource.data.handsPlayed == 0 && players.removedKeys().hasOnly(table)))
-          && keepsIdentityAt(table, changed, 0) && keepsIdentityAt(table, changed, 1)
-          && keepsIdentityAt(table, changed, 2) && keepsIdentityAt(table, changed, 3)
-          && keepsIdentityAt(table, changed, 4) && keepsIdentityAt(table, changed, 5)
-          && keepsIdentityAt(table, changed, 6) && keepsIdentityAt(table, changed, 7)
-          && keepsIdentityAt(table, changed, 8) && keepsIdentityAt(table, changed, 9)
-          && keepsIdentityAt(table, changed, 10) && keepsIdentityAt(table, changed, 11)
-          && keepsIdentityAt(table, changed, 12) && keepsIdentityAt(table, changed, 13)
-          && keepsIdentityAt(table, changed, 14) && keepsIdentityAt(table, changed, 15)
-          && keepsIdentityAt(table, changed, 16) && keepsIdentityAt(table, changed, 17)
-          && keepsIdentityAt(table, changed, 18) && keepsIdentityAt(table, changed, 19);
+          && (changed.size() == 0
+            || (keepsIdentityAt(table, changed, 0, seatsAllowed) && keepsIdentityAt(table, changed, 1, seatsAllowed)
+              && keepsIdentityAt(table, changed, 2, seatsAllowed) && keepsIdentityAt(table, changed, 3, seatsAllowed)
+              && keepsIdentityAt(table, changed, 4, seatsAllowed) && keepsIdentityAt(table, changed, 5, seatsAllowed)
+              && keepsIdentityAt(table, changed, 6, seatsAllowed) && keepsIdentityAt(table, changed, 7, seatsAllowed)
+              && keepsIdentityAt(table, changed, 8, seatsAllowed) && keepsIdentityAt(table, changed, 9, seatsAllowed)
+              && keepsIdentityAt(table, changed, 10, seatsAllowed) && keepsIdentityAt(table, changed, 11, seatsAllowed)
+              && keepsIdentityAt(table, changed, 12, seatsAllowed) && keepsIdentityAt(table, changed, 13, seatsAllowed)
+              && keepsIdentityAt(table, changed, 14, seatsAllowed) && keepsIdentityAt(table, changed, 15, seatsAllowed)
+              && keepsIdentityAt(table, changed, 16, seatsAllowed) && keepsIdentityAt(table, changed, 17, seatsAllowed)
+              && keepsIdentityAt(table, changed, 18, seatsAllowed) && keepsIdentityAt(table, changed, 19, seatsAllowed)));
       }
 
-      function keepsIdentityAt(table, changed, index) {
+      function keepsIdentityAt(table, changed, index, seatsAllowed) {
         return index >= table.size()
           || !(table[index] in changed)
-          || keepsPlayerIdentity(resource.data.players[table[index]], request.resource.data.players[table[index]]);
+          || keepsPlayerIdentity(resource.data.players[table[index]], request.resource.data.players[table[index]], seatsAllowed);
       }
 
-      function keepsPlayerIdentity(before, after) {
+      function keepsPlayerIdentity(before, after, seatsAllowed) {
         let changed = after.diff(before).affectedKeys();
         return changed.hasOnly(['name', 'seat'])
-          ? (before.seat == after.seat || seatMoveAllowsSeats())
+          ? (before.seat == after.seat || seatsAllowed)
           : (before.get('lateJoiner', false) == true
             && changed.hasOnly(['name', 'seat', 'startingScore'])
             && after.startingScore is int
-            && (before.seat == after.seat || seatMoveAllowsSeats()));
+            && (before.seat == after.seat || seatsAllowed));
       }
 
       // The owner moves a player to another seat (D19). Dragging a player
