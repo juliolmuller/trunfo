@@ -440,21 +440,21 @@ export function PlayersSection({
 
   if (collapsible) {
     return (
-      <Accordion
-        disableGutters
-        variant="outlined"
-        sx={{ 'borderRadius': 5, '&::before': { display: 'none' } }}
-      >
-        <AccordionSummary expandIcon={<ExpandMore />}>
-          <Typography variant="h5" component="h2">
-            {t('players.manage')}{' '}
-            <Typography component="span" sx={{ color: 'text.secondary' }}>
-              ({t('players.count', { count, max: MAX_PLAYERS })})
+      // The card draws the border and the corners. An accordion styles its own
+      // corners by its position among siblings, which leaves them uneven.
+      <Card>
+        <Accordion disableGutters square sx={{ '&::before': { display: 'none' } }}>
+          <AccordionSummary expandIcon={<ExpandMore />} sx={{ py: 0.5 }}>
+            <Typography variant="h5" component="h2">
+              {t('players.manage')}{' '}
+              <Typography component="span" sx={{ color: 'text.secondary' }}>
+                ({t('players.count', { count, max: MAX_PLAYERS })})
+              </Typography>
             </Typography>
-          </Typography>
-        </AccordionSummary>
-        <AccordionDetails>{content}</AccordionDetails>
-      </Accordion>
+          </AccordionSummary>
+          <AccordionDetails>{content}</AccordionDetails>
+        </Accordion>
+      </Card>
     );
   }
 
