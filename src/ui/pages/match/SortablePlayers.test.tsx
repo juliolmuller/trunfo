@@ -21,10 +21,14 @@ function deferred<T>(): {
   return { promise, resolve };
 }
 
-function renderList(
-  players: MatchPlayer[],
-  onMove: (playerId: string, to: number, seen: readonly MatchPlayer[]) => Promise<boolean>,
-): ReturnType<typeof renderWithTheme> {
+type OnMove = (
+  playerId: string,
+  to: number,
+  seen: readonly MatchPlayer[],
+  onHop?: (order: readonly MatchPlayer[]) => void,
+) => Promise<boolean>;
+
+function renderList(players: MatchPlayer[], onMove: OnMove): ReturnType<typeof renderWithTheme> {
   const actions = (player: MatchPlayer, reorder: PlayerReorder) => (
     <>
       <button disabled={!reorder.canMoveUp} onClick={() => reorder.moveUp()} type="button">
@@ -50,7 +54,7 @@ function renderList(
 function rerenderList(
   page: ReturnType<typeof renderWithTheme>,
   players: MatchPlayer[],
-  onMove: (playerId: string, to: number, seen: readonly MatchPlayer[]) => Promise<boolean>,
+  onMove: OnMove,
 ): void {
   page.rerender(
     <ThemeProvider theme={theme}>
@@ -113,10 +117,7 @@ describe('SortablePlayers', () => {
   });
 
   it('keeps the chosen order on screen after a second move while the snapshot is pending', async () => {
-    const onMove = vi
-      .fn<(playerId: string, to: number, seen: readonly MatchPlayer[]) => Promise<boolean>>()
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(true);
+    const onMove = vi.fn<OnMove>().mockResolvedValueOnce(true).mockResolvedValueOnce(true);
 
     renderList([ana, bia, caio], onMove);
 
@@ -130,10 +131,14 @@ describe('SortablePlayers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mover Caio para cima' }));
     await waitFor(() => expect(onMove).toHaveBeenCalledTimes(2));
 
-    expect(onMove).toHaveBeenLastCalledWith('caio', 0, [
-      { ...ana, seat: 1 },
-      { ...caio, seat: 2 },
-      { ...bia, seat: 3 },
+    expect(onMove.mock.lastCall?.slice(0, 3)).toEqual([
+      'caio',
+      0,
+      [
+        { ...ana, seat: 1 },
+        { ...caio, seat: 2 },
+        { ...bia, seat: 3 },
+      ],
     ]);
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Mover Ana para cima' })).toBeEnabled(),
@@ -143,10 +148,7 @@ describe('SortablePlayers', () => {
 
   it('keeps a later move on screen when a snapshot of an earlier move arrives', async () => {
     const second = deferred<boolean>();
-    const onMove = vi
-      .fn<(playerId: string, to: number, seen: readonly MatchPlayer[]) => Promise<boolean>>()
-      .mockResolvedValueOnce(true)
-      .mockReturnValueOnce(second.promise);
+    const onMove = vi.fn<OnMove>().mockResolvedValueOnce(true).mockReturnValueOnce(second.promise);
     const page = renderList([ana, bia, caio], onMove);
 
     fireEvent.click(screen.getByRole('button', { name: 'Mover Caio para cima' }));
@@ -186,5 +188,41 @@ describe('SortablePlayers', () => {
       onMove,
     );
     expect(shownNames()).toEqual(['Caio', 'Ana', 'Bia']);
+  });
+
+  it('keeps the chosen order when an intermediate hop snapshot arrives after the save', async () => {
+    const hop = [
+      { ...bia, seat: 1 },
+      { ...ana, seat: 2 },
+      { ...caio, seat: 3 },
+    ];
+    const onMove: OnMove = (_playerId, _to, _seen, onHop) => {
+      onHop?.(hop);
+
+      return Promise.resolve(true);
+    };
+    const page = renderList([ana, bia, caio], onMove);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mover Caio para cima' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mover Caio para cima' })).toBeEnabled(),
+    );
+    expect(shownNames()).toEqual(['Ana', 'Caio', 'Bia']);
+
+    // The save finished while the listener still holds the intermediate hop.
+    rerenderList(page, hop, onMove);
+    expect(shownNames()).toEqual(['Ana', 'Caio', 'Bia']);
+
+    rerenderList(
+      page,
+      [
+        { ...ana, seat: 1 },
+        { ...caio, seat: 2 },
+        { ...bia, seat: 3 },
+        { ...buildPlayer({ id: 'dani', name: 'Dani', seat: 4 }) },
+      ],
+      onMove,
+    );
+    expect(shownNames()).toEqual(['Ana', 'Caio', 'Bia', 'Dani']);
   });
 });

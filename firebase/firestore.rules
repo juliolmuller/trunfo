@@ -132,25 +132,51 @@ service cloud.firestore {
       }
 
       // A move saved in hops (D19) holds `seatMove` on the match, with the time
-      // it started, until its last hop. Both are null when there is none. A
-      // reservation starts stamped with the time of the write that makes it,
-      // and stays as it was until a write clears it, so a stale screen can't
-      // extend one. Only runs when the fields change, to keep the rule budget.
-      function keepsSeatMove() {
+      // of its latest hop in `seatMoveAt`, until it ends. Each hop renews the
+      // stamp, and the holder clears the reservation with a fresh stamp; any
+      // other session may take it over or clear it only once it expired by
+      // server time. A legacy seat write that leaves a live reservation alone
+      // is turned away. Only runs at the end of the owner rules, to keep the
+      // expression budget for unrelated updates.
+      function seatMoveExpired(at) {
+        return at is timestamp
+          && request.time - at >= duration.value(30, 's');
+      }
+
+      function seatMoveStarted(move, at) {
+        return move is string
+          && move.size() >= 1
+          && move.size() <= 64
+          && at is timestamp
+          && at == request.time;
+      }
+
+      function seatMoveFieldsChanged() {
         let before = resource.data.get('seatMove', null);
         let after = request.resource.data.get('seatMove', null);
         let beforeAt = resource.data.get('seatMoveAt', null);
         let afterAt = request.resource.data.get('seatMoveAt', null);
-        return before == after
-          ? afterAt == beforeAt
+        return before == null
+          ? after != null && seatMoveStarted(after, afterAt)
           : after == null
-            ? afterAt == null
-            : (after is string && after.size() >= 1 && after.size() <= 64
-              && afterAt is timestamp && afterAt == request.time);
+            ? (afterAt == request.time
+              || (afterAt == null && seatMoveExpired(beforeAt)))
+            : after == before
+              ? afterAt == request.time
+              : (seatMoveExpired(beforeAt) && seatMoveStarted(after, afterAt));
       }
 
-      function keepsSeatMoveFields() {
-        return !changedKeys().hasAny(['seatMove', 'seatMoveAt']) || keepsSeatMove();
+      function allowsSeatMoveUpdate() {
+        return !changedKeys().hasAny(['seatMove', 'seatMoveAt']) || seatMoveFieldsChanged();
+      }
+
+      // A seat may change during a live reservation only on a hop that renewed
+      // the stamp, or on its holder's final write, which stamps the clear.
+      function seatMoveAllowsSeats() {
+        let before = resource.data.get('seatMove', null);
+        return before == null
+          || seatMoveExpired(resource.data.get('seatMoveAt', null))
+          || request.resource.data.get('seatMoveAt', null) == request.time;
       }
 
       // A new offer is stamped with the time of the write that makes it, so no
@@ -439,9 +465,11 @@ service cloud.firestore {
       function keepsPlayerIdentity(before, after) {
         let changed = after.diff(before).affectedKeys();
         return changed.hasOnly(['name', 'seat'])
-          || (before.get('lateJoiner', false) == true
+          ? (before.seat == after.seat || seatMoveAllowsSeats())
+          : (before.get('lateJoiner', false) == true
             && changed.hasOnly(['name', 'seat', 'startingScore'])
-            && after.startingScore is int);
+            && after.startingScore is int
+            && (before.seat == after.seat || seatMoveAllowsSeats()));
       }
 
       // The owner moves a player to another seat (D19). Dragging a player
@@ -503,17 +531,17 @@ service cloud.firestore {
       allow update: if isOwner()
         && changesAtMostTwoPlayers()
         && resource.data.status != 'closed'
+        && keepsPlayerIdentities()
         && validMatchShape(request.resource.data)
         && !changedKeys().hasAny(['createdBy', 'createdAt', 'owner', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
         && keepsLockedSettings()
         && addsAtMostOneValidGuest()
         && keepsTableListUnique()
         && changesTableInTurn()
-        && keepsPlayerIdentities()
         && addsNoMembers()
         && keepsCurrentHandPointer()
         && countsClosedHands()
-        && keepsSeatMoveFields();
+        && allowsSeatMoveUpdate();
 
       // The owner offers the match to another user, replaces the offer or
       // cancels it, in any status, a closed match included. The new owner
@@ -536,7 +564,8 @@ service cloud.firestore {
         && isOwner()
         && resource.data.status != 'closed'
         && changedKeys().hasOnly(['players', 'seatMove', 'seatMoveAt'])
-        && keepsSeatMoveFields()
+        && allowsSeatMoveUpdate()
+        && seatMoveAllowsSeats()
         && onlyReseatsTable();
 
       function changesAtMostTwoPlayers() {

@@ -53,7 +53,12 @@ describe('PlayersSection', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Mover para cima' }));
 
     await waitFor(() =>
-      expect(moveSeat).toHaveBeenCalledWith('match-1', [ana, bia, caio], 'caio', 1),
+      expect(vi.mocked(moveSeat).mock.lastCall?.slice(0, 4)).toEqual([
+        'match-1',
+        [ana, bia, caio],
+        'caio',
+        1,
+      ]),
     );
   });
 

@@ -28,6 +28,13 @@ const BOB = 'bob';
 const joinedAt = Timestamp.fromDate(new Date('2026-12-15T20:00:00Z'));
 const AVATAR = 'https://api.dicebear.com/10.x';
 
+/**
+ * A reservation stamp that is still live when the rules evaluate the write.
+ */
+function liveMoveTime(): Timestamp {
+  return Timestamp.fromMillis(Date.now());
+}
+
 let env: RulesTestEnvironment;
 
 const settings = {
@@ -961,6 +968,7 @@ describe('matches', () => {
               'players.g1.seat': 1,
               'players.g2.seat': 3,
               'players.g3.seat': 2,
+              'seatMoveAt': serverTimestamp(),
             }),
           );
           await assertSucceeds(
@@ -969,23 +977,92 @@ describe('matches', () => {
               'players.g2.seat': 1,
               'players.g3.seat': 3,
               'seatMove': null,
-              'seatMoveAt': null,
+              'seatMoveAt': serverTimestamp(),
             }),
           );
         });
 
         it('lets the owner release a reservation on its own', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: joinedAt });
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
           await assertSucceeds(
-            updateDoc(doc(db(OWNER), 'matches/m1'), { seatMove: null, seatMoveAt: null }),
+            updateDoc(doc(db(OWNER), 'matches/m1'), {
+              seatMove: null,
+              seatMoveAt: serverTimestamp(),
+            }),
           );
         });
 
         it('lets the owner change the match while a reservation is held', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: joinedAt });
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
           await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { name: 'Outro nome' }));
+        });
+
+        it('lets the owner rename a player while a reservation is held', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await assertSucceeds(editPlayers({ 'players.g2.name': 'Gil' }));
+        });
+
+        it('does not let a legacy seat move run while a reservation is live', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+            }),
+          );
+        });
+
+        it('does not let a legacy two-seat swap run while a reservation is live', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await assertFails(editPlayers({ 'players.g1.seat': 2, 'players.g2.seat': 1 }));
+        });
+
+        it('does not let the owner take over a live reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-2',
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+        });
+
+        it('lets the owner take over an abandoned reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: joinedAt });
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-2',
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+        });
+
+        it('lets the owner move seats and clear an abandoned reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: joinedAt });
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': null,
+              'seatMoveAt': null,
+            }),
+          );
         });
 
         it('does not let the owner start a reservation without the server time', async () => {
@@ -1003,7 +1080,7 @@ describe('matches', () => {
 
         it('does not let the owner clear a reservation without its timestamp', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: joinedAt });
+          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
           await assertFails(
             editPlayers({
               'players.g1.seat': 3,
@@ -1247,6 +1324,16 @@ describe('matches', () => {
     });
 
     it('lets a user player change their own name and photo', async () => {
+      await assertSucceeds(
+        updateDoc(doc(db(ALICE), 'matches/m1'), {
+          [`players.${ALICE}.name`]: 'Alice M.',
+          [`players.${ALICE}.photoURL`]: PHOTO,
+        }),
+      );
+    });
+
+    it('lets a user player change their own record while a reservation is held', async () => {
+      await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
       await assertSucceeds(
         updateDoc(doc(db(ALICE), 'matches/m1'), {
           [`players.${ALICE}.name`]: 'Alice M.',
@@ -1634,7 +1721,7 @@ describe('hands', () => {
         currentHandId: null,
         handsPlayed: 1,
         seatMove: 'move-1',
-        seatMoveAt: joinedAt,
+        seatMoveAt: liveMoveTime(),
       });
 
       const ownerDb = db(OWNER);
@@ -1652,6 +1739,39 @@ describe('hands', () => {
         closedAt: null,
       });
       batch.update(doc(ownerDb, 'matches/m1'), { status: 'bidding', currentHandId: 'h1' });
+
+      await assertFails(batch.commit());
+    });
+
+    it('does not let the owner deal by clearing a live seat move', async () => {
+      await seed('awaiting', { closedAt: joinedAt });
+      await updateMatch({
+        currentHandId: null,
+        handsPlayed: 1,
+        seatMove: 'move-1',
+        seatMoveAt: liveMoveTime(),
+      });
+
+      const ownerDb = db(OWNER);
+      const batch = writeBatch(ownerDb);
+
+      batch.set(doc(ownerDb, 'matches/m1/hands/h1'), {
+        index: 1,
+        cardsPerHand: 2,
+        leadPlayer: 'g2',
+        playerTurn: 'g2',
+        players: [ALICE, 'g2'],
+        entries: { [ALICE]: { bid: null, tricksWon: null }, g2: { bid: null, tricksWon: null } },
+        bidSum: 0,
+        createdAt: serverTimestamp(),
+        closedAt: null,
+      });
+      batch.update(doc(ownerDb, 'matches/m1'), {
+        status: 'bidding',
+        currentHandId: 'h1',
+        seatMove: null,
+        seatMoveAt: null,
+      });
 
       await assertFails(batch.commit());
     });

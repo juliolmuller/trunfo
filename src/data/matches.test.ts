@@ -3,7 +3,7 @@ import { type DocumentData } from 'firebase/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { defaultSettings } from '~/domain/settings';
-import { MatchStatus, type OwnershipOffer } from '~/domain/types';
+import { type MatchPlayer, MatchStatus, type OwnershipOffer } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 
 import {
@@ -764,7 +764,22 @@ describe('player operations', () => {
       await moveSeat('match-1', seen, 'p23', 0);
 
       expect(storedMatch().seatMove).toBeNull();
-      expect(storedMatch().seatMoveAt).toBeNull();
+      expect(storedMatch().seatMoveAt).toBe(NOW);
+    });
+
+    it('reports the complete order after each intermediate hop', async () => {
+      seatTwenty();
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+      const hops: Array<readonly MatchPlayer[]> = [];
+
+      await moveSeat('match-1', seen, 'p23', 0, (order) => hops.push(order));
+
+      expect(hops).toHaveLength(2);
+      expect(hops[0]?.find((player) => player.id === 'p23')?.seat).toBe(14);
+      expect(hops[1]?.find((player) => player.id === 'p23')?.seat).toBe(5);
     });
 
     it('refuses a long move while another session holds the table', async () => {

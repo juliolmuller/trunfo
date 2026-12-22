@@ -326,7 +326,12 @@ export interface SortablePlayersProps {
    * `seen` (the order shown when it was chosen). Resolves to whether it was
    * saved.
    */
-  onMove: (playerId: string, to: number, seen: readonly MatchPlayer[]) => Promise<boolean>;
+  onMove: (
+    playerId: string,
+    to: number,
+    seen: readonly MatchPlayer[],
+    onHop?: (order: readonly MatchPlayer[]) => void,
+  ) => Promise<boolean>;
   /**
    * Players at the table, in seat order.
    */
@@ -361,12 +366,18 @@ export function SortablePlayers({
   // The latest table from the database, read when a save finishes.
   const playersRef = useRef(players);
   playersRef.current = players;
+  // Orders the database may show on the way through a long move saved in hops.
+  const hopOrdersRef = useRef<Array<readonly MatchPlayer[]>>([]);
   // The seat last announced, so a screen reader hears each new seat once.
   const announcedOverRef = useRef<null | UniqueIdentifier>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
+
+  const isEarlier = (table: readonly MatchPlayer[], current: SavingOrder): boolean =>
+    isEarlierSnapshot(table, current)
+    || hopOrdersRef.current.some((order) => sameOrder(table, order));
 
   // A snapshot that shows the chosen seats replaces the optimistic order,
   // even with a roster change. Older snapshots don't; once the save finished,
@@ -376,8 +387,7 @@ export function SortablePlayers({
 
     if (
       saving
-      && (reflectsOrder(players, saving.order)
-        || (saving.saved && !isEarlierSnapshot(players, saving)))
+      && (reflectsOrder(players, saving.order) || (saving.saved && !isEarlier(players, saving)))
     ) {
       setSaving(null);
     }
@@ -458,6 +468,7 @@ export function SortablePlayers({
     const seen = shown;
     const order = movePlayer(seen, playerId, to);
 
+    hopOrdersRef.current = [];
     setSaving((previous) => ({
       base: previous ? previous.base : playersRef.current,
       earlier: previous ? [...previous.earlier, previous.order] : [],
@@ -467,7 +478,13 @@ export function SortablePlayers({
     }));
     setPending(true);
 
-    const saved = await onMove(playerId, to, seen);
+    const recordHop = (hopOrder: readonly MatchPlayer[]): void => {
+      hopOrdersRef.current = [...hopOrdersRef.current, hopOrder];
+      setSaving((current) =>
+        current ? { ...current, earlier: [...current.earlier, hopOrder] } : current,
+      );
+    };
+    const saved = await onMove(playerId, to, seen, recordHop);
 
     setPending(false);
     // Saved, the order stays until the match from the database shows it, so
@@ -487,7 +504,7 @@ export function SortablePlayers({
         return null;
       }
 
-      return isEarlierSnapshot(latest, current) ? { ...current, saved: true } : null;
+      return isEarlier(latest, current) ? { ...current, saved: true } : null;
     });
 
     return saved;

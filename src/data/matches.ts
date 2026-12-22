@@ -524,9 +524,10 @@ export async function rejoinPlayer(matchId: string, playerId: string): Promise<v
 }
 
 /**
- * How long a move saved in hops may hold its reservation on the match. The hops
- * follow each other at once; the limit only lets another session recover the
- * table if the tab that started the move closed midway.
+ * How long a move saved in hops may hold its reservation on the match after its
+ * latest hop. The hops follow each other at once; the limit only lets another
+ * session recover the table if the tab that started the move closed midway. The
+ * security rules enforce the same limit with server time.
  */
 export const SEAT_MOVE_TTL_MS = 30_000;
 
@@ -543,7 +544,18 @@ interface SeatMoveReservation {
   last: boolean;
 }
 
+/**
+ * Clears a reservation the rules accepted as abandoned, or that was not held.
+ */
 const NO_SEAT_MOVE: DocumentData = { seatMove: null, seatMoveAt: null };
+
+/**
+ * Clears a reservation from the session that holds it, stamped with the time of
+ * the write so the rules know it is the holder finishing or releasing it.
+ */
+function holderClearsSeatMove(): DocumentData {
+  return { seatMove: null, seatMoveAt: serverTimestamp() };
+}
 
 /**
  * The id of the reservation on a stored match, if any.
@@ -655,16 +667,13 @@ async function saveSeatHop(
         throw new SeatMoveInProgressError();
       }
 
-      if (current === reservation.id && !seatMoveLive(data)) {
-        throw new StalePlayerError();
-      }
-
       if (current !== reservation.id) {
         changes.seatMove = reservation.id;
-        changes.seatMoveAt = serverTimestamp();
       }
+
+      changes.seatMoveAt = serverTimestamp();
     } else {
-      if (current !== reservation.id || !seatMoveLive(data)) {
+      if (current !== reservation.id) {
         if (otherMoveLive) {
           throw new SeatMoveInProgressError();
         }
@@ -672,9 +681,10 @@ async function saveSeatHop(
         throw new StalePlayerError();
       }
 
-      if (reservation.last) {
-        Object.assign(changes, NO_SEAT_MOVE);
-      }
+      Object.assign(
+        changes,
+        reservation.last ? holderClearsSeatMove() : { seatMoveAt: serverTimestamp() },
+      );
     }
 
     transaction.update(matchRef(matchId), changes);
@@ -694,7 +704,7 @@ async function releaseSeatMove(matchId: string, id: string): Promise<void> {
         return;
       }
 
-      transaction.update(matchRef(matchId), NO_SEAT_MOVE);
+      transaction.update(matchRef(matchId), holderClearsSeatMove());
     });
   } catch {
     // The reservation expires on its own, so the failure to release it is harmless.
@@ -724,6 +734,7 @@ export async function moveSeat(
   seen: readonly MatchPlayer[],
   playerId: string,
   to: number,
+  onHop?: (order: readonly MatchPlayer[]) => void,
 ): Promise<void> {
   let table = activePlayers(seen);
   let at = table.findIndex((player) => player.id === playerId);
@@ -763,6 +774,10 @@ export async function moveSeat(
       }
 
       table = moved;
+
+      if (index < positions.length - 1) {
+        onHop?.(table);
+      }
     }
   } catch (error) {
     if (reservation !== null) {

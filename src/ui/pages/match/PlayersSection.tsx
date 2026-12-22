@@ -364,8 +364,13 @@ function PlayersList({ view }: { view: MatchView }): ReactNode {
     );
   }
 
-  const move = (playerId: string, to: number, seen: readonly MatchPlayer[]): Promise<boolean> =>
-    run(() => reorder(() => moveSeat(view.match.id, seen, playerId, to)), {
+  const move = (
+    playerId: string,
+    to: number,
+    seen: readonly MatchPlayer[],
+    onHop?: (order: readonly MatchPlayer[]) => void,
+  ): Promise<boolean> =>
+    run(() => reorder(() => moveSeat(view.match.id, seen, playerId, to, onHop)), {
       error: (error) =>
         error instanceof SeatMoveInProgressError
           ? t('players.tableMoving')
