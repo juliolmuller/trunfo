@@ -58,19 +58,17 @@ The app is a static build (`bun run build`) served by any static host; Vercel re
 
 ### Security rules
 
-Vercel builds with `bun run build:vercel`. On the release branch, `rewrite/from-scratch`, it builds the app and then publishes `firebase/firestore.rules` to the Firebase project in `VITE_FIREBASE_PROJECT_ID`, so the rules are live before the app that needs them ([D20](./docs/decisions.md#d20-vercel-publishes-the-security-rules)). If the rules can't be published, the build fails and the previous app stays up. Pull request previews never publish rules: they share the Firebase project with the released app, so a change that needs new rules only works in its preview after it is merged.
+Vercel builds with `bun run build:vercel`. On the release branch, `main`, it builds the app and then publishes `firebase/firestore.rules` to the Firebase project in `VITE_FIREBASE_PROJECT_ID`, so the rules are live before the app that needs them ([D20](./docs/decisions.md#d20-vercel-publishes-the-security-rules)). If the rules can't be published, the build fails and the previous app stays up. Pull request previews never publish rules: they share the Firebase project with the released app, so a change that needs new rules only works in its preview after it is merged.
 
 It needs a service account key, set up once:
 
 1. In the Google Cloud console, open the Firebase project and create a service account under **IAM & Admin > Service Accounts**, such as `vercel-rules`.
 2. Grant it only two roles: **Firebase Rules Admin** (`roles/firebaserules.admin`) and **Service Usage Consumer** (`roles/serviceusage.serviceUsageConsumer`), which lets the CLI check that the Firestore API is on.
 3. Under the account's **Keys**, create a JSON key. It downloads a file.
-4. In the Vercel project, under **Settings > Environment Variables**, add `FIREBASE_SERVICE_ACCOUNT` with the whole content of the file. Mark it as sensitive, and limit it to the **Preview** environment and the `rewrite/from-scratch` branch.
+4. In the Vercel project, under **Settings > Environment Variables**, add `FIREBASE_SERVICE_ACCOUNT` with the whole content of the file. Mark it as sensitive, and limit it to the **Production** environment.
 5. Delete the downloaded file. Never commit it, and never give the variable a `VITE_` name, which would put the key in the public app.
 
-Redeploying an old commit of the release branch publishes that commit's rules too. To go back to an earlier app, use Vercel's rollback or promote an existing deployment, which don't build again, and read the notes on older rules below.
-
-When the rewrite moves to `main`, change `RELEASE_BRANCH` in [`scripts/deploy-rules.ts`](./scripts/deploy-rules.ts) and move the variable to the **Production** environment.
+Redeploying an old commit of the release branch publishes that commit's rules too, except for commits of `main` from before it became the release branch: their script still expects `rewrite/from-scratch`, so the build passes without publishing. To repair the live rules, don't rely on a green redeploy: check the build log for `Firestore rules published`, or deploy them with the Firebase CLI as shown below. To go back to an earlier app, use Vercel's rollback or promote an existing deployment, which don't build again, and read the notes on older rules below.
 
 ### Indexes
 

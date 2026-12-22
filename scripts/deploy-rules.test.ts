@@ -44,7 +44,7 @@ describe('deployRules', () => {
   });
 
   describe('when the build is for another branch', () => {
-    it.each(['feat/new-rules', 'main', undefined])('does not publish from %s', (branch) => {
+    it.each(['feat/new-rules', 'feat/main', undefined])('does not publish from %s', (branch) => {
       const runFirebase = vi.fn<RunFirebase>(() => 0);
 
       expect(deployRules({ ...releaseEnv, VERCEL_GIT_COMMIT_REF: branch }, runFirebase)).toBe(

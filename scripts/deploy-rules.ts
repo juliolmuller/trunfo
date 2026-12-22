@@ -6,10 +6,9 @@ import path from 'node:path';
 /**
  * The only branch whose Vercel builds publish the Firestore security rules.
  * Every deployment shares one Firebase project, so a pull request preview must
- * never publish the rules it proposes. Change it to `main` when the rewrite
- * moves there.
+ * never publish the rules it proposes.
  */
-export const RELEASE_BRANCH = 'rewrite/from-scratch';
+export const RELEASE_BRANCH = 'main';
 
 type Env = Record<string, string | undefined>;
 
