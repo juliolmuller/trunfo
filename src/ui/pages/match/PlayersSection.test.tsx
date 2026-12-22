@@ -75,4 +75,16 @@ describe('PlayersSection', () => {
       'true',
     );
   });
+
+  it('opens the menu of a player below its button, aligned to the right edge', () => {
+    renderWithTheme(<PlayersSection view={view} />);
+
+    const button = screen.getByRole('button', { name: 'Mais opções: Bia' });
+
+    // jsdom has no layout: the button gets a place, and the menu has no size.
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 100, 40, 40));
+    fireEvent.click(button);
+
+    expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '940px', top: '140px' });
+  });
 });

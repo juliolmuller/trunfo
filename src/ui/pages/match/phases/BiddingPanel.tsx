@@ -22,6 +22,7 @@ import { BidSumRule, type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
 import { LiveAnnouncer } from '../../../components/LiveAnnouncer';
+import { BELOW_END_OF_ROW } from '../../../components/menuPosition';
 import { NumberPicker } from '../../../components/NumberPicker';
 import { PlayerBadge } from '../../../components/PlayerBadge';
 import { useAction } from '../../../components/useAction';
@@ -207,7 +208,12 @@ function BidRow({
             >
               <MoreVert fontSize="small" />
             </IconButton>
-            <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+            <Menu
+              anchorEl={anchor}
+              open={!!anchor}
+              onClose={() => setAnchor(null)}
+              {...BELOW_END_OF_ROW}
+            >
               <MenuItem
                 onClick={() => {
                   setAnchor(null);

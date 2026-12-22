@@ -1,0 +1,39 @@
+import { fireEvent, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { MatchStatus } from '~/domain/types';
+import { buildHand, buildMatch } from '~/test/factories';
+import { renderWithTheme } from '~/test/render';
+
+import { type MatchView } from '../types';
+import { BiddingPanel } from './BiddingPanel';
+
+vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
+
+describe('BiddingPanel', () => {
+  const hand = buildHand({ playerTurn: 'p1' });
+  const match = buildMatch({ currentHandId: hand.id, status: MatchStatus.BIDDING });
+  const view: MatchView = {
+    canManage: true,
+    currentHand: hand,
+    hands: [hand],
+    isOwner: true,
+    match,
+    me: null,
+    playerById: (playerId) => match.players.find((player) => player.id === playerId),
+    rows: [],
+    user: null,
+  };
+
+  it('opens the menu of a player below its button, aligned to the right edge', () => {
+    renderWithTheme(<BiddingPanel view={view} hand={hand} />);
+
+    const button = screen.getByRole('button', { name: 'Mais opções: Player 2' });
+
+    // jsdom has no layout: the button gets a place, and the menu has no size.
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 100, 40, 40));
+    fireEvent.click(button);
+
+    expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '940px', top: '140px' });
+  });
+});

@@ -47,6 +47,7 @@ import { MAX_NAME_LENGTH, MAX_PLAYERS } from '~/domain/settings';
 import { type MatchPlayer } from '~/domain/types';
 
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { BELOW_END_OF_ROW } from '../../components/menuPosition';
 import { PlayerBadge } from '../../components/PlayerBadge';
 import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
@@ -156,7 +157,7 @@ function PlayerActions({
       >
         <MoreHoriz fontSize="small" />
       </IconButton>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} {...BELOW_END_OF_ROW}>
         {reorder && (
           <MenuItem
             disabled={!reorder.canMoveUp}
