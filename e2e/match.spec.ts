@@ -91,6 +91,10 @@ test('the owner drags a player to another seat @desktop', async ({ page }) => {
   // Each step waits for what a screen reader hears, as a person would.
   await page.keyboard.press('Space');
   await expect(page.getByText('Ana na mão, no lugar 2.')).toBeAttached();
+  // Waits for the lifted copy: dnd-kit has measured the row and is ready for keys.
+  await expect(
+    page.getByRole('button', { name: 'Mudar Ana de lugar na mesa', includeHidden: true }),
+  ).toHaveCount(2);
   await page.keyboard.press('ArrowDown');
   await expect(page.getByText('Ana vai para o lugar 3.')).toBeAttached();
   await page.keyboard.press('Space');
