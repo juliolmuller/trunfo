@@ -14,7 +14,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { type ReactNode, useState } from 'react';
 
-import { startHand } from '~/data/matches';
+import { SeatMoveInProgressError, startHand } from '~/data/matches';
 import { activePlayers, nextLeadPlayer } from '~/domain/players';
 import { maxCardsPerHand, MIN_PLAYERS, suggestCardsPerHand } from '~/domain/settings';
 
@@ -69,13 +69,20 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
       return;
     }
 
-    run(() =>
-      startHand(view.match.id, {
-        index: next.index,
-        cardsPerHand: cards,
-        leadPlayer: lead,
-        players: players.map((player) => player.id),
-      }),
+    run(
+      () =>
+        startHand(view.match.id, {
+          index: next.index,
+          cardsPerHand: cards,
+          leadPlayer: lead,
+          players: players.map((player) => player.id),
+        }),
+      {
+        error: (error) =>
+          error instanceof SeatMoveInProgressError
+            ? t('players.tableMoving')
+            : t('match.actionError'),
+      },
     ).then((ok) => ok && onClose());
   };
 

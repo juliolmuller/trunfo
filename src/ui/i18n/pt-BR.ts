@@ -262,6 +262,7 @@ export const ptBR = {
   'players.manage': 'Gerenciar jogadores',
   'players.tableOrderHint':
     'A ordem da mesa é o sentido horário: é nela que os palpites são dados. Para mudar alguém de lugar, arraste pela alça ou use as opções do jogador.',
+  'players.tableMoving': 'A mesa está sendo reordenada. Tente de novo em instantes.',
   'players.start': 'Começar o jogo',
   'players.startHint_one': 'Falta {count} jogador para começar.',
   'players.startHint_other': 'Faltam {count} jogadores para começar.',

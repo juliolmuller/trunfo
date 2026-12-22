@@ -17,6 +17,7 @@ vi.mock('~/data/matches', () => ({
   rejoinPlayer: vi.fn(),
   removePlayer: vi.fn(),
   renamePlayer: vi.fn(),
+  SeatMoveInProgressError: class extends Error {},
   setStartingScore: vi.fn(),
 }));
 

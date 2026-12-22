@@ -6,8 +6,9 @@ interface TableOrderApi {
    */
   reorder: <T>(action: () => Promise<T>) => Promise<T>;
   /**
-   * Whether a reorder is still being saved, so a deal can't start from an
-   * intermediate order while a long move goes in hops (D19).
+   * Whether a reorder is still being saved on this page, so the deal button
+   * waits; across sessions, the reservation the match holds for a move saved in
+   * hops is what `startHand` checks (D19).
    */
   reordering: boolean;
 }

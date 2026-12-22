@@ -19,7 +19,8 @@ import {
  *
  * Matches/{matchId}: name, owner, createdBy, createdAt, status, settings,
  * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed,
- * activePlayerIds, lastSeat, offerId, offeredAt, offeredTo, offeredToName
+ * activePlayerIds, lastSeat, offerId, offeredAt, offeredTo, offeredToName,
+ * seatMove, seatMoveAt (a move saved in hops holding the table; D19)
  * matches/{matchId}/hands/{handId}: index, cardsPerHand, leadPlayer,
  * playerTurn, players, entries: { [playerId]: { bid, tricksWon } }, bidSum,
  * createdAt, closedAt. `bidSum` is kept for the security rules only; the app

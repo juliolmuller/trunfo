@@ -90,7 +90,7 @@ service cloud.firestore {
       }
 
       function validMatchShape(data) {
-        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName', 'seatMove', 'seatMoveAt'])
           && validName(data.name)
           && validOffer(data)
           && isStatus(data.status)
@@ -129,6 +129,28 @@ service cloud.firestore {
           && data.get('offeredAt', null) == null
           && data.get('offeredTo', null) == null
           && data.get('offeredToName', null) == null;
+      }
+
+      // A move saved in hops (D19) holds `seatMove` on the match, with the time
+      // it started, until its last hop. Both are null when there is none. A
+      // reservation starts stamped with the time of the write that makes it,
+      // and stays as it was until a write clears it, so a stale screen can't
+      // extend one. Only runs when the fields change, to keep the rule budget.
+      function keepsSeatMove() {
+        let before = resource.data.get('seatMove', null);
+        let after = request.resource.data.get('seatMove', null);
+        let beforeAt = resource.data.get('seatMoveAt', null);
+        let afterAt = request.resource.data.get('seatMoveAt', null);
+        return before == after
+          ? afterAt == beforeAt
+          : after == null
+            ? afterAt == null
+            : (after is string && after.size() >= 1 && after.size() <= 64
+              && afterAt is timestamp && afterAt == request.time);
+      }
+
+      function keepsSeatMoveFields() {
+        return !changedKeys().hasAny(['seatMove', 'seatMoveAt']) || keepsSeatMove();
       }
 
       // A new offer is stamped with the time of the write that makes it, so no
@@ -273,6 +295,8 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.status == 'players joining'
         && request.resource.data.currentHandId == null
+        && request.resource.data.get('seatMove', null) == null
+        && request.resource.data.get('seatMoveAt', null) == null
         && request.resource.data.handsPlayed == 0
         && request.resource.data.memberIds.toSet() == [uid()].toSet()
         && request.resource.data.players.keys().hasOnly([uid()])
@@ -488,7 +512,8 @@ service cloud.firestore {
         && keepsPlayerIdentities()
         && addsNoMembers()
         && keepsCurrentHandPointer()
-        && countsClosedHands();
+        && countsClosedHands()
+        && keepsSeatMoveFields();
 
       // The owner offers the match to another user, replaces the offer or
       // cancels it, in any status, a closed match included. The new owner
@@ -510,7 +535,8 @@ service cloud.firestore {
       allow update: if !changesAtMostTwoPlayers()
         && isOwner()
         && resource.data.status != 'closed'
-        && changedKeys().hasOnly(['players'])
+        && changedKeys().hasOnly(['players', 'seatMove', 'seatMoveAt'])
+        && keepsSeatMoveFields()
         && onlyReseatsTable();
 
       function changesAtMostTwoPlayers() {
@@ -708,6 +734,7 @@ service cloud.firestore {
         allow create: if isMatchOwner()
           && matchOpen()
           && parentMatch().currentHandId == null
+          && matchAfter().get('seatMove', null) == null
           && currentHandAfter() == handId
           && request.resource.data.index == parentMatch().handsPlayed
           && validHandShape(request.resource.data)

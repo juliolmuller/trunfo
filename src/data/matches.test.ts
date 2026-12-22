@@ -32,6 +32,7 @@ import {
   renamePlayer,
   reportTricks,
   saveSeats,
+  SeatMoveInProgressError,
   setStartingScore,
   setStatus,
   SettingsLockedError,
@@ -752,6 +753,54 @@ describe('player operations', () => {
 
       await expect(moveSeat('match-1', stale, 'p1', 0)).rejects.toThrow(StalePlayerError);
     });
+
+    it('leaves the reservation free after saving a long move in hops', async () => {
+      seatTwenty();
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+
+      await moveSeat('match-1', seen, 'p23', 0);
+
+      expect(storedMatch().seatMove).toBeNull();
+      expect(storedMatch().seatMoveAt).toBeNull();
+    });
+
+    it('refuses a long move while another session holds the table', async () => {
+      seatTwenty();
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'other-move',
+        seatMoveAt: new Date(),
+      });
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+
+      await expect(moveSeat('match-1', seen, 'p23', 0)).rejects.toThrow(SeatMoveInProgressError);
+      expect(storedMatch().players.p23.seat).toBe(23);
+      expect(storedMatch().seatMove).toBe('other-move');
+    });
+
+    it('takes over a reservation left behind by an abandoned move', async () => {
+      seatTwenty();
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'old-move',
+        seatMoveAt: new Date(0),
+      });
+
+      const seen = Array.from({ length: 20 }, (_, index) =>
+        buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
+      );
+
+      await moveSeat('match-1', seen, 'p23', 0);
+
+      expect(storedMatch().players.p23.seat).toBe(4);
+      expect(storedMatch().seatMove).toBeNull();
+    });
   });
 
   describe('saveSeats', () => {
@@ -803,6 +852,39 @@ describe('player operations', () => {
           buildPlayer({ id: 'p1', seat: 2 }),
         ]),
       ).rejects.toThrow(StalePlayerError);
+    });
+
+    it('refuses while another session holds the table', async () => {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'other-move',
+        seatMoveAt: new Date(),
+      });
+
+      await expect(
+        saveSeats('match-1', seen, [
+          buildPlayer({ id: 'p2', seat: 1 }),
+          buildPlayer({ id: 'p1', seat: 2 }),
+        ]),
+      ).rejects.toThrow(SeatMoveInProgressError);
+      expect(storedMatch().players.p1.seat).toBe(1);
+    });
+
+    it('clears an abandoned reservation with the new order', async () => {
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'old-move',
+        seatMoveAt: new Date(0),
+      });
+
+      await saveSeats('match-1', seen, [
+        buildPlayer({ id: 'p2', seat: 1 }),
+        buildPlayer({ id: 'p1', seat: 2 }),
+      ]);
+
+      expect(storedMatch().players.p2.seat).toBe(1);
+      expect(storedMatch().seatMove).toBeNull();
+      expect(storedMatch().seatMoveAt).toBeNull();
     });
   });
 
@@ -876,6 +958,34 @@ describe('hand operations', () => {
 
     it('refuses to deal while a hand is in progress', async () => {
       await expect(startHand('match-1', newHand)).rejects.toThrow(StaleHandError);
+    });
+
+    it('refuses to deal while a move to another seat is being saved', async () => {
+      betweenHands();
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'move-1',
+        seatMoveAt: new Date(),
+      });
+
+      await expect(startHand('match-1', newHand)).rejects.toThrow(SeatMoveInProgressError);
+      expect(storedMatch().currentHandId).toBeNull();
+      expect(storedMatch().seatMove).toBe('move-1');
+    });
+
+    it('deals and clears a reservation left behind by an abandoned move', async () => {
+      betweenHands();
+      store.set('matches/match-1', {
+        ...storedMatch(),
+        seatMove: 'old-move',
+        seatMoveAt: new Date(0),
+      });
+
+      await startHand('match-1', newHand);
+
+      expect(storedMatch().currentHandId).not.toBeNull();
+      expect(storedMatch().seatMove).toBeNull();
+      expect(storedMatch().seatMoveAt).toBeNull();
     });
 
     it('deals a hand with no bids, points the match at it and opens the bidding', async () => {
