@@ -78,6 +78,12 @@ function rerenderList(
   );
 }
 
+function shownNames(): string[] {
+  return screen
+    .getAllByRole('listitem')
+    .map((item) => item.textContent?.match(/Ana|Bia|Caio|Dani/)?.[0] ?? '');
+}
+
 describe('SortablePlayers', () => {
   const ana = buildPlayer({ id: 'ana', name: 'Ana', seat: 1 });
   const bia = buildPlayer({ id: 'bia', name: 'Bia', seat: 2 });
@@ -93,9 +99,9 @@ describe('SortablePlayers', () => {
     rerenderList(
       page,
       [
-        { ...ana, seat: 2 },
+        { ...ana, seat: 1 },
+        { ...caio, seat: 2 },
         { ...bia, seat: 3 },
-        { ...caio, seat: 1 },
         { ...buildPlayer({ id: 'dani', name: 'Dani', seat: 4 }) },
       ],
       onMove,
@@ -103,9 +109,10 @@ describe('SortablePlayers', () => {
     saving.resolve(true);
 
     await waitFor(() => expect(screen.getByText('Dani')).toBeInTheDocument());
+    expect(shownNames()).toEqual(['Ana', 'Caio', 'Bia', 'Dani']);
   });
 
-  it('sends the order shown on screen to the next move while the database snapshot is pending', async () => {
+  it('keeps the chosen order on screen after a second move while the snapshot is pending', async () => {
     const onMove = vi
       .fn<(playerId: string, to: number, seen: readonly MatchPlayer[]) => Promise<boolean>>()
       .mockResolvedValueOnce(true)
@@ -115,6 +122,10 @@ describe('SortablePlayers', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Mover Caio para cima' }));
     await waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mover Caio para cima' })).toBeEnabled(),
+    );
+    expect(shownNames()).toEqual(['Ana', 'Caio', 'Bia']);
 
     fireEvent.click(screen.getByRole('button', { name: 'Mover Caio para cima' }));
     await waitFor(() => expect(onMove).toHaveBeenCalledTimes(2));
@@ -124,5 +135,56 @@ describe('SortablePlayers', () => {
       { ...caio, seat: 2 },
       { ...bia, seat: 3 },
     ]);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mover Ana para cima' })).toBeEnabled(),
+    );
+    expect(shownNames()).toEqual(['Caio', 'Ana', 'Bia']);
+  });
+
+  it('keeps a later move on screen when a snapshot of an earlier move arrives', async () => {
+    const second = deferred<boolean>();
+    const onMove = vi
+      .fn<(playerId: string, to: number, seen: readonly MatchPlayer[]) => Promise<boolean>>()
+      .mockResolvedValueOnce(true)
+      .mockReturnValueOnce(second.promise);
+    const page = renderList([ana, bia, caio], onMove);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mover Caio para cima' }));
+    await waitFor(() => expect(onMove).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mover Caio para cima' })).toBeEnabled(),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mover Caio para cima' }));
+    await waitFor(() => expect(onMove).toHaveBeenCalledTimes(2));
+
+    // The snapshot from the first move arrives while the second one is saving.
+    rerenderList(
+      page,
+      [
+        { ...ana, seat: 1 },
+        { ...caio, seat: 2 },
+        { ...bia, seat: 3 },
+      ],
+      onMove,
+    );
+    expect(shownNames()).toEqual(['Caio', 'Ana', 'Bia']);
+
+    second.resolve(true);
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Mover Ana para cima' })).toBeEnabled(),
+    );
+    expect(shownNames()).toEqual(['Caio', 'Ana', 'Bia']);
+
+    rerenderList(
+      page,
+      [
+        { ...caio, seat: 1 },
+        { ...ana, seat: 2 },
+        { ...bia, seat: 3 },
+      ],
+      onMove,
+    );
+    expect(shownNames()).toEqual(['Caio', 'Ana', 'Bia']);
   });
 });

@@ -113,9 +113,13 @@ function buzz(): void {
 
 /**
  * An order the owner just chose, the table it was chosen from, and whether it
- * was saved yet.
+ * was saved yet. A chain of moves can start before the database shows the
+ * previous one, so it also keeps the table the chain started from and the
+ * orders shown before this one.
  */
 interface SavingOrder {
+  base: readonly MatchPlayer[];
+  earlier: ReadonlyArray<readonly MatchPlayer[]>;
   order: MatchPlayer[];
   saved: boolean;
   seen: readonly MatchPlayer[];
@@ -132,6 +136,31 @@ function sameOrder(first: readonly MatchPlayer[], second: readonly MatchPlayer[]
 
       return other?.id === player.id && other.seat === player.seat;
     })
+  );
+}
+
+/**
+ * Whether a database table shows the seats of `order` for every player both
+ * have. Extra players from a roster change are fine; a snapshot from before the
+ * move still has the old seats.
+ */
+function reflectsOrder(players: readonly MatchPlayer[], order: readonly MatchPlayer[]): boolean {
+  const seats = new Map(order.map((player) => [player.id, player.seat]));
+
+  return players.every((player) => {
+    const seat = seats.get(player.id);
+
+    return seat === undefined || seat === player.seat;
+  });
+}
+
+/**
+ * Whether a snapshot is the table the chain started from, or an order shown
+ * earlier in the same chain, so it is older than the current order.
+ */
+function isEarlierSnapshot(players: readonly MatchPlayer[], saving: SavingOrder): boolean {
+  return (
+    sameOrder(players, saving.base) || saving.earlier.some((order) => sameOrder(players, order))
   );
 }
 
@@ -339,17 +368,22 @@ export function SortablePlayers({
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  // Once the move is saved, the next order from the database replaces the one
-  // chosen, whether it is the same or someone else changed the table since.
+  // A snapshot that shows the chosen seats replaces the optimistic order,
+  // even with a roster change. Older snapshots don't; once the save finished,
+  // any other snapshot from the database is newer and replaces it too.
   if (!sameOrder(players, lastPlayers)) {
     setLastPlayers(players);
 
-    if (saving?.saved) {
+    if (
+      saving
+      && (reflectsOrder(players, saving.order)
+        || (saving.saved && !isEarlierSnapshot(players, saving)))
+    ) {
       setSaving(null);
     }
   }
 
-  const shown = saving && !sameOrder(players, saving.order) ? saving.order : players;
+  const shown = saving && !reflectsOrder(players, saving.order) ? saving.order : players;
   const ids = useMemo(() => shown.map((player) => player.id), [shown]);
   // While dragging, the seats the players would get if dropped right now.
   const preview = useMemo(() => {
@@ -422,8 +456,15 @@ export function SortablePlayers({
 
   const commitMove = async (playerId: string, to: number): Promise<boolean> => {
     const seen = shown;
+    const order = movePlayer(seen, playerId, to);
 
-    setSaving({ order: movePlayer(seen, playerId, to), saved: false, seen });
+    setSaving((previous) => ({
+      base: previous ? previous.base : playersRef.current,
+      earlier: previous ? [...previous.earlier, previous.order] : [],
+      order,
+      saved: false,
+      seen,
+    }));
     setPending(true);
 
     const saved = await onMove(playerId, to, seen);
@@ -431,15 +472,22 @@ export function SortablePlayers({
     setPending(false);
     // Saved, the order stays until the match from the database shows it, so
     // the list doesn't flash back to the old order in between. A snapshot that
-    // arrived while saving already holds the result, so it replaces the
-    // optimistic order right away. Failed, the list goes back to the order
+    // arrived while saving and already shows the result, possibly with a new
+    // player, replaces the optimistic order right away; an older one waits for
+    // the database to catch up. Failed, the list goes back to the order
     // everyone else sees.
     setSaving((current) => {
       if (!saved || !current) {
         return null;
       }
 
-      return sameOrder(playersRef.current, current.seen) ? { ...current, saved: true } : null;
+      const latest = playersRef.current;
+
+      if (reflectsOrder(latest, current.order)) {
+        return null;
+      }
+
+      return isEarlierSnapshot(latest, current) ? { ...current, saved: true } : null;
     });
 
     return saved;
