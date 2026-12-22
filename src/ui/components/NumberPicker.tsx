@@ -109,7 +109,7 @@ export function NumberPicker({
               sx={{
                 'transition': 'transform 160ms ease, opacity 160ms ease',
                 'transform': selected ? 'scale(1)' : 'scale(0.88)',
-                'opacity': selected ? 1 : blocked ? 0.25 : 0.5,
+                'opacity': blocked ? 0.25 : selected ? 1 : 0.5,
                 '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
               }}
             />

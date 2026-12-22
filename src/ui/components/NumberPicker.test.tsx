@@ -81,6 +81,17 @@ describe('NumberPicker', () => {
       });
     });
 
+    it('dims a selected value that is no longer allowed', () => {
+      renderWithTheme(
+        <NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} allowed={[0, 2]} />,
+      );
+
+      expect(cardOf(screen.getByRole('radio', { name: '1' }))).toHaveStyle({
+        opacity: '0.25',
+        transform: 'scale(1)',
+      });
+    });
+
     it('transitions opacity and transform smoothly', () => {
       renderWithTheme(<NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} />);
 
