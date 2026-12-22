@@ -172,8 +172,9 @@ service cloud.firestore {
       function allowsSeatMoveUpdate() {
         let changed = changedKeys();
         let before = resource.data.get('seatMove', null);
-        return changed.hasAny(['seatMove', 'seatMoveAt', 'seatMoveBy'])
-          ? (changed.hasOnly(['players', 'seatMoveAt'])
+        return !changed.hasAny(['createdBy', 'createdAt', 'owner', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
+          && (changed.hasAny(['seatMove', 'seatMoveAt', 'seatMoveBy'])
+            ? (changed.hasOnly(['players', 'seatMoveAt'])
               ? (before != null
                 && resource.data.get('seatMoveBy', null) == uid()
                 && request.resource.data.get('seatMoveAt', null) == request.time)
@@ -190,7 +191,7 @@ service cloud.firestore {
                 || seatMoveExpired(resource.data.get('seatMoveAt', null)))
             : (before == null
               || !changed.hasAny(['activePlayerIds'])
-              || seatMoveExpired(resource.data.get('seatMoveAt', null)));
+              || seatMoveExpired(resource.data.get('seatMoveAt', null))));
       }
 
       function seatWriteAllowed() {
@@ -586,7 +587,6 @@ service cloud.firestore {
         && resource.data.status != 'closed'
         && keepsPlayerIdentities()
         && validMatchShape(request.resource.data)
-        && !changedKeys().hasAny(['createdBy', 'createdAt', 'owner', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
         && keepsLockedSettings()
         && addsAtMostOneValidGuest()
         && keepsTableListUnique()
