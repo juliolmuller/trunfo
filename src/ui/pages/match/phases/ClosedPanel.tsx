@@ -8,10 +8,9 @@ import { type ReactNode } from 'react';
 
 import { type ScoreboardRow } from '~/domain/scoreboard';
 
-import { PlayingCard } from '../../../cards/PlayingCard';
+import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { formatScore } from '../../../i18n/format';
 import { t } from '../../../i18n/t';
-import { suitForSeat } from '../../../theme/theme';
 import { type MatchView } from '../types';
 
 const rise = keyframes`
@@ -31,11 +30,10 @@ function Step({ row, place }: { place: 1 | 2 | 3; row: ScoreboardRow }): ReactNo
         animation: `${rise} 600ms ${(3 - place) * 180}ms both ease-out`,
       }}
     >
-      <PlayingCard
-        width={place === 1 ? 72 : 56}
-        value={row.player.seat}
-        suit={suitForSeat(row.player.seat)}
-        sx={{ rotate: place === 1 ? '0deg' : place === 2 ? '-6deg' : '6deg' }}
+      <PlayerAvatar
+        person={row.player}
+        size={place === 1 ? 80 : 60}
+        sx={{ border: 3, borderColor: place === 1 ? 'secondary.main' : 'divider' }}
       />
       <Typography
         sx={{

@@ -228,7 +228,6 @@ export const ptBR = {
   'players.addGuest.lateHint':
     'Entra no meio do jogo com 0 pontos. Depois, ajuste a pontuação inicial no menu do jogador.',
   'players.full': 'A mesa está cheia: o máximo é {max} jogadores.',
-  'players.seat': 'Lugar {seat}',
   'players.kind.user': 'Joga pelo app',
   'players.kind.guest': 'Jogador sem conta',
   'players.left': 'Saiu do jogo',

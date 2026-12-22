@@ -1,5 +1,6 @@
 import CheckCircleOutline from '@mui/icons-material/CheckCircleOutlineOutlined';
 import Alert from '@mui/material/Alert';
+import AvatarGroup from '@mui/material/AvatarGroup';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -14,10 +15,10 @@ import { activePlayers, hasRoomForPlayer } from '~/domain/players';
 import { MAX_PLAYERS, MIN_PLAYERS } from '~/domain/settings';
 
 import { CardFan } from '../../../cards/CardFan';
+import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
 import { useSignIn } from '../../../layout/AccountMenu';
-import { suitForSeat } from '../../../theme/theme';
 import { PlayersSection } from '../PlayersSection';
 import { type MatchView } from '../types';
 
@@ -25,8 +26,8 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
   const { pending, run } = useAction();
   const signIn = useSignIn();
   const { match, user } = view;
-  const count = activePlayers(match.players).length;
-  const missing = Math.max(0, MIN_PLAYERS - count);
+  const players = activePlayers(match.players);
+  const missing = Math.max(0, MIN_PLAYERS - players.length);
 
   const start = (): void => {
     run(() => startMatch(match.id));
@@ -64,18 +65,40 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
             spacing={2}
             sx={{ alignItems: { sm: 'center' } }}
           >
-            <CardFan
-              cards={
-                count === 0
-                  ? [{ faceDown: true }]
-                  : activePlayers(match.players)
-                      .slice(0, 6)
-                      .map((player) => ({ value: player.seat, suit: suitForSeat(player.seat) }))
-              }
-              cardWidth={44}
-              dealt
-              sx={{ mx: { xs: 'auto', sm: 0 }, flexShrink: 0 }}
-            />
+            {players.length === 0 ? (
+              <CardFan
+                cards={[{ faceDown: true }]}
+                cardWidth={44}
+                dealt
+                sx={{ mx: { xs: 'auto', sm: 0 }, flexShrink: 0 }}
+              />
+            ) : (
+              <AvatarGroup
+                aria-hidden
+                max={6}
+                slotProps={{
+                  surplus: {
+                    sx: {
+                      width: 44,
+                      height: 44,
+                      fontSize: '1rem',
+                      fontWeight: 700,
+                      bgcolor: 'felt.dark',
+                      color: 'felt.contrastText',
+                    },
+                  },
+                }}
+                sx={{
+                  'alignSelf': 'center',
+                  'flexShrink': 0,
+                  '& .MuiAvatar-root': { borderColor: 'felt.main' },
+                }}
+              >
+                {players.map((player) => (
+                  <PlayerAvatar key={player.id} person={player} size={44} />
+                ))}
+              </AvatarGroup>
+            )}
             <Stack spacing={1.5} sx={{ flex: 1 }}>
               <Typography variant="h3" component="h2">
                 {t('status.players joining')}
