@@ -63,7 +63,7 @@ import {
   profileFromDoc,
   storedPhotoURL,
 } from './converters';
-import { db } from './firebase';
+import { auth, db } from './firebase';
 
 /**
  * Reads and writes matches. Writes touch only the fields that change, and a
@@ -547,14 +547,28 @@ interface SeatMoveReservation {
 /**
  * Clears a reservation the rules accepted as abandoned, or that was not held.
  */
-const NO_SEAT_MOVE: DocumentData = { seatMove: null, seatMoveAt: null };
+const NO_SEAT_MOVE: DocumentData = { seatMove: null, seatMoveAt: null, seatMoveBy: null };
 
 /**
  * Clears a reservation from the session that holds it, stamped with the time of
  * the write so the rules know it is the holder finishing or releasing it.
  */
 function holderClearsSeatMove(): DocumentData {
-  return { seatMove: null, seatMoveAt: serverTimestamp() };
+  return { seatMove: null, seatMoveAt: serverTimestamp(), seatMoveBy: null };
+}
+
+/**
+ * The signed-in owner's id, whose reservation the move takes. The security
+ * rules only let the holder renew or clear a reservation before it expires.
+ */
+function ownerUid(): string {
+  const id = auth.currentUser?.uid;
+
+  if (!id) {
+    throw new Error('A signed-in owner is required to move players.');
+  }
+
+  return id;
 }
 
 /**
@@ -669,6 +683,7 @@ async function saveSeatHop(
 
       if (current !== reservation.id) {
         changes.seatMove = reservation.id;
+        changes.seatMoveBy = ownerUid();
       }
 
       changes.seatMoveAt = serverTimestamp();

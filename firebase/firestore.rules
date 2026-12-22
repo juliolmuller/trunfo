@@ -90,7 +90,7 @@ service cloud.firestore {
       }
 
       function validMatchShape(data) {
-        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName', 'seatMove', 'seatMoveAt'])
+        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName', 'seatMove', 'seatMoveAt', 'seatMoveBy'])
           && validName(data.name)
           && validOffer(data)
           && isStatus(data.status)
@@ -131,13 +131,14 @@ service cloud.firestore {
           && data.get('offeredToName', null) == null;
       }
 
-      // A move saved in hops (D19) holds `seatMove` on the match, with the time
-      // of its latest hop in `seatMoveAt`, until it ends. Each hop renews the
-      // stamp, and the holder clears the reservation with a fresh stamp; any
-      // other session may take it over or clear it only once it expired by
-      // server time. A legacy seat write that leaves a live reservation alone
-      // is turned away. Only runs at the end of the owner rules, to keep the
-      // expression budget for unrelated updates.
+      // A move saved in hops (D19) holds `seatMove` on the match, with its
+      // holder's user id in `seatMoveBy` and the time of its latest hop in
+      // `seatMoveAt`, until it ends. Each hop renews the stamp as proof that it
+      // still holds the reservation, and the holder clears it with a fresh
+      // stamp; any other session may take it over or clear it only once it
+      // expired by server time. A legacy seat write that leaves a live
+      // reservation alone is turned away. Only runs at the end of the owner
+      // rules, to keep the expression budget for unrelated updates.
       function seatMoveExpired(at) {
         return at is timestamp
           && request.time - at >= duration.value(30, 's');
@@ -156,27 +157,70 @@ service cloud.firestore {
         let after = request.resource.data.get('seatMove', null);
         let beforeAt = resource.data.get('seatMoveAt', null);
         let afterAt = request.resource.data.get('seatMoveAt', null);
+        let beforeHeld = resource.data.get('seatMoveBy', null) == uid();
+        let afterHeld = request.resource.data.get('seatMoveBy', null) == uid();
         return before == null
-          ? after != null && seatMoveStarted(after, afterAt)
+          ? (after != null && afterHeld && seatMoveStarted(after, afterAt))
           : after == null
-            ? (afterAt == request.time
+            ? ((afterAt == request.time && beforeHeld)
               || (afterAt == null && seatMoveExpired(beforeAt)))
             : after == before
-              ? afterAt == request.time
-              : (seatMoveExpired(beforeAt) && seatMoveStarted(after, afterAt));
+              ? (beforeHeld && afterAt == request.time)
+              : (seatMoveExpired(beforeAt) && afterHeld && seatMoveStarted(after, afterAt));
       }
 
       function allowsSeatMoveUpdate() {
-        return !changedKeys().hasAny(['seatMove', 'seatMoveAt']) || seatMoveFieldsChanged();
+        let changed = changedKeys();
+        let before = resource.data.get('seatMove', null);
+        return changed.hasAny(['seatMove', 'seatMoveAt', 'seatMoveBy'])
+          ? (changed.hasOnly(['players', 'seatMoveAt'])
+              ? (before != null
+                && resource.data.get('seatMoveBy', null) == uid()
+                && request.resource.data.get('seatMoveAt', null) == request.time)
+              : changed.hasOnly(['players', 'seatMove', 'seatMoveAt', 'seatMoveBy'])
+                ? (before != null
+                  && resource.data.get('seatMoveBy', null) == uid()
+                  && request.resource.data.get('seatMove', null) == null
+                  && request.resource.data.get('seatMoveAt', null) == request.time)
+                : seatMoveFieldsChanged())
+            && (before == null
+              || !changed.hasAny(['activePlayerIds'])
+              || seatMoveExpired(resource.data.get('seatMoveAt', null)))
+          : (before == null
+            || !changed.hasAny(['activePlayerIds'])
+            || seatMoveExpired(resource.data.get('seatMoveAt', null)));
+      }
+
+      function seatWriteAllowed() {
+        let changed = changedKeys();
+        let before = resource.data.get('seatMove', null);
+        let after = request.resource.data.get('seatMove', null);
+        let afterAt = request.resource.data.get('seatMoveAt', null);
+        let beforeHeld = resource.data.get('seatMoveBy', null) == uid();
+        let afterHeld = request.resource.data.get('seatMoveBy', null) == uid();
+        return changed.hasOnly(['players', 'seatMove', 'seatMoveAt', 'seatMoveBy'])
+          && (before == null
+            ? (after == null
+              ? changed.hasOnly(['players'])
+              : (afterHeld && seatMoveStarted(after, afterAt)))
+            : after == before
+              ? (beforeHeld && afterAt == request.time)
+              : (after == null
+                ? ((afterAt == request.time && beforeHeld)
+                  || (afterAt == null && seatMoveExpired(resource.data.get('seatMoveAt', null))))
+                : (seatMoveExpired(resource.data.get('seatMoveAt', null))
+                  && afterHeld && seatMoveStarted(after, afterAt))));
       }
 
       // A seat may change during a live reservation only on a hop that renewed
-      // the stamp, or on its holder's final write, which stamps the clear.
+      // the stamp for its holder, or on that holder's final write, which stamps
+      // the clear.
       function seatMoveAllowsSeats() {
         let before = resource.data.get('seatMove', null);
         return before == null
-          || seatMoveExpired(resource.data.get('seatMoveAt', null))
-          || request.resource.data.get('seatMoveAt', null) == request.time;
+          || (resource.data.get('seatMoveBy', null) == uid()
+            && request.resource.data.get('seatMoveAt', null) == request.time)
+          || seatMoveExpired(resource.data.get('seatMoveAt', null));
       }
 
       // A new offer is stamped with the time of the write that makes it, so no
@@ -254,7 +298,8 @@ service cloud.firestore {
           && request.resource.data.activePlayerIds.size() <= 20
           && joinsWithStartingScore(player)
           && player.joinedAt == request.time
-          && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet());
+          && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet())
+          && seatMoveAllowsSeats();
       }
 
       // A user whose record stayed after they were removed comes back to the
@@ -274,7 +319,8 @@ service cloud.firestore {
           && request.resource.data.activePlayerIds.toSet() == resource.data.activePlayerIds.toSet().union([uid()].toSet())
           && request.resource.data.activePlayerIds.size() == resource.data.activePlayerIds.size() + 1
           && request.resource.data.activePlayerIds.size() == request.resource.data.activePlayerIds.toSet().size()
-          && request.resource.data.activePlayerIds.size() <= 20;
+          && request.resource.data.activePlayerIds.size() <= 20
+          && seatMoveAllowsSeats();
       }
 
       // A user player shows their public profile (D18): they change their own
@@ -323,6 +369,7 @@ service cloud.firestore {
         && request.resource.data.currentHandId == null
         && request.resource.data.get('seatMove', null) == null
         && request.resource.data.get('seatMoveAt', null) == null
+        && request.resource.data.get('seatMoveBy', null) == null
         && request.resource.data.handsPlayed == 0
         && request.resource.data.memberIds.toSet() == [uid()].toSet()
         && request.resource.data.players.keys().hasOnly([uid()])
@@ -563,9 +610,7 @@ service cloud.firestore {
       allow update: if !changesAtMostTwoPlayers()
         && isOwner()
         && resource.data.status != 'closed'
-        && changedKeys().hasOnly(['players', 'seatMove', 'seatMoveAt'])
-        && allowsSeatMoveUpdate()
-        && seatMoveAllowsSeats()
+        && seatWriteAllowed()
         && onlyReseatsTable();
 
       function changesAtMostTwoPlayers() {

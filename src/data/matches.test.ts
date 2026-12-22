@@ -76,7 +76,7 @@ const NOW = { sentinel: 'serverTimestamp' };
 
 let nextId = 0;
 
-vi.mock('./firebase', () => ({ db: {} }));
+vi.mock('./firebase', () => ({ auth: { currentUser: { uid: 'owner-uid' } }, db: {} }));
 
 vi.mock('firebase/firestore', async (importOriginal) => {
   const original = await importOriginal<typeof firestore>();
@@ -765,6 +765,7 @@ describe('player operations', () => {
 
       expect(storedMatch().seatMove).toBeNull();
       expect(storedMatch().seatMoveAt).toBe(NOW);
+      expect(storedMatch().seatMoveBy).toBeNull();
     });
 
     it('reports the complete order after each intermediate hop', async () => {
@@ -774,12 +775,17 @@ describe('player operations', () => {
         buildPlayer({ id: `p${index + 4}`, seat: index + 4 }),
       );
       const hops: Array<readonly MatchPlayer[]> = [];
+      const holders: unknown[] = [];
 
-      await moveSeat('match-1', seen, 'p23', 0, (order) => hops.push(order));
+      await moveSeat('match-1', seen, 'p23', 0, (order) => {
+        hops.push(order);
+        holders.push(storedMatch().seatMoveBy);
+      });
 
       expect(hops).toHaveLength(2);
       expect(hops[0]?.find((player) => player.id === 'p23')?.seat).toBe(14);
       expect(hops[1]?.find((player) => player.id === 'p23')?.seat).toBe(5);
+      expect(holders).toEqual(['owner-uid', 'owner-uid']);
     });
 
     it('refuses a long move while another session holds the table', async () => {

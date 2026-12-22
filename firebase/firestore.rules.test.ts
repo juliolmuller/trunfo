@@ -353,6 +353,24 @@ describe('matches', () => {
       await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
     });
 
+    it('does not let a user join while a seat move is live', async () => {
+      await updateMatch({
+        seatMove: 'move-1',
+        seatMoveBy: OWNER,
+        seatMoveAt: liveMoveTime(),
+      });
+      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+    });
+
+    it('lets a user join once a seat move reservation expired', async () => {
+      await updateMatch({
+        seatMove: 'move-1',
+        seatMoveBy: OWNER,
+        seatMoveAt: joinedAt,
+      });
+      await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+    });
+
     describe('once a hand was played', () => {
       beforeEach(async () => {
         await updateMatch({ handsPlayed: 1 });
@@ -536,6 +554,24 @@ describe('matches', () => {
       it('does not let a removed user come back while a hand is dealt', async () => {
         await updateMatch({ currentHandId: 'h0' });
         await assertFails(comeBack());
+      });
+
+      it('does not let a removed user come back while a seat move is live', async () => {
+        await updateMatch({
+          seatMove: 'move-1',
+          seatMoveBy: OWNER,
+          seatMoveAt: liveMoveTime(),
+        });
+        await assertFails(comeBack());
+      });
+
+      it('lets a removed user come back once a seat move reservation expired', async () => {
+        await updateMatch({
+          seatMove: 'move-1',
+          seatMoveBy: OWNER,
+          seatMoveAt: joinedAt,
+        });
+        await assertSucceeds(comeBack());
       });
 
       it('does not let a returning user take more than one place at the table', async () => {
@@ -960,6 +996,7 @@ describe('matches', () => {
               'players.g2.seat': 1,
               'players.g3.seat': 2,
               'seatMove': 'move-1',
+              'seatMoveBy': OWNER,
               'seatMoveAt': serverTimestamp(),
             }),
           );
@@ -978,36 +1015,124 @@ describe('matches', () => {
               'players.g3.seat': 3,
               'seatMove': null,
               'seatMoveAt': serverTimestamp(),
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('lets the owner renew a reservation on a hop that changes many seats', async () => {
+          await seatGuests(3, 3);
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-1',
+              'seatMoveBy': OWNER,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+          await assertSucceeds(
+            editPlayers({
+              'players.g1.seat': 1,
+              'players.g2.seat': 2,
+              'players.g3.seat': 3,
+              'seatMoveAt': serverTimestamp(),
+            }),
+          );
+        });
+
+        it('does not let the owner change reservation fields without a reservation', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMoveBy': 'other-holder',
             }),
           );
         });
 
         it('lets the owner release a reservation on its own', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
           await assertSucceeds(
             updateDoc(doc(db(OWNER), 'matches/m1'), {
               seatMove: null,
               seatMoveAt: serverTimestamp(),
+              seatMoveBy: null,
+            }),
+          );
+        });
+
+        it('does not let a non-holder clear a live reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-3',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': null,
+              'seatMoveAt': serverTimestamp(),
+              'seatMoveBy': null,
+            }),
+          );
+        });
+
+        it('does not let a non-holder renew a live reservation', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            seatMove: 'move-3',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMoveAt': serverTimestamp(),
             }),
           );
         });
 
         it('lets the owner change the match while a reservation is held', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
           await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/m1'), { name: 'Outro nome' }));
         });
 
         it('lets the owner rename a player while a reservation is held', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
           await assertSucceeds(editPlayers({ 'players.g2.name': 'Gil' }));
         });
 
         it('does not let a legacy seat move run while a reservation is live', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
           await assertFails(
             editPlayers({
               'players.g1.seat': 3,
@@ -1019,19 +1144,61 @@ describe('matches', () => {
 
         it('does not let a legacy two-seat swap run while a reservation is live', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
           await assertFails(editPlayers({ 'players.g1.seat': 2, 'players.g2.seat': 1 }));
+        });
+
+        it('does not let the owner add or remove players while a reservation is live', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            currentHandId: null,
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
+          await assertFails(
+            updateDoc(doc(db(OWNER), 'matches/m1'), {
+              'players.g4': guestPlayer(4),
+              'activePlayerIds': ['g1', 'g2', 'g3', 'g4'],
+              'lastSeat': 4,
+            }),
+          );
+          await assertFails(
+            updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: ['g1', 'g2'] }),
+          );
+        });
+
+        it('lets the owner change the roster after a reservation expired', async () => {
+          await seatGuests(3, 3);
+          await updateMatch({
+            currentHandId: null,
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: joinedAt,
+          });
+          await assertSucceeds(
+            updateDoc(doc(db(OWNER), 'matches/m1'), { activePlayerIds: ['g1', 'g2'] }),
+          );
         });
 
         it('does not let the owner take over a live reservation', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
           await assertFails(
             editPlayers({
               'players.g1.seat': 3,
               'players.g2.seat': 1,
               'players.g3.seat': 2,
               'seatMove': 'move-2',
+              'seatMoveBy': OWNER,
               'seatMoveAt': serverTimestamp(),
             }),
           );
@@ -1039,13 +1206,18 @@ describe('matches', () => {
 
         it('lets the owner take over an abandoned reservation', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: joinedAt });
+          await updateMatch({
+            seatMove: 'move-3',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: joinedAt,
+          });
           await assertSucceeds(
             editPlayers({
               'players.g1.seat': 3,
               'players.g2.seat': 1,
               'players.g3.seat': 2,
               'seatMove': 'move-2',
+              'seatMoveBy': OWNER,
               'seatMoveAt': serverTimestamp(),
             }),
           );
@@ -1053,7 +1225,11 @@ describe('matches', () => {
 
         it('lets the owner move seats and clear an abandoned reservation', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: joinedAt });
+          await updateMatch({
+            seatMove: 'move-3',
+            seatMoveBy: 'other-holder',
+            seatMoveAt: joinedAt,
+          });
           await assertSucceeds(
             editPlayers({
               'players.g1.seat': 3,
@@ -1061,6 +1237,7 @@ describe('matches', () => {
               'players.g3.seat': 2,
               'seatMove': null,
               'seatMoveAt': null,
+              'seatMoveBy': null,
             }),
           );
         });
@@ -1073,20 +1250,40 @@ describe('matches', () => {
               'players.g2.seat': 1,
               'players.g3.seat': 2,
               'seatMove': 'move-1',
+              'seatMoveBy': OWNER,
               'seatMoveAt': joinedAt,
+            }),
+          );
+        });
+
+        it('does not let the owner start a reservation for another holder', async () => {
+          await seatGuests(3, 3);
+          await assertFails(
+            editPlayers({
+              'players.g1.seat': 3,
+              'players.g2.seat': 1,
+              'players.g3.seat': 2,
+              'seatMove': 'move-3',
+              'seatMoveBy': 'other-holder',
+              'seatMoveAt': serverTimestamp(),
             }),
           );
         });
 
         it('does not let the owner clear a reservation without its timestamp', async () => {
           await seatGuests(3, 3);
-          await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+          await updateMatch({
+            seatMove: 'move-1',
+            seatMoveBy: OWNER,
+            seatMoveAt: liveMoveTime(),
+          });
           await assertFails(
             editPlayers({
               'players.g1.seat': 3,
               'players.g2.seat': 1,
               'players.g3.seat': 2,
               'seatMove': null,
+              'seatMoveBy': null,
             }),
           );
         });
@@ -1099,6 +1296,7 @@ describe('matches', () => {
               'players.g2.seat': 1,
               'players.g3.seat': 2,
               'seatMove': 'move-1',
+              'seatMoveBy': OWNER,
               'seatMoveAt': 'now',
             }),
           );
@@ -1333,7 +1531,11 @@ describe('matches', () => {
     });
 
     it('lets a user player change their own record while a reservation is held', async () => {
-      await updateMatch({ seatMove: 'move-1', seatMoveAt: liveMoveTime() });
+      await updateMatch({
+        seatMove: 'move-1',
+        seatMoveBy: OWNER,
+        seatMoveAt: liveMoveTime(),
+      });
       await assertSucceeds(
         updateDoc(doc(db(ALICE), 'matches/m1'), {
           [`players.${ALICE}.name`]: 'Alice M.',
@@ -1721,6 +1923,7 @@ describe('hands', () => {
         currentHandId: null,
         handsPlayed: 1,
         seatMove: 'move-1',
+        seatMoveBy: OWNER,
         seatMoveAt: liveMoveTime(),
       });
 
@@ -1748,7 +1951,8 @@ describe('hands', () => {
       await updateMatch({
         currentHandId: null,
         handsPlayed: 1,
-        seatMove: 'move-1',
+        seatMove: 'move-3',
+        seatMoveBy: 'other-holder',
         seatMoveAt: liveMoveTime(),
       });
 
@@ -1770,7 +1974,8 @@ describe('hands', () => {
         status: 'bidding',
         currentHandId: 'h1',
         seatMove: null,
-        seatMoveAt: null,
+        seatMoveAt: serverTimestamp(),
+        seatMoveBy: null,
       });
 
       await assertFails(batch.commit());
@@ -1781,7 +1986,8 @@ describe('hands', () => {
       await updateMatch({
         currentHandId: null,
         handsPlayed: 1,
-        seatMove: 'move-1',
+        seatMove: 'move-3',
+        seatMoveBy: 'other-holder',
         seatMoveAt: joinedAt,
       });
 
@@ -1804,6 +2010,7 @@ describe('hands', () => {
         currentHandId: 'h1',
         seatMove: null,
         seatMoveAt: null,
+        seatMoveBy: null,
       });
 
       await assertSucceeds(batch.commit());
