@@ -2,12 +2,7 @@
 
 This document describes what the app should do, who can do what, and how a match moves from one state to the next. Domain terms follow the [glossary](./glossary.md), and the game itself is described in the [rules](./rules.md).
 
-> **Target state.** These are the agreed requirements, not a description of the current app. Not implemented yet:
->
-> - the public scoreboard: today, a visitor who is not signed in sees the login page on any URL;
-> - the `BIDDING` and `SCORING` status names: the code still uses `PLAYERS_BIDDING` and `REPORTING_TRICKS`;
-> - the transferable `owner`: the code checks `createdBy`;
-> - the player `kind` and the locking of submitted values.
+> **Target state.** These are the agreed requirements. The from-scratch rewrite on the `rewrite/from-scratch` branch implements all of them except the public list of match events. The app on `main` does not yet implement the public scoreboard, the `BIDDING` and `SCORING` status names, the transferable `owner`, the player `kind` or the locking of submitted values.
 
 ## Purpose
 
@@ -17,30 +12,36 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 
 ## Access
 
-| Who | Can |
-|---|---|
-| Anyone with the match URL, signed in or not | View the scoreboard, the hand history and the match events (read-only). |
-| Any signed-in user | Create a match, and join a match while it is accepting players. |
-| A user player in the match | Place their own bid when it is their turn, and report their own tricks won during scoring. |
-| The match owner | Everything listed under [Owner permissions](#owner-permissions). |
+| Who                                         | Can                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Anyone with the match URL, signed in or not | View the scoreboard, the hand history and the match events (read-only).                    |
+| Any signed-in user                          | Create a match, and join a match while it is accepting players.                            |
+| Any signed-in user, on their own account    | Set the name and photo they show in matches ([D18](./decisions.md#d18-users-edit-their-public-profile), [D19](./decisions.md#d19-the-owner-drags-players-to-other-seats)). |
+| A user player in the match                  | Place their own bid when it is their turn, and report their own tricks won during scoring. |
+| The match owner                             | Everything listed under [Owner permissions](#owner-permissions).                           |
 
 The scoreboard is public so that anyone at the table can audit the match, even without an account.
+
+A match is reached only by its link. The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`, or in `offeredTo` for a pending offer.
 
 ## Match owner
 
 - The user who creates a match becomes its **owner** (`owner`).
 - Ownership can be transferred to another user at any time, even after the match is closed. There is always exactly one owner.
+- A transfer is an offer the new owner accepts ([D13](./decisions.md#d13-answers-to-open-questions), [D15](./decisions.md#d15-ownership-passes-through-an-offer)). The owner offers the match to a user who played in any of the matches in the owner's list, players who left included. There is one offer at a time: a new one replaces it, and the owner can cancel it. Until the user answers, the match goes on as usual and stays the owner's.
+- The offered match shows first in the user's list, marked as pending, with buttons to accept or decline; opening it shows the same choice. Accepting makes the user the owner and a member. The former owner keeps the match in their list only if they have a player record in it.
+- The security rules enforce that only the owner makes or cancels an offer, that only the user it is offered to accepts or declines it, and who stays a member. They can't check that the user played with the owner, since a rule can't search other matches: the app limits the choice.
 - `createdBy` keeps who created the match and never changes.
 
 ### Owner permissions
 
 The owner can:
 
-- change the match settings;
+- change the match settings, until the first hand is dealt (canceling that hand unlocks them again); after that, only the name ([D13](./decisions.md#d13-answers-to-open-questions));
 - change the match status, while the match is not closed;
 - add, edit and remove players;
 - set the players' order at the table;
-- set the number of cards (`cardsPerHand`) of each hand;
+- set the number of cards (`cardsPerHand`) of each hand, starting from the app's suggestion ([rules](./rules.md#cards-per-hand));
 - set the player who opens the bidding (`leadPlayer`) of each hand;
 - start and end hands;
 - set whose turn it is (`playerTurn`);
@@ -55,18 +56,20 @@ The owner can:
 
 A player in a match (`MatchPlayer`) is one of two kinds (`kind`):
 
-| Kind | Português | Meaning |
-|---|---|---|
-| `user` | Jogador-usuário | A person with an account in the app, linked by `userId`. They place their own bids and report their own results. |
-| `guest` | Jogador não controlado | An avatar for someone playing at the table who is not using the app. The owner records their bids and results. |
+| Kind    | Português              | Meaning                                                                                                          |
+| ------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `user`  | Jogador-usuário        | A person with an account in the app, linked by `userId`. They place their own bids and report their own results. |
+| `guest` | Jogador não controlado | An avatar for someone playing at the table who is not using the app. The owner records their bids and results.   |
 
 The owner can record values for any player, of either kind.
+
+A `user` player shows the name and photo of their profile when they join. The photo is their account's, none, or a generated avatar. Changing the profile also changes their record in the matches they are in that are not closed; closed matches keep the name and photo they were played with ([D18](./decisions.md#d18-users-edit-their-public-profile)).
 
 ## Match status
 
 A match is always in one of these states (`MatchStatus`). The owner moves the match from one state to the next.
 
-```
+```text
 playersJoining ──► awaiting ──► bidding ──► playing ──► scoring ──┐
                       ▲                                           │
                       └───────────────────────────────────────────┘
@@ -77,14 +80,14 @@ playersJoining ──► awaiting ──► bidding ──► playing ──► 
 
 The diagram shows the normal flow. The owner can also set any status by hand, and can close the match from any status.
 
-| Status | Value | Português | What happens |
-|---|---|---|---|
-| `PLAYERS_JOINING` | `players joining` | Recebendo jogadores | Signed-in users can join the match by themselves. |
-| `AWAITING` | `awaiting` | Aguardando | The match is in progress, between hands. The owner sets up the next hand. |
-| `BIDDING` | `bidding` | Coleta de palpites | The active hand's bidding phase. Players bid one at a time. |
-| `PLAYING` | `playing` | Em jogo | Cards are being played at the table. The app only shows the bids. |
-| `SCORING` | `scoring` | Coleta de resultados | The active hand's scoring phase. Players report their tricks won. |
-| `CLOSED` | `closed` | Encerrado | The match is over. The scoreboard stays public and read-only. |
+| Status            | Value             | Português            | What happens                                                              |
+| ----------------- | ----------------- | -------------------- | ------------------------------------------------------------------------- |
+| `PLAYERS_JOINING` | `players joining` | Recebendo jogadores  | Signed-in users can join the match by themselves.                         |
+| `AWAITING`        | `awaiting`        | Aguardando           | The match is in progress, between hands. The owner sets up the next hand. |
+| `BIDDING`         | `bidding`         | Coleta de palpites   | The active hand's bidding phase. Players bid one at a time.               |
+| `PLAYING`         | `playing`         | Em jogo              | Cards are being played at the table. The app only shows the bids.         |
+| `SCORING`         | `scoring`         | Coleta de resultados | The active hand's scoring phase. Players report their tricks won.         |
+| `CLOSED`          | `closed`          | Encerrado            | The match is over. The scoreboard stays public and read-only.             |
 
 `BIDDING` and `SCORING` were called `PLAYERS_BIDDING` (`players bidding`) and `REPORTING_TRICKS` (`reporting tricks`). See [D5](./decisions.md#d5-keep-a-single-match-status-and-rename-the-hand-phases).
 
@@ -93,9 +96,12 @@ The owner can set any status by hand. The rules below say what the app checks wh
 ### Joining
 
 - Users can join a match by themselves only while it is `PLAYERS_JOINING`.
-- The owner can add players, of either kind, in any status before `CLOSED`. A player added after the first hand is a late joiner and starts with `lateJoinStartingScore`.
-- Between hands, the owner can move the match back to `PLAYERS_JOINING` to change the players: users can join by themselves again, and the owner can add, remove and reorder players. When the players are set, the owner resumes the match, which goes back to `AWAITING`.
-- Hands already played keep their records. Each hand lists only the current players who took part in it: a player who joined later is not in earlier hands, and a removed player is no longer listed.
+- At most 20 players can be at the table; players who left don't count. Joining, adding a player or bringing one back is refused while 20 are at the table, and the security rules enforce this.
+- The owner can add `guest` players in any status before `CLOSED`. A `user` player always joins by themselves, so no one is put in a match without agreeing ([D14](./decisions.md#d14-users-join-matches-by-themselves)). A player added or joining after the first hand is a late joiner. They start with `0` points, and the owner can then set the starting score the players agreed on ([D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).
+- Between hands, the owner can move the match back to `PLAYERS_JOINING` to change the players: users can join by themselves again, and the owner can add, bring back and reorder players. When the players are set, the owner resumes the match, which goes back to `AWAITING`.
+- Only the owner removes a player, and only between hands, never while a hand is dealt. A removed player becomes inactive: they don't count toward the 20 at the table or the cards per hand. Once a hand was closed, their record stays, even for a player who joined later and never played; before that, it is deleted. They come back only while the match is `PLAYERS_JOINING` and no hand is dealt: the owner brings any of them back, and a removed user can also come back on their own with the Join button, keeping their seat and starting score. The security rules enforce both ([D13](./decisions.md#d13-answers-to-open-questions)).
+- A player keeps who they are once added: only their name and seat change, and a late joiner's starting score, so their `kind`, `userId`, `joinedAt` and `lateJoiner` never do, and neither does anyone else's starting score. The owner edits only the players at the table (their name, seat and, for a late joiner, starting score), at most two of them in one write, as a rename or a swap of two seats does, or the seats alone of any of them, as moving a player to another seat does; a player who left is renamed, or has their starting score set, after coming back. A `user` player changes only their own record's name and photo, from their profile. The security rules enforce this ([D14](./decisions.md#d14-users-join-matches-by-themselves), [D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score), [D18](./decisions.md#d18-users-edit-their-public-profile)).
+- Hands already played keep their records. Each hand lists only the players dealt into it: a player who joined later is not in earlier hands, and a player removed later stays listed in the hands they played, marked as having left. The match scoreboard lists the players at the table; players who left show there, dimmed, only with the *incluir inativos* switch on, a choice kept on each device ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Starting a hand
 
@@ -108,6 +114,8 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - Only the player whose turn it is can submit a bid. The app unlocks the bid control for that player alone.
 - After a player submits, the turn passes to the next player in table order who has not bid yet, skipping bids already submitted. When every player has bid, `playerTurn` is cleared.
 - The owner can set `playerTurn` to any player at any time, and can record a bid for any player.
+- The owner's screen shows the bid control for whoever has the turn, user or guest, in that player's row, so the owner can enter every bid one at a time in order. A user player who is not the owner sees the control only on their own turn.
+- Under `mustEqual`, the bids that can only take one value are filled in by the app in the same write as the bid that forces them: `0` for everyone left once the bids reach `r`, and `r − Σa` for the last player, who is never asked ([D13](./decisions.md#d13-answers-to-open-questions)).
 - The match can move to `PLAYING` only when every player has a bid and the bids follow the match's [bid sum rule](./rules.md#bid-sum-rule).
 
 ### Playing
@@ -119,9 +127,10 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 
 - There is no turn order. Every player reports their tricks won at the same time.
 - `playerTurn` is not used.
+- The owner's screen collects one result at a time, in bidding order from the `leadPlayer`: it shows the control in the row of the first player, user or guest, who has not reported yet. Results reported meanwhile by the players themselves are skipped.
 - The owner can close the hand only when every player has reported and the reported tricks add up to the number of tricks in the hand: `Σg = r`.
 - If they don't add up, the app blocks closing the hand. The table sorts out offline who reported the wrong number, and the owner corrects it.
-- When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`, or to `CLOSED` if it was the last hand.
+- When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`. There is no last hand: only the owner closes the match ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Locking submitted values
 
@@ -142,6 +151,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 
 ## Open questions
 
+Ownership transfer is settled in [D13](./decisions.md#d13-answers-to-open-questions).
+
 - **Audit trail:** whether owner corrections to past hands should be listed as match events, so anyone can see what changed and who changed it.
 - **Reopening:** whether a closed match can be reopened by the owner.
-- **Ownership transfer:** whether the new owner must be a `user` player in the match, or can be any user.

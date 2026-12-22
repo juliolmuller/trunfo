@@ -49,6 +49,7 @@ run_gate() {
 run_gate "Lint" lint:check lint
 run_gate "Type check" typecheck
 run_gate "Unit tests" test
+run_gate "Security rules tests" test:rules
 run_gate "End-to-end tests" test:e2e
 run_gate "Production build" build
 

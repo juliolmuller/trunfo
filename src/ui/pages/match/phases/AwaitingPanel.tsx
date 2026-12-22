@@ -1,0 +1,214 @@
+import Add from '@mui/icons-material/Add';
+import Remove from '@mui/icons-material/Remove';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import { type ReactNode, useState } from 'react';
+
+import { SeatMoveInProgressError, startHand } from '~/data/matches';
+import { activePlayers, nextLeadPlayer } from '~/domain/players';
+import { maxCardsPerHand, MIN_PLAYERS, suggestCardsPerHand } from '~/domain/settings';
+
+import { CardFan } from '../../../cards/CardFan';
+import { PlayingCard } from '../../../cards/PlayingCard';
+import { useAction } from '../../../components/useAction';
+import { t, tp } from '../../../i18n/t';
+import { useTableOrder } from '../TableOrder';
+import { type MatchView } from '../types';
+
+function useNextHand(view: MatchView): {
+  cardsPerHand: number;
+  index: number;
+  leadPlayer: null | string;
+  max: number;
+  playerCount: number;
+} {
+  const players = activePlayers(view.match.players);
+  const index = view.match.handsPlayed;
+  const max = maxCardsPerHand(players.length);
+
+  return {
+    index,
+    max,
+    playerCount: players.length,
+    // The hands come in index order; only closed ones count for the suggestion.
+    cardsPerHand: suggestCardsPerHand(
+      view.hands.filter((hand) => hand.closedAt !== null).map((hand) => hand.cardsPerHand),
+      max,
+    ),
+    leadPlayer: nextLeadPlayer(view.match.players, view.hands.at(-1) ?? null),
+  };
+}
+
+function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView }): ReactNode {
+  const next = useNextHand(view);
+  const players = activePlayers(view.match.players);
+  const { pending, run } = useAction();
+  const { reordering } = useTableOrder();
+  const [pickedCards, setPickedCards] = useState(next.cardsPerHand);
+  const [pickedLead, setPickedLead] = useState(next.leadPlayer ?? '');
+  // The table can change while the dialog is open: the picks are kept within
+  // what the current players allow, so the deal sent always fits them.
+  const cards = Math.max(1, Math.min(pickedCards, next.max));
+  const lead = players.some((player) => player.id === pickedLead)
+    ? pickedLead
+    : (next.leadPlayer ?? '');
+  const valid = players.length >= MIN_PLAYERS && next.max >= 1 && lead !== '' && !reordering;
+
+  const deal = (): void => {
+    if (reordering) {
+      return;
+    }
+
+    run(
+      () =>
+        startHand(view.match.id, {
+          index: next.index,
+          cardsPerHand: cards,
+          leadPlayer: lead,
+          players: players.map((player) => player.id),
+        }),
+      {
+        error: (error) =>
+          error instanceof SeatMoveInProgressError
+            ? t('players.tableMoving')
+            : t('match.actionError'),
+      },
+    ).then((ok) => ok && onClose());
+  };
+
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
+      <DialogTitle>{t('deal.title', { number: next.index + 1 })}</DialogTitle>
+      <DialogContent>
+        <Stack spacing={3} sx={{ pt: 1 }}>
+          <Stack spacing={1}>
+            <Typography id="cards-per-hand" sx={{ fontWeight: 600 }}>
+              {t('deal.cardsPerHand')}
+            </Typography>
+            <Stack
+              direction="row"
+              spacing={2}
+              sx={{ alignItems: 'center', justifyContent: 'center' }}
+            >
+              <IconButton
+                aria-label={t('deal.decrease')}
+                disabled={cards <= 1}
+                onClick={() => setPickedCards(cards - 1)}
+                sx={{ border: 1, borderColor: 'divider' }}
+              >
+                <Remove />
+              </IconButton>
+              <PlayingCard
+                width={72}
+                value={cards}
+                suit="green"
+                label={tp('match.cardsPerHand', cards)}
+              />
+              <IconButton
+                aria-label={t('deal.increase')}
+                disabled={cards >= next.max}
+                onClick={() => setPickedCards(cards + 1)}
+                sx={{ border: 1, borderColor: 'divider' }}
+              >
+                <Add />
+              </IconButton>
+            </Stack>
+            <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center' }}>
+              {t('deal.cardsPerHandHint', { players: next.playerCount, max: next.max })}
+            </Typography>
+          </Stack>
+          <TextField
+            select
+            label={t('deal.leadPlayer')}
+            value={lead}
+            onChange={(event) => setPickedLead(event.target.value)}
+          >
+            {players.map((player) => (
+              <MenuItem key={player.id} value={player.id}>
+                {player.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        </Stack>
+      </DialogContent>
+      <DialogActions sx={{ px: 3, pb: 2 }}>
+        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        <Button variant="contained" loading={pending} disabled={!valid} onClick={deal}>
+          {t('deal.submit')}
+        </Button>
+      </DialogActions>
+    </Dialog>
+  );
+}
+
+/**
+ * Between hands: the owner deals the next one; everyone else waits.
+ */
+export function AwaitingPanel({ view }: { view: MatchView }): ReactNode {
+  const [dealing, setDealing] = useState(false);
+  const { reordering } = useTableOrder();
+  const next = useNextHand(view);
+  const lead = next.leadPlayer ? view.playerById(next.leadPlayer) : undefined;
+  const enoughPlayers = next.playerCount >= MIN_PLAYERS;
+
+  return (
+    <Card>
+      <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
+        <Stack spacing={2.5} sx={{ alignItems: 'center', textAlign: 'center' }}>
+          <CardFan
+            cards={Array.from({ length: Math.min(next.cardsPerHand, 8) }, () => ({
+              faceDown: true,
+            }))}
+            cardWidth={48}
+            spread={8}
+            floating
+          />
+          <Stack spacing={0.5}>
+            <Typography variant="overline" sx={{ color: 'secondary.main' }}>
+              {t('match.handLabel', { number: next.index + 1 })}
+            </Typography>
+            <Typography variant="h3" component="h2">
+              {next.index === 0 ? t('awaiting.firstTitle') : t('awaiting.title')}
+            </Typography>
+            <Typography sx={{ color: 'text.secondary' }}>
+              {t('awaiting.summary', {
+                cards: tp('match.cardsPerHand', next.cardsPerHand),
+                lead: lead?.name ?? '—',
+              })}
+            </Typography>
+          </Stack>
+          {view.canManage ? (
+            <>
+              <Button
+                variant="contained"
+                size="large"
+                onClick={() => setDealing(true)}
+                disabled={!enoughPlayers || reordering}
+              >
+                {t('awaiting.deal')}
+              </Button>
+              {!enoughPlayers && (
+                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                  {t('deal.notEnoughPlayers', { min: MIN_PLAYERS })}
+                </Typography>
+              )}
+            </>
+          ) : (
+            <Typography sx={{ color: 'text.secondary' }}>{t('awaiting.waitingOwner')}</Typography>
+          )}
+        </Stack>
+      </CardContent>
+      {dealing && <DealDialog view={view} onClose={() => setDealing(false)} />}
+    </Card>
+  );
+}

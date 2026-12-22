@@ -1,0 +1,294 @@
+import MoreVert from '@mui/icons-material/MoreVert';
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
+import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import Menu from '@mui/material/Menu';
+import MenuItem from '@mui/material/MenuItem';
+import Stack from '@mui/material/Stack';
+import Typography from '@mui/material/Typography';
+import { type ReactNode, useState } from 'react';
+
+import { closeHand, reportTricks } from '~/data/matches';
+import { biddingOrder } from '~/domain/bidding';
+import { canReportOwnTricks } from '~/domain/permissions';
+import { nextToReport, scoringProblem, tricksWonSum } from '~/domain/reporting';
+import { entryScore, isBidHit } from '~/domain/scoring';
+import { type Hand, type MatchPlayer } from '~/domain/types';
+
+import { PlayingCard } from '../../../cards/PlayingCard';
+import { NumberPicker } from '../../../components/NumberPicker';
+import { PlayerBadge } from '../../../components/PlayerBadge';
+import { ScoreValue } from '../../../components/ScoreValue';
+import { useAction } from '../../../components/useAction';
+import { useDialog } from '../../../components/useDialog';
+import { t } from '../../../i18n/t';
+import { type MatchView } from '../types';
+import { HandHeader } from './HandHeader';
+import { OwnerHandMenu } from './OwnerHandMenu';
+import { RecordDialog } from './RecordDialog';
+
+/**
+ * The card where tricks won are entered: by a player for themselves, or by the
+ * owner for the next player in table order who hasn't reported.
+ */
+function ReportEntry({
+  view,
+  hand,
+  player,
+}: {
+  hand: Hand;
+  player: MatchPlayer;
+  view: MatchView;
+}): ReactNode {
+  const { pending, run } = useAction();
+  const [value, setValue] = useState<null | number>(null);
+  const isMe = player.id === view.me?.id;
+  const question = isMe ? t('scoring.pick') : t('scoring.pickOther', { name: player.name });
+
+  return (
+    <Box sx={{ p: 2, borderRadius: 4, border: 2, borderColor: 'primary.main' }}>
+      <Typography variant={isMe ? 'h4' : 'h6'} component="p">
+        {question}
+      </Typography>
+      <NumberPicker
+        label={question}
+        max={hand.cardsPerHand}
+        value={value}
+        onChange={setValue}
+        suit="blue"
+      />
+      <Button
+        variant="contained"
+        size="large"
+        fullWidth
+        disabled={value === null}
+        loading={pending}
+        onClick={() =>
+          value !== null && run(() => reportTricks(view.match.id, hand.id, player.id, value))
+        }
+      >
+        {t('scoring.submit')}
+      </Button>
+    </Box>
+  );
+}
+
+function ResultRow({
+  view,
+  hand,
+  player,
+  collecting,
+}: {
+  /**
+   * Whether the owner enters this player's result now, in this row.
+   */
+  collecting: boolean;
+  hand: Hand;
+  player: MatchPlayer;
+  view: MatchView;
+}): ReactNode {
+  const { pending, run } = useAction();
+  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const dialogs = useDialog<'record'>();
+  const entry = hand.entries[player.id];
+  const tricksWon = entry?.tricksWon ?? null;
+  const score = entryScore(entry, view.match.settings);
+  const hit = isBidHit(entry);
+
+  return (
+    <ListItem
+      disableGutters
+      divider
+      sx={{
+        flexDirection: 'column',
+        alignItems: 'stretch',
+        gap: 1.25,
+        py: 1.25,
+        px: 1,
+        bgcolor: collecting
+          ? 'color-mix(in srgb, var(--mui-palette-primary-main) 10%, transparent)'
+          : undefined,
+        transition: 'background-color 300ms ease',
+      }}
+    >
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          <PlayerBadge
+            player={player}
+            isMe={player.id === view.me?.id}
+            caption={
+              tricksWon === null
+                ? t('scoring.pending')
+                : hit
+                  ? t('scoring.hit')
+                  : t('scoring.missed', { diff: Math.abs((entry?.bid ?? 0) - tricksWon) })
+            }
+          />
+        </Box>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexShrink: 0 }}>
+          <PlayingCard
+            width={32}
+            value={entry?.bid ?? 0}
+            suit="orange"
+            label={t('bidding.bidOf', { name: player.name, bid: entry?.bid ?? 0 })}
+          />
+          <PlayingCard
+            key={hand.id}
+            width={32}
+            value={tricksWon ?? ''}
+            suit="blue"
+            faceDown={tricksWon === null}
+            label={
+              tricksWon === null
+                ? t('scoring.pending')
+                : t('scoring.result', {
+                    name: player.name,
+                    bid: entry?.bid ?? 0,
+                    tricks: tricksWon,
+                  })
+            }
+            sx={
+              hit
+                ? {
+                    animation: 'none',
+                    filter: 'drop-shadow(0 0 6px var(--mui-palette-success-main))',
+                  }
+                : undefined
+            }
+          />
+          <Box sx={{ width: 48, textAlign: 'right' }}>
+            {score !== null && <ScoreValue value={score} />}
+          </Box>
+        </Stack>
+        {view.canManage && (
+          <>
+            <IconButton
+              size="small"
+              aria-label={`${t('common.more')}: ${player.name}`}
+              onClick={(event) => setAnchor(event.currentTarget)}
+            >
+              <MoreVert fontSize="small" />
+            </IconButton>
+            <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+              <MenuItem
+                onClick={() => {
+                  setAnchor(null);
+                  dialogs.open('record');
+                }}
+              >
+                {t('scoring.record')}
+              </MenuItem>
+              <MenuItem
+                disabled={tricksWon === null}
+                onClick={() => {
+                  setAnchor(null);
+                  run(() => reportTricks(view.match.id, hand.id, player.id, null));
+                }}
+              >
+                {t('scoring.clear')}
+              </MenuItem>
+            </Menu>
+            {dialogs.dialog === 'record' && (
+              <RecordDialog
+                title={t('scoring.pickFor', { name: player.name })}
+                max={hand.cardsPerHand}
+                initial={tricksWon}
+                pending={pending}
+                onClose={dialogs.close}
+                onSave={(value) => {
+                  const closeThis = dialogs.closer();
+
+                  run(() => reportTricks(view.match.id, hand.id, player.id, value)).then(
+                    (ok) => ok && closeThis(),
+                  );
+                }}
+              />
+            )}
+          </>
+        )}
+      </Stack>
+      {collecting && (
+        <ReportEntry key={`${hand.id}-${player.id}`} view={view} hand={hand} player={player} />
+      )}
+    </ListItem>
+  );
+}
+
+/**
+ * Scoring: everyone reports their tricks won at the same time; the owner closes
+ * the hand when Σg = r.
+ */
+export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): ReactNode {
+  const { pending, run } = useAction();
+  const players = biddingOrder(hand)
+    .map((playerId) => view.playerById(playerId))
+    .filter((player): player is MatchPlayer => !!player);
+  const problem = scoringProblem(hand);
+  const sum = tricksWonSum(hand);
+  const canReport = canReportOwnTricks(view.match, hand, view.user?.id);
+  // The owner collects the results one at a time, in table order from the lead
+  // player, right in that player's row.
+  const collectingId = view.canManage ? nextToReport(hand) : null;
+
+  return (
+    <Card>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <Stack spacing={2}>
+          <HandHeader hand={hand} title={t('scoring.title')} />
+          {canReport && !view.canManage && view.me && (
+            <ReportEntry view={view} hand={hand} player={view.me} />
+          )}
+          <List disablePadding aria-label={t('scoring.title')}>
+            {players.map((player) => (
+              <ResultRow
+                key={player.id}
+                view={view}
+                hand={hand}
+                player={player}
+                collecting={player.id === collectingId}
+              />
+            ))}
+          </List>
+          <Typography
+            variant="body2"
+            sx={{
+              color: sum > hand.cardsPerHand ? 'error.main' : 'text.secondary',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            {t('scoring.sum', { sum, tricks: hand.cardsPerHand })}
+          </Typography>
+          {problem === 'sumMismatch' && (
+            <Alert severity="warning">
+              {t('scoring.problem.sumMismatch', { sum, tricks: hand.cardsPerHand })}
+            </Alert>
+          )}
+          {view.canManage && (
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
+              <OwnerHandMenu view={view} hand={hand} />
+              <Button
+                variant="contained"
+                size="large"
+                disabled={!!problem}
+                loading={pending}
+                onClick={() =>
+                  run(() => closeHand(view.match.id, hand.id), {
+                    error: t('scoring.closeError'),
+                  })
+                }
+                sx={{ flex: { xs: 1, sm: 'none' } }}
+              >
+                {t('scoring.close')}
+              </Button>
+            </Stack>
+          )}
+        </Stack>
+      </CardContent>
+    </Card>
+  );
+}

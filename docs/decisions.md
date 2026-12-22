@@ -80,3 +80,136 @@ A `user` player has an account and places their own bids and results. A `guest` 
 **Date:** 2026-12-15 · **Status:** accepted
 
 `bid` and `tricksWon` are `null` until submitted. A player cannot change a value after submitting it. Only the owner can correct it, or hand the player another chance: in bidding by setting `playerTurn` back to them, in scoring by clearing their value. This keeps the table's moderation with the owner, as it was on paper.
+
+## D9. Store matches in Cloud Firestore
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+The rewrite keeps matches in Cloud Firestore instead of the Realtime Database used by the first app:
+
+- `matches/{matchId}` holds the match, its settings and its players, as a map keyed by player id, so one player changes with one targeted write.
+- `matches/{matchId}/hands/{handId}` holds each hand, with one entry (`bid`, `tricksWon`) per player.
+- `memberIds` lists the owner and the `user` players, so a user's matches come from one query.
+
+Firestore security rules can read the parent match from a hand, which is what the access rules need: only the player whose turn it is may bid, only once, and only within `0 ≤ a ≤ r`. Its offline cache gives the read-only, possibly out-of-date copy the architecture asks for. And the rewrite does not touch the first app's data while both exist.
+
+Scores are not stored. They are computed from the bids and tricks won of the closed hands every time, so a correction always shows up in the totals.
+
+## D10. Develop and test against the Firebase Emulator Suite
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+`bun run dev`, the security rules tests and the end-to-end tests all run on the Auth and Firestore emulators under the demo project `demo-trunfo`. Nobody needs credentials to work on the app, and no environment other than production talks to the production project.
+
+Google's sign-in popup needs Google's servers, even with the Auth emulator. Builds that use the emulators (and only those) expose `window.trunfoTest.signIn`, which signs in a fake Google account with an unsigned token that only the emulator accepts. End-to-end tests use it.
+
+## D11. Sign in with Google only
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+Facebook sign-in is dropped: it never worked in the first app, and few of the players still use Facebook. Google covers everyone at the table. Another provider can be added later without changing the data, since players are keyed by their Firebase user id.
+
+## D12. Use the Elfer Raus card as the visual identity
+
+**Date:** 2026-12-15 · **Status:** accepted
+
+Trunfo is played with an Elfer Raus deck: four colors (red, green, orange, blue) of cards numbered 1 to 20. The app draws that card in SVG and uses it as its motif:
+
+- each player is shown by their **seat card**: their seat number, in a color that cycles through the four colors by seat;
+- bids and tricks won are cards that are dealt face down and **flip** when submitted;
+- the number pickers are rows of cards, and rule-forbidden values stay visible but disabled;
+- the hand's cards are dealt as a small fan, the podium shows the winners' cards, and loading is a card turning over.
+
+Motion is short and explains a change, and it is off under `prefers-reduced-motion`.
+
+## D13. Answers to open questions
+
+**Date:** 2026-12-15 · **Updated:** 2026-12-17 · **Status:** accepted, not yet implemented
+
+The rewrite first picked provisional answers for some open questions in the [rules](./rules.md#open-questions) and [requirements](./requirements.md#open-questions). Ju settled them as follows. The app on `rewrite/from-scratch` still follows the provisional answers until a later PR implements these.
+
+- **Zero bid score value:** `zeroBidScores` stays as a switch, off by default (a hit zero bid earns nothing). When it is on, a slider sets the points, from −20 to +20 in steps of 5.
+- **Settings after the start:** once the first hand has started, only the match name and its players can change. The other settings are fixed.
+- **Ownership transfer:** only a `user` can own a match. The owner offers the match to any `user` who played in any of the owner's matches, so the choice is limited to people they already know. The offer waits until the recipient accepts; meanwhile the match goes on normally and still belongs to the current owner, who can cancel the offer. The recipient sees the offered match at the top of the list where their own matches appear, marked as pending, and may get an in-app notice. This is the one way a match they haven't joined reaches their list: it stays there only as a pending offer, which they accept or decline, and leaves the list if the offer is declined or cancelled.
+- **Players leaving:** only the owner removes a player, and only between hands. A removed player becomes inactive: they don't count toward the cards per hand or similar limits. They come back only when the owner reopens the match to players (`PLAYERS_JOINING`).
+- **Showing inactive players:** a hand lists only the players dealt into it, and marks one who has since left. The scoreboard for the whole match hides inactive players, shown dimmed only when an *incluir inativos* switch is on (a local, per-device choice).
+- **`mustEqual` with earlier bids:** each bid is limited to what still fits in `r`, so the sum can never go over. Bids that are forced (every player still to bid must bid 0, or the last player must bid `r − Σa`) are filled in by the app, without asking those players. In every case the last player's bid is automatic.
+- **Cards per hand:** there is no cards sequence setting; this supersedes `cardsSequence` in [D4](#d4-group-the-agreed-variants-in-matchsettings). The owner picks the number of cards for each hand, and the app suggests one: 1 for the first hand; then the previous number plus the step between the last two hands (+1 when there is only one). When the last two hands had the same number, the step is −1 at the maximum for the players at the table and +1 otherwise, so the suggestion stays at the maximum once and then turns back (for example 7, 8 → 8 and 7, 8, 8 → 7), and the same at 1. The suggestion is always kept between 1 and the maximum for the players at the table now, so after players join it never goes over the lower maximum (for example 7, 8 with a maximum that dropped to 6 → 6).
+- **Last hand:** there is no last hand. Only the owner closes the match, deliberately.
+
+## D14. Users join matches by themselves
+
+**Date:** 2026-12-17 · **Status:** accepted
+
+The owner can add `guest` players, but not `user` players. A user joins a match by themselves, while it is `PLAYERS_JOINING`, so a match never shows up in someone's list without their agreeing to it, except as a pending ownership offer ([D13](#d13-answers-to-open-questions)), which they accept or decline. To bring a user in after the start, the owner moves the match back to `PLAYERS_JOINING` between hands. The security rules enforce the part that keeps a match out of someone's list: a user becomes a member of a match (`memberIds`) only by joining it themselves, and a player the owner adds must be a `guest`. One gap remains: the rules trust the owner's later edits to existing player records, so an owner could turn a guest into a `user` record under another user's id. That user still doesn't get the match in their list, but could no longer join it under their own id. The players part of D13 will make `kind` and `userId` fixed once a player is added.
+
+## D15. Ownership passes through an offer
+
+**Date:** 2026-12-18 · **Status:** accepted · **Supersedes:** the direct ownership transfer of [D6](#d6-give-each-match-a-transferable-owner); details the ownership transfer answer of [D13](#d13-answers-to-open-questions)
+
+Ju settled the details of the ownership transfer in D13 as follows, and the app on `rewrite/from-scratch` implements them, which completes D13.
+
+- **Every transfer is an offer.** Even a user who plays in the match takes it by accepting; the owner can no longer hand it over directly.
+- **Who can receive it:** every `user` player, active or not, of the matches in the owner's list, other than the owner. A security rule can't search other matches, so only the app enforces this.
+- **One offer at a time.** A match has one owner, so a new offer replaces the pending one. The owner can also cancel it, in any status, a closed match included.
+- **Each offer has its own id** (`offerId`) and the time it was made (`offeredAt`), which the security rules stamp with the time of the write. Accepting, declining or cancelling acts only on the offer the person saw, so a stale screen can't answer a newer offer, even one that reuses an id.
+- **On accepting**, the user becomes the owner and a member. The former owner stays a member, keeping the match in their list, only if they have a `user` player record in it.
+- **Notice:** the pending card at the top of the user's list is the only one. The user can open the match before answering, as anyone with its link can.
+- **What the offer shows:** the match keeps the recipient's id and name while the offer is pending. Like the player records, they are readable by anyone with the match's link.
+
+## D16. The owner sets a late joiner's starting score
+
+**Date:** 2026-12-20 · **Status:** accepted · **Supersedes:** the `lateJoinStartingScore` setting of [D4](#d4-group-the-agreed-variants-in-matchsettings)
+
+Ju found that a starting score for late joiners doesn't belong in the match settings: someone joining in the middle is rare, and the players agree on that score at the table, when it happens, rather than in advance. So:
+
+- `lateJoinStartingScore` is no longer a setting. Every player, late or not, joins with `0` points.
+- A player who joins after the first hand was closed is marked `lateJoiner` on their record, which never changes afterwards.
+- The owner can change a late joiner's `startingScore` from the player's menu, at any time while they are at the table and the match is not closed. Like a rename, it waits for a player who left to come back: the security rules can only check the records of the players at the table. They allow that change on late joiners' records only; everyone else's starting score stays `0`.
+- Matches and player records stored before this change still load: the old setting is ignored, and a record without `lateJoiner` counts as not a late joiner. The rules also accept a new player written the previous app version's way, without `lateJoiner` and, for a late joiner, with the match's former `lateJoinStartingScore` (`0` when it has none), so joining keeps working while the rules are deployed ahead of the app. Such a record keeps that score, as before this change, and the owner can't change it. Once every client runs the new app, a follow-up can require `lateJoiner` on every new player.
+
+## D17. The scoreboard is a resizable side panel on wide screens
+
+**Date:** 2026-12-20 · **Status:** accepted
+
+Ju asked for the scoreboard to work like a split screen on laptops and TVs, and for the first screens of a match to stay simple. So:
+
+- On wide screens, the scoreboard is a panel fixed at the left edge of the screen, under the app bar, that stays in place while the page scrolls. The rest of the match page (the current hand, the players and the history) sits beside it.
+- The divider between the two resizes both. It can be dragged, or focused and moved with the arrow keys (Shift for bigger steps, Home and End for the narrowest and widest). A double click brings it back to its starting width. The width is kept on each device, like the _incluir inativos_ switch, and the panel never goes past half the screen.
+- Until the first hand is dealt there is no score to show, so the scoreboard is hidden: no side panel on wide screens and no _Placar_ tab on phones.
+- For the same reason the history is hidden until the first hand is closed, in any phase of the match: no history below the table on wide screens and no _Histórico_ tab on phones. Before the first hand, with only the table left, phones show it without any tabs.
+
+## D18. Users edit their public profile
+
+**Date:** 2026-12-20 · **Status:** accepted
+
+Ju asked for each user to choose the name and photo others see, instead of always showing their Google account's, and for an avatar generator, so someone without a photo of their own still gets one. So:
+
+- **Profile:** each user has a profile (`users/{userId}`: `name`, `photoURL`, `updatedAt`) that only they read and write. Until they save one, the app shows their account's name and photo, as before. The name follows the same 1 to 40 characters as a player's.
+- **Photo:** the account's photo, no photo, or an avatar generated by [DiceBear](https://www.dicebear.com)'s HTTP API from a random seed, in one of a few styles released under CC0 (`thumbs`, `lorelei`, `notionists`, `open-peeps`, `pixel-art`, `shapes`), so no credit is owed. The URL is pinned to API version `10.x`, so a saved avatar keeps its look.
+- **Photo hosts:** a photo used to come only from Google's photo host, so a public scoreboard never made its viewers load an image from elsewhere. DiceBear's API is now the one other host. The security rules accept only its exact URL shape (version, offered style and a letters-and-digits seed, no other options), so it can't be used to load anything else or to tell one viewer from another.
+- **Matches:** a player record keeps its own copy of the name and photo. Saving the profile also updates the user's own record in every match they are a member of that is not closed, players who left included; closed matches keep the name and photo they were played with. The security rules let a user change their own record's `name` and `photoURL`, and nothing else, while the match is not closed. A rename by the owner in an open match is replaced by the user's next profile change.
+- **Without a Google photo:** Google gives every account a `photoURL`, a letter on a colored background when the user set no photo of their own, so "the account's photo" is always offered for Google sign-in.
+
+## D19. The owner drags players to other seats
+
+**Date:** 2026-12-21 · **Status:** accepted
+
+Ju asked to replace the up and down arrows of the players list with drag and drop, with motion polished enough to show the family. So:
+
+- The owner moves a player to another seat by dragging their row by its grip, with a mouse or a finger, from the keyboard (space or enter to pick the player up, the up and down arrows to move, space or enter to drop, Esc to cancel), or by the move actions in the player's menu, which give a single-pointer alternative to dragging (WCAG 2.2 SC 2.5.7). Each step is announced to screen readers in Portuguese, with the seat number the player really has.
+- While a player is dragged, the other rows slide out of the way and every seat card shows the seat it would get. On drop, the row settles into place and lights up for a moment. Devices that ask for reduced motion get none of this motion.
+- A move takes the new seat and moves every player in between by one seat, so one move can change the seats of many records. The update rule for the owner checks at most two records at once (a rename, or a swap of two seats), so the security rules have a rule of their own for a write that changes only seats: every record it changes belongs to a player at the table, and only its seat changed, to a whole number of at least 1.
+- Every rule of a request shares Firestore's budget of 1,000 evaluated expressions, and each record costs part of it. So a move is one atomic transaction, bound to the table the owner saw, while it changes up to 10 seats; a longer one, only possible on a table of 11 or more, is saved in hops of up to 10 seats toward the new seat. Each hop is a complete, valid table order, so a failure midway leaves the player in a seat on the way. The owner sees the final order right away; others may see the player pass through a seat on the way. Each move is bound to the order shown on screen when it was chosen, and the list keeps showing the chosen order while those intermediate snapshots arrive. A move saved in hops holds a reservation on the match (`seatMove`, the holder's user id in `seatMoveBy`, and the time of its latest hop in `seatMoveAt`) from its first hop to its last: each hop renews the stamp as proof that it still holds the reservation, and the holder clears it with a fresh stamp. `startHand` refuses to deal while it is live and clears it when it was abandoned; the holder may renew or clear it, while any other session may take it over or clear it only after 30 seconds by the server's clock, as enforced by the security rules, so an owner whose clock is ahead can't clear a live reservation. The rules also turn away a seat or roster change that leaves a live reservation untouched, so an older tab or another session can't break the move, while name and profile updates stay allowed. A hop refuses to run if the reservation is gone, and the rules accept a hand only when no reservation remains on the match, so a hand never takes an intermediate order, even from another session of the owner.
+- The drag and drop comes from [dnd kit](https://dndkit.com) (`@dnd-kit/core` and `@dnd-kit/sortable`): MUI has no sortable list, and dnd kit supports React 19, touch, the keyboard and screen readers.
+
+## D20. Vercel publishes the security rules
+
+**Date:** 2026-12-22 · **Status:** accepted
+
+Twice, a pull request changed the Firestore security rules and nobody published them after the merge, so the released app was refused: first when creating a match, then when dragging players to other seats. Ju asked for the deploy on Vercel to publish them. So:
+
+- The Vercel build of the release branch publishes `firebase/firestore.rules` after building the app and before Vercel releases it. If that fails, the build fails, so the app never goes ahead of its rules.
+- Only the release branch publishes. Every deployment uses the same Firebase project, so a preview that published its rules would put unreviewed permissions in front of everyone.
+- The build signs in with a service account that can only manage rules, kept in a Vercel variable limited to the release branch.
+- Indexes are still deployed by hand: they seldom change, and the CLI doesn't wait for a new one to finish building.

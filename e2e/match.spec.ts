@@ -1,0 +1,421 @@
+import { expect, test } from '@playwright/test';
+
+import {
+  addGuest,
+  createMatch,
+  dealHand,
+  newPerson,
+  openTab,
+  pick,
+  recordFor,
+  resetEmulators,
+  scoreRow,
+  signIn,
+} from './support';
+
+test.beforeEach(async () => {
+  await resetEmulators();
+});
+
+test('the owner creates a match with its settings and adds guest players', async ({ page }) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Natal na casa da vó', {
+    rule: 'Soma não pode ser igual',
+    zeroBidPoints: -10,
+  });
+
+  await expect(page.getByText('Recebendo jogadores').first()).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Ana' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Começar o jogo' })).toBeDisabled();
+
+  await addGuest(page, 'Vó Lurdes');
+  await expect(page.getByRole('button', { name: 'Começar o jogo' })).toBeEnabled();
+
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Configurações' }).click();
+  await expect(page.getByRole('radio', { name: /^Soma não pode ser igual/ })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Acertar zero pontua' })).toBeChecked();
+  await expect(page.getByRole('slider', { name: /^Pontos por acertar zero/ })).toHaveAttribute(
+    'aria-valuenow',
+    '-10',
+  );
+});
+
+test('the owner drags a player to another seat @desktop', async ({ page }) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Ceia de Natal');
+  await addGuest(page, 'Bia');
+  await addGuest(page, 'Caio');
+
+  const table = page.getByRole('list', { name: 'Jogadores na mesa' });
+  const names = (): Promise<string[]> =>
+    table
+      .getByRole('listitem')
+      .evaluateAll((items) =>
+        items.map((item) => item.textContent?.match(/Ana|Bia|Caio/)?.[0] ?? ''),
+      );
+
+  await expect.poll(names).toEqual(['Ana', 'Bia', 'Caio']);
+
+  // Caio, dragged by the grip, from the last seat to the first.
+  const grip = page.getByRole('button', { name: 'Mudar Caio de lugar na mesa' });
+  const first = await table.getByRole('listitem').first().boundingBox();
+  const from = await grip.boundingBox();
+
+  if (!first || !from) {
+    throw new Error('The players list is not on the screen.');
+  }
+
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+
+  for (let step = 1; step <= 10; step += 1) {
+    const y = from.y + from.height / 2 + ((first.y - from.y) * step) / 10;
+
+    await page.mouse.move(from.x + from.width / 2, y);
+  }
+
+  await page.mouse.up();
+  await expect.poll(names).toEqual(['Caio', 'Ana', 'Bia']);
+  // The lifted row is gone once it has settled into its new place.
+  await expect(
+    page.getByRole('button', { name: 'Mudar Caio de lugar na mesa', includeHidden: true }),
+  ).toHaveCount(1);
+
+  // With the keyboard: Ana, from the second seat to the last, once the first
+  // move is saved.
+  const anaGrip = page.getByRole('button', { name: 'Mudar Ana de lugar na mesa' });
+
+  await expect(anaGrip).toBeEnabled();
+  await anaGrip.focus();
+  // Each step waits for what a screen reader hears, as a person would.
+  await page.keyboard.press('Space');
+  await expect(page.getByText('Ana na mão, no lugar 2.')).toBeAttached();
+  // Waits for the lifted copy and a frame, so dnd-kit has finished measuring
+  // the row; a key sent before that is ignored.
+  await expect(
+    page.getByRole('button', { name: 'Mudar Ana de lugar na mesa', includeHidden: true }),
+  ).toHaveCount(2);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+  );
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByText('Ana vai para o lugar 3.')).toBeAttached();
+  await page.keyboard.press('Space');
+  await expect.poll(names).toEqual(['Caio', 'Bia', 'Ana']);
+
+  // The new order was saved, not only shown.
+  await expect(anaGrip).toBeEnabled();
+  await page.reload();
+  await expect.poll(names).toEqual(['Caio', 'Bia', 'Ana']);
+});
+
+test('the owner moves a player from the player menu without dragging', async ({ page }) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Ceia de Natal');
+  await addGuest(page, 'Bia');
+  await addGuest(page, 'Caio');
+
+  const table = page.getByRole('list', { name: 'Jogadores na mesa' });
+  const names = (): Promise<string[]> =>
+    table
+      .getByRole('listitem')
+      .evaluateAll((items) =>
+        items.map((item) => item.textContent?.match(/Ana|Bia|Caio/)?.[0] ?? ''),
+      );
+
+  await expect.poll(names).toEqual(['Ana', 'Bia', 'Caio']);
+
+  await page.getByRole('button', { name: 'Mais opções: Caio' }).click();
+  await page.getByRole('menuitem', { name: 'Mover para cima' }).click();
+  await expect.poll(names).toEqual(['Ana', 'Caio', 'Bia']);
+
+  // The new order was saved, not only shown.
+  await expect(page.getByRole('button', { name: 'Mudar Caio de lugar na mesa' })).toBeEnabled();
+  await page.reload();
+  await expect.poll(names).toEqual(['Ana', 'Caio', 'Bia']);
+});
+
+test('a player joins by the link while the match is accepting players', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Domingo');
+
+  const bruno = await newPerson(browser, baseURL);
+
+  await signIn(bruno, 'Bruno');
+  await bruno.goto(url);
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
+
+  // The owner sees the new player arrive, live.
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(bruno.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
+  await expect(bruno.getByRole('button', { name: 'Entrar no jogo' })).toBeHidden();
+});
+
+test('a full hand: bids in turn, the bid sum rule, results and scores for everyone @desktop', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Noite de sexta', { rule: 'Soma não pode ser igual' });
+
+  const bruno = await newPerson(browser, baseURL);
+
+  await signIn(bruno, 'Bruno');
+  await bruno.goto(url);
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  // Wait for Bruno's seat before adding the guest, so the seat order is fixed.
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
+  await addGuest(page, 'Vó Lurdes');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+
+  // Ana deals 2 cards; seat order is Ana, Bruno, Vó Lurdes and Ana opens.
+  await dealHand(page, 2);
+  await expect(page.getByText('Sua vez de palpitar!').first()).toBeVisible();
+  await expect(bruno.getByText('Vez de Ana', { exact: true })).toBeVisible();
+
+  await pick(page, 'Quantas rodadas você vai fazer?', 1);
+  await page.getByRole('button', { name: 'Confirmar palpite' }).click();
+
+  // The turn passes to Bruno, on his own phone.
+  await expect(bruno.getByText('Sua vez de palpitar!').first()).toBeVisible();
+  await pick(bruno, 'Quantas rodadas você vai fazer?', 0);
+  await bruno.getByRole('button', { name: 'Confirmar palpite' }).click();
+  await expect(page.getByText('Vez de Vó Lurdes', { exact: true })).toBeVisible();
+
+  // The guest is last and the owner enters their bid in the card shown on their
+  // row: with Σa = 1 and r = 2, a bid of 1 is forbidden.
+  const guestBid = page.getByRole('radiogroup', { name: 'Quantas rodadas Vó Lurdes vai fazer?' });
+
+  await expect(guestBid.getByRole('radio', { name: '1', exact: true })).toBeDisabled();
+  await pick(page, 'Quantas rodadas Vó Lurdes vai fazer?', 2);
+  await page.getByRole('button', { name: 'Confirmar palpite' }).click();
+
+  await expect(page.getByText('Todos palpitaram.', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Começar as rodadas' }).click();
+  await expect(bruno.getByRole('heading', { name: 'Cartas na mesa' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Coletar resultados' }).click();
+
+  // Players report on their own while the owner collects one result at a time,
+  // in table order: Ana's own first, then the guest's, skipping Bruno's.
+  await pick(bruno, 'Quantas rodadas você fez?', 1);
+  await bruno.getByRole('button', { name: 'Confirmar resultado' }).click();
+  await pick(page, 'Quantas rodadas você fez?', 1);
+  await page.getByRole('button', { name: 'Confirmar resultado' }).click();
+  await pick(page, 'Quantas rodadas Vó Lurdes fez?', 1);
+  await page.getByRole('button', { name: 'Confirmar resultado' }).click();
+
+  // Σg = 3 but the hand had 2 tricks: the owner can't close it.
+  await expect(page.getByText(/somam 3, mas a partida teve 2/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Encerrar a partida' })).toBeDisabled();
+
+  // Bruno's result is wrong: the owner gives him another chance.
+  await page
+    .getByRole('list', { name: 'Resultados' })
+    .getByRole('button', { name: 'Mais opções: Bruno' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Liberar para informar de novo' }).click();
+  await pick(bruno, 'Quantas rodadas você fez?', 0);
+  await bruno.getByRole('button', { name: 'Confirmar resultado' }).click();
+
+  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+
+  // Ana hit 1 (+10), Bruno hit 0 (0), Vó Lurdes bid 2 and made 1 (-10).
+  for (const person of [page, bruno]) {
+    await openTab(person, 'Placar');
+    await expect(scoreRow(person, 'Ana')).toContainText('+10');
+    await expect(scoreRow(person, 'Vó Lurdes')).toContainText('−10');
+  }
+
+  // The next hand suggests one card more than the last one, and the rules are
+  // fixed now: only the name can still change.
+  await openTab(page, 'Mesa');
+  await expect(page.getByRole('heading', { name: 'Próxima partida' })).toBeVisible();
+  await expect(page.getByText(/^3 cartas · quem abre/)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Configurações' }).click();
+  await expect(page.getByText(/as regras ficam como estão/)).toBeVisible();
+  await expect(page.getByRole('radio', { name: /^Livre/ })).toBeHidden();
+});
+
+test('a spectator without an account follows a match live', async ({ page, browser, baseURL }) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Placar público');
+
+  await addGuest(page, 'Vó Lurdes');
+
+  const visitor = await newPerson(browser, baseURL);
+
+  await visitor.goto(url);
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Placar público' })).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'Entrar com Google' }).first()).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'Ações do dono do jogo' })).toHaveCount(0);
+
+  await addGuest(page, 'Tio Zé');
+  await expect(visitor.getByRole('listitem').filter({ hasText: 'Tio Zé' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(visitor.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
+});
+
+test('the owner corrects a past hand and closes the match; the scoreboard stays read-only', async ({
+  page,
+}) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Revanche', { ownerPlays: false });
+  await addGuest(page, 'Vó Lurdes');
+  await addGuest(page, 'Tio Zé');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+
+  await dealHand(page, 1);
+  await recordFor(page, 'Palpites', 'Vó Lurdes', 'Registrar palpite', 1);
+  await recordFor(page, 'Palpites', 'Tio Zé', 'Registrar palpite', 0);
+  await page.getByRole('button', { name: 'Começar as rodadas' }).click();
+  await page.getByRole('button', { name: 'Coletar resultados' }).click();
+  await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 0);
+  await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 1);
+  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+
+  await openTab(page, 'Placar');
+  await expect(scoreRow(page, 'Vó Lurdes')).toContainText('−10');
+
+  // The table says Vó Lurdes actually made her trick: the owner fixes the record.
+  await openTab(page, 'Histórico');
+  await page.getByRole('button', { name: /Partida 1/ }).click();
+  await page.getByRole('button', { name: 'Corrigir' }).click();
+
+  const dialog = page.getByRole('dialog');
+  const fields = dialog.getByRole('combobox', { name: 'Fez' });
+
+  await fields.nth(0).click();
+  await page.getByRole('option', { name: '1', exact: true }).click();
+  await fields.nth(1).click();
+  await page.getByRole('option', { name: '0', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await expect(dialog).toBeHidden();
+
+  await openTab(page, 'Placar');
+  await expect(scoreRow(page, 'Vó Lurdes')).toContainText('+10');
+  await expect(scoreRow(page, 'Tio Zé')).toContainText('0');
+
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Encerrar o jogo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Encerrar' }).click();
+
+  await expect(
+    page.getByText('Jogo encerrado. O placar fica disponível só para consulta.'),
+  ).toBeVisible();
+  await openTab(page, 'Mesa');
+  await expect(page.getByRole('heading', { name: 'Fim de jogo!' })).toBeVisible();
+  await expect(page.getByText('Vó Lurdes venceu com +10 pontos')).toBeVisible();
+  await openTab(page, 'Histórico');
+  await page.getByRole('button', { name: /Partida 1/ }).click();
+  await expect(page.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
+});
+
+test('the owner offers a match to someone from another match, who takes it', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const saturday = await createMatch(page, 'Sábado');
+  const bruno = await newPerson(browser, baseURL);
+
+  await signIn(bruno, 'Bruno');
+  await bruno.goto(saturday);
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
+
+  // Bruno never played on Sunday, but played with Ana on Saturday.
+  await page.goto('/');
+  await createMatch(page, 'Domingo', { ownerPlays: false });
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Passar a posse' }).click();
+  await expect(page.getByRole('combobox', { name: 'Novo dono' })).toHaveText('Bruno');
+  await page.getByRole('button', { name: 'Oferecer a posse' }).click();
+  await expect(page.getByText('Oferta enviada para Bruno.')).toBeVisible();
+
+  // The offer waits at the top of Bruno's list until he takes it.
+  await bruno.goto('/');
+
+  const offer = bruno.locator('.MuiCard-root').filter({
+    hasText: 'Posse oferecida a você',
+  });
+
+  await expect(offer).toContainText('Domingo');
+  await offer.getByRole('button', { name: 'Aceitar' }).click();
+  await expect(bruno.getByText('Agora você é o dono deste jogo.')).toBeVisible();
+  await expect(
+    bruno.locator('.MuiCard-root').filter({ hasText: 'Domingo' }).getByText('Você é o dono'),
+  ).toBeVisible();
+
+  // Ana didn't play on Sunday, so the match leaves her list.
+  await page.goto('/');
+  await expect(page.locator('.MuiCard-root').filter({ hasText: 'Sábado' })).toBeVisible();
+  await expect(page.locator('.MuiCard-root').filter({ hasText: 'Domingo' })).toBeHidden();
+});
+
+test('the owner sets the starting score the table agreed on for a late joiner', async ({
+  page,
+}) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Ceia', { ownerPlays: false });
+  await addGuest(page, 'Vó Lurdes');
+  await addGuest(page, 'Tio Zé');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+
+  await dealHand(page, 1);
+  await recordFor(page, 'Palpites', 'Vó Lurdes', 'Registrar palpite', 1);
+  await recordFor(page, 'Palpites', 'Tio Zé', 'Registrar palpite', 0);
+  await page.getByRole('button', { name: 'Começar as rodadas' }).click();
+  await page.getByRole('button', { name: 'Coletar resultados' }).click();
+  await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 1);
+  await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 0);
+  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+
+  // Primo Léo sits down after the first hand and starts at 0.
+  await openTab(page, 'Mesa');
+  await page.getByRole('button', { name: /Gerenciar jogadores/ }).click();
+  await expect(
+    page.getByText('Entra no meio do jogo com 0 pontos.', { exact: false }),
+  ).toBeVisible();
+  await addGuest(page, 'Primo Léo');
+
+  const leo = page.getByRole('listitem').filter({ hasText: 'Primo Léo' });
+
+  await expect(leo).toContainText('Entrou no meio com 0 pontos');
+
+  // The players who started the match keep 0 as their starting score.
+  await page.getByRole('button', { name: 'Mais opções: Tio Zé' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Ajustar pontuação inicial' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // The table agrees he starts at −10.
+  await page.getByRole('button', { name: 'Mais opções: Primo Léo' }).click();
+  await page.getByRole('menuitem', { name: 'Ajustar pontuação inicial' }).click();
+
+  const dialog = page.getByRole('dialog');
+
+  await dialog.getByRole('spinbutton', { name: 'Pontuação inicial' }).fill('-10');
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(leo).toContainText('Entrou no meio com −10 pontos');
+
+  await openTab(page, 'Placar');
+  await expect(scoreRow(page, 'Primo Léo')).toContainText('−10');
+});

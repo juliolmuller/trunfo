@@ -6,7 +6,7 @@ This document describes how Trunfo is played, as agreed by the players. It is th
 
 ## Structure
 
-```
+```text
 Match (jogo)
 └── Hand (partida)  × p
     ├── Bidding           – every player places a bid
@@ -32,7 +32,7 @@ A **hand** is one deal of cards, played to the end. Every hand has:
 
 ### Trick
 
-In each **trick**, every player plays exactly one card. The player holding the highest *qualifying* card on the table wins the trick. What makes a card "qualifying" is not relevant to the app and is out of scope here.
+In each **trick**, every player plays exactly one card. The player holding the highest _qualifying_ card on the table wins the trick. What makes a card "qualifying" is not relevant to the app and is out of scope here.
 
 Since every player plays one card per trick, the number of tricks in a hand always equals the number of cards in each player's hand: `tricks = r`.
 
@@ -47,11 +47,11 @@ Since every player plays one card per trick, the number of tricks in a hand alwa
 
 At the end of each hand, each player has a bid `a` and a number of tricks won `g`. Their **hand score** is:
 
-| Situation | Hand score | Example |
-|---|---|---|
-| Hit the bid (`a = g`) | `g × 10` | bid 3, won 3 → `+30` |
-| Hit a bid of zero (`a = g = 0`) | `0` (see [Zero bid scores](#zero-bid-scores)) | bid 0, won 0 → `0` |
-| Missed the bid (`a ≠ g`) | `−10 × \|a − g\|` | bid 3, won 1 → `−20` |
+| Situation                       | Hand score                                    | Example              |
+| ------------------------------- | --------------------------------------------- | -------------------- |
+| Hit the bid (`a = g`)           | `g × 10`                                      | bid 3, won 3 → `+30` |
+| Hit a bid of zero (`a = g = 0`) | `0` (see [Zero bid scores](#zero-bid-scores)) | bid 0, won 0 → `0`   |
+| Missed the bid (`a ≠ g`)        | `−10 × \|a − g\|`                             | bid 3, won 1 → `−20` |
 
 In code terms:
 
@@ -71,40 +71,42 @@ A player's **total score** is the sum of their hand scores over the match (plus 
 
 The players agree on these options when the match is created. They are stored in `MatchSettings`.
 
-| Setting | Default | Options |
-|---|---|---|
-| `zeroBidScores` | `false` | `true` / `false` |
-| `cardsSequence` | `1, 2, 3, …, ⌊80 / j⌋` | any custom sequence |
-| `bidSumRule` | `free` | `free` / `mustEqual` / `mustNotEqual` |
-| `lateJoinStartingScore` | `0` | any number |
+| Setting                 | Default | Options                               |
+| ----------------------- | ------- | ------------------------------------- |
+| `zeroBidScores`         | `false` | `true` / `false`                      |
+| `zeroBidPoints`         | `+5`    | `−20` to `+20`, in steps of `5`       |
+| `bidSumRule`            | `free`  | `free` / `mustEqual` / `mustNotEqual` |
+
+The settings can change until the first hand is dealt. From then on they are fixed; only the match name and its players can still change ([D13](./decisions.md#d13-answers-to-open-questions)). A canceled hand doesn't count: if the owner cancels the first hand, nobody has scored yet and the settings can change again until the next deal.
 
 ### Zero bid scores
 
-By default, hitting a bid of zero scores `0`. Some players prefer a variant in which hitting a zero bid earns points. When `zeroBidScores` is on, that variant applies.
+By default, hitting a bid of zero scores `0`. Some players prefer a variant in which hitting a zero bid earns points. When `zeroBidScores` is on, that variant applies, and a hit zero bid scores `zeroBidPoints`: from `−20` to `+20`, in steps of `5`.
 
-### Cards sequence
+### Cards per hand
 
 The deck has **80 cards**, so each player can be dealt at most `⌊80 / j⌋` cards. For example, with 10 players the maximum is 8 cards per hand.
 
-By default, the first hand deals 1 card per player, and each following hand deals one more, until the maximum is reached: `1, 2, 3, …, ⌊80 / j⌋`. The sequence can be customized when the match is created.
+The owner picks the number of cards of each hand as they deal it. The app suggests one: 1 for the first hand, then the previous number plus the step between the last two hands (+1 after the first hand). At the maximum for the players at the table the suggestion stays there once and then turns back, and the same at 1: for example `7, 8 → 8` and `7, 8, 8 → 7`. There is no last hand: the match goes on until the owner closes it ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Bid sum rule
 
 Let `Σa` be the sum of all bids in a hand. The three options are mutually exclusive:
 
 - **`free`** (default): no restriction on `Σa`. Each bid only has to be between `0` and `r`.
-- **`mustEqual`**: the sum of bids must equal the number of tricks, `Σa = r`. Bids can never add up to more than `r`, and the last player to bid is forced to bid the difference, `r − Σa` of the previous bids.
+- **`mustEqual`**: the sum of bids must equal the number of tricks, `Σa = r`. Bids can never add up to more than `r`, and the last player to bid is forced to bid the difference, `r − Σa` of the previous bids. Once the bids reach `r`, everyone still to bid is forced to bid `0`. The app fills in forced bids by itself ([D13](./decisions.md#d13-answers-to-open-questions)).
 - **`mustNotEqual`**: the sum of bids must **not** equal the number of tricks, `Σa ≠ r`. It must end up above or below `r`, so the last player to bid cannot pick the value that would make the sum equal `r`.
 
 ### Late joiners
 
-Players may join a match in progress. A late joiner starts with `lateJoinStartingScore` points, which is `0` by default and can be changed.
+Players may join a match in progress. A player who joins after the first hand was closed is a late joiner (`lateJoiner`). Like everyone, they start with `0` points, and the players agree at the table on the score they should start with instead. The owner then sets it as that player's starting score (`startingScore`), at any time while they are at the table and the match is not closed. It counts toward their total on the scoreboard. Only a late joiner's starting score can be changed; the other players always start at `0` ([D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).
+
+### Players leaving
+
+Only the owner takes a player off the table, and only between hands. A player who left no longer counts toward `j`, and so not toward the cards per hand either. They come back only when the owner reopens the match to players: the owner brings them back, or a user comes back on their own by joining again, keeping their seat and starting score. Once a hand was closed, a player who left keeps their record. Their past hands keep counting on the scoreboard ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ## Open questions
 
-These points are not settled yet and should be decided before they are implemented:
+These points are not settled yet and should be decided before they are implemented. The zero bid score value, players leaving and `mustEqual` with earlier bids are settled in [D13](./decisions.md#d13-answers-to-open-questions).
 
-- **Zero bid score value:** how many points a hit zero bid earns when `zeroBidScores` is on. The current code awards `5`.
 - **Simplified scoring:** the current code has a `simplified` scoring mode (`+10` for any hit, `−10` for any miss). It is not part of the rules above, so it is unclear whether it should stay as a setting.
-- **Players leaving or joining mid-match:** how the cards sequence adapts when `j` changes and `⌊80 / j⌋` changes with it, and what happens to a leaving player's score.
-- **`mustEqual` with earlier bids:** what happens if earlier players' bids already add up to `r` or more before the last player bids.

@@ -1,0 +1,208 @@
+import Alert from '@mui/material/Alert';
+import Box from '@mui/material/Box';
+import Card from '@mui/material/Card';
+import Stack from '@mui/material/Stack';
+import { useTheme } from '@mui/material/styles';
+import Tab from '@mui/material/Tab';
+import Tabs from '@mui/material/Tabs';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { type ReactNode, useMemo, useState } from 'react';
+import { useParams } from 'react-router';
+
+import { useAuth, useMatch } from '~/data/hooks';
+import { isOfferedTo } from '~/domain/ownership';
+import { canManage, isOwner } from '~/domain/permissions';
+import { playerOfUser } from '~/domain/players';
+import { scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
+import { MatchStatus } from '~/domain/types';
+
+import { OfferActions } from '../../components/OfferActions';
+import { PageLoader } from '../../components/PageLoader';
+import { SidePanelLayout } from '../../components/SidePanelLayout';
+import { t } from '../../i18n/t';
+import { PageContainer } from '../../layout/PageContainer';
+import { NotFoundPage } from '../not-found/NotFoundPage';
+import { HistoryPanel } from './HistoryPanel';
+import { MatchHeader } from './MatchHeader';
+import { PhasePanel } from './phases/PhasePanel';
+import { PlayersSection } from './PlayersSection';
+import { ScoreboardPanel } from './ScoreboardPanel';
+import { TableOrderProvider } from './TableOrder';
+import { type MatchView } from './types';
+
+type TabKey = 'history' | 'scoreboard' | 'table';
+
+export function MatchPage(): ReactNode {
+  const { matchId } = useParams();
+  const { user } = useAuth();
+  const { match, hands, stale, error } = useMatch(matchId);
+  const [tab, setTab] = useState<TabKey>('table');
+  const theme = useTheme();
+  const wide = useMediaQuery(theme.breakpoints.up('md'));
+
+  const view = useMemo<MatchView | null>(() => {
+    if (!match || !hands) {
+      return null;
+    }
+
+    const userId = user?.id ?? null;
+    const players = new Map(match.players.map((player) => [player.id, player]));
+
+    return {
+      match,
+      hands,
+      currentHand: hands.find((hand) => hand.id === match.currentHandId) ?? null,
+      user: user ?? null,
+      me: playerOfUser(match, userId),
+      isOwner: isOwner(match, userId),
+      canManage: canManage(match, userId),
+      rows: scoreboard(scoreboardPlayers(match.players, hands), hands, match.settings),
+      playerById: (playerId: string) => players.get(playerId),
+    };
+  }, [match, hands, user]);
+
+  // Answering an offer needs only the match, so the offer shows even while the
+  // history is loading or has failed to load.
+  const offerNotice = match && user && match.offer && isOfferedTo(match, user.id) && (
+    <Alert
+      // A new offer starts with fresh buttons, even one to the same user.
+      key={`${match.offer.id}:${match.offer.madeAt?.getTime() ?? ''}`}
+      severity="info"
+      action={<OfferActions matchId={match.id} offer={match.offer} userId={user.id} />}
+      sx={{ alignItems: 'center', flexWrap: 'wrap' }}
+    >
+      {t('offer.body')}
+    </Alert>
+  );
+
+  // The notice and the page each keep their own place in every state below, so
+  // neither a pending answer nor what the player was typing resets when the
+  // history arrives or an offer comes and goes.
+  // The side panel comes and goes around the page without remounting it.
+  const withOffer = (body: ReactNode, panel?: ReactNode): ReactNode => (
+    <SidePanelLayout
+      panel={panel}
+      resizeLabel={t('scoreboard.resize')}
+      storageKey="trunfo.scoreboard.width"
+    >
+      <PageContainer>
+        <Stack spacing={2}>
+          {offerNotice}
+          {body}
+        </Stack>
+      </PageContainer>
+    </SidePanelLayout>
+  );
+
+  if (error && (!match || !hands)) {
+    return withOffer(<Alert severity="error">{t('match.loadError')}</Alert>);
+  }
+
+  // The actions need the whole history (who was dealt in, how many hands were
+  // played), so the page waits for the hands as well as the match.
+  if (match === undefined || user === undefined || (match && !hands)) {
+    return withOffer(<PageLoader />);
+  }
+
+  if (!view) {
+    return (
+      <PageContainer>
+        <NotFoundPage title={t('match.notFound.title')} body={t('match.notFound.body')} />
+      </PageContainer>
+    );
+  }
+
+  const joining = view.match.status === MatchStatus.PLAYERS_JOINING;
+  const table = (
+    <Stack spacing={2}>
+      <PhasePanel view={view} />
+      {!joining && view.canManage && <PlayersSection view={view} collapsible />}
+    </Stack>
+  );
+  const history = <HistoryPanel view={view} />;
+  // A section with nothing in it is hidden, so the page stays simple: the
+  // scoreboard shows from the first hand, the history from the first closed
+  // one. With only the table left, phones show no tabs.
+  const hasHands = view.hands.length > 0;
+  const hasHistory = view.hands.some((hand) => hand.closedAt !== null);
+  const shownTab =
+    (tab === 'scoreboard' && !hasHands) || (tab === 'history' && !hasHistory) ? 'table' : tab;
+
+  return withOffer(
+    <TableOrderProvider>
+      <Stack spacing={2}>
+        <MatchHeader view={view} />
+        {error && <Alert severity="error">{t('match.syncError')}</Alert>}
+        {stale && (
+          <Alert severity="info" variant="outlined">
+            {t('app.stale')}
+          </Alert>
+        )}
+        {view.match.status === MatchStatus.CLOSED && (
+          <Alert severity="info">{t('match.readOnly')}</Alert>
+        )}
+
+        {/* Phones: one section at a time, in tabs. Before the first hand there is
+            only the table, so there are no tabs. The table keeps its place either
+            way, so nothing the owner was doing resets when the first hand starts. */}
+        {!wide && (
+          <Box>
+            {hasHands && (
+              <Tabs
+                value={shownTab}
+                onChange={(_, value: TabKey) => setTab(value)}
+                variant="fullWidth"
+                aria-label={t('match.tabs.label')}
+                sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
+              >
+                <Tab
+                  value="table"
+                  label={t('match.tabs.table')}
+                  id="tab-table"
+                  aria-controls="panel-table"
+                />
+                <Tab
+                  value="scoreboard"
+                  label={t('match.tabs.scoreboard')}
+                  id="tab-scoreboard"
+                  aria-controls="panel-scoreboard"
+                />
+                {hasHistory && (
+                  <Tab
+                    value="history"
+                    label={t('match.tabs.history')}
+                    id="tab-history"
+                    aria-controls="panel-history"
+                  />
+                )}
+              </Tabs>
+            )}
+            <Box
+              {...(hasHands && {
+                'role': 'tabpanel',
+                'id': `panel-${shownTab}`,
+                'aria-labelledby': `tab-${shownTab}`,
+              })}
+            >
+              {shownTab === 'table' && table}
+              {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
+              {shownTab === 'history' && history}
+            </Box>
+          </Box>
+        )}
+
+        {/* Laptops and TVs: the table with the history below it, once a hand has
+            been closed. The scoreboard is a side panel, outside this column. */}
+        {wide && (
+          <>
+            {table}
+            {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
+          </>
+        )}
+      </Stack>
+    </TableOrderProvider>,
+    wide && hasHands ? <ScoreboardPanel view={view} embedded /> : undefined,
+  );
+}
+
+export default MatchPage;
