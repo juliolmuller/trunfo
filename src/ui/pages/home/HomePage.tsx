@@ -7,12 +7,14 @@ import Card from '@mui/material/Card';
 import CardActionArea from '@mui/material/CardActionArea';
 import CardActions from '@mui/material/CardActions';
 import Chip from '@mui/material/Chip';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
 import InputAdornment from '@mui/material/InputAdornment';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
+import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
@@ -21,12 +23,13 @@ import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
 import { activePlayers } from '~/domain/players';
-import { type Match } from '~/domain/types';
+import { type Match, MatchStatus } from '~/domain/types';
 
 import { CardFan } from '../../cards/CardFan';
 import { EmptyState } from '../../components/EmptyState';
 import { OfferActions } from '../../components/OfferActions';
 import { StatusChip } from '../../components/StatusChip';
+import { useDevicePreference } from '../../components/useDevicePreference';
 import { formatDate } from '../../i18n/format';
 import { t, tp } from '../../i18n/t';
 import { useSignIn } from '../../layout/AccountMenu';
@@ -194,9 +197,10 @@ function MatchCard({
 /**
  * The user's matches, with the ones offered to them first, marked as pending
  * (docs/decisions.md#d13-answers-to-open-questions). A match offered to a
- * member shows only once, as the offer.
+ * member shows only once, as the offer. Closed matches stay out unless
+ * `showClosed`, except the offered ones, which still await an answer.
  */
-function MyMatches({ userId }: { userId: string }): ReactNode {
+function MyMatches({ showClosed, userId }: { showClosed: boolean; userId: string }): ReactNode {
   const own = useMyMatches(userId);
   const offers = useOfferedMatches(userId);
   // Each list shows as soon as it loads, and either one failing doesn't hide
@@ -208,6 +212,9 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
   const offeredIds = new Set(offered?.map((match) => match.id));
   const matches =
     own.matches?.filter((match) => !offeredIds.has(match.id)) ?? (own.error ? [] : undefined);
+  const visible = showClosed
+    ? matches
+    : matches?.filter((match) => match.status !== MatchStatus.CLOSED);
   const loading = !matches || !offered;
 
   const notices = (
@@ -248,6 +255,17 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
     );
   }
 
+  if (!loading && visible?.length === 0 && offered.length === 0) {
+    return (
+      <Stack spacing={2}>
+        {notices}
+        <Card>
+          <EmptyState title={t('home.noneOpen.title')} body={t('home.noneOpen.body')} />
+        </Card>
+      </Stack>
+    );
+  }
+
   return (
     <Stack spacing={2}>
       {notices}
@@ -257,7 +275,7 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
             <MatchCard match={match} userId={userId} offered />
           </Grid>
         ))}
-        {matches?.map((match) => (
+        {visible?.map((match) => (
           <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
             <MatchCard match={match} userId={userId} />
           </Grid>
@@ -276,6 +294,7 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
 export function HomePage(): ReactNode {
   const { user } = useAuth();
   const signIn = useSignIn();
+  const [showClosed, setShowClosed] = useDevicePreference('trunfo.home.showClosed', false);
 
   if (user === undefined) {
     return null;
@@ -327,10 +346,27 @@ export function HomePage(): ReactNode {
         <OpenByLink />
       </Hero>
       <Stack component="section" spacing={2} aria-labelledby="my-matches">
-        <Typography id="my-matches" variant="h3" component="h2">
-          {t('home.myMatches')}
-        </Typography>
-        <MyMatches userId={user.id} />
+        <Stack
+          direction="row"
+          sx={{ alignItems: 'center', columnGap: 3, flexWrap: 'wrap', minHeight: 48 }}
+        >
+          <Typography id="my-matches" variant="h3" component="h2">
+            {t('home.myMatches')}
+          </Typography>
+          <FormControlLabel
+            control={
+              <Switch
+                size="small"
+                checked={showClosed}
+                onChange={(event) => setShowClosed(event.target.checked)}
+              />
+            }
+            label={t('home.showClosed')}
+            slotProps={{ typography: { variant: 'body2' } }}
+            sx={{ minHeight: 48, mr: 0 }}
+          />
+        </Stack>
+        <MyMatches showClosed={showClosed} userId={user.id} />
       </Stack>
     </Stack>
   );

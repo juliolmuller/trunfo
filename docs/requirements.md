@@ -24,6 +24,8 @@ The scoreboard is public so that anyone at the table can audit the match, even w
 
 A match is reached only by its link. The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`, or in `offeredTo` for a pending offer.
 
+The list leaves out closed matches by default. A switch beside its title shows them, and the choice is kept on the device. A closed match offered to the user always shows, since it awaits an answer.
+
 ## Match owner
 
 - The user who creates a match becomes its **owner** (`owner`).
