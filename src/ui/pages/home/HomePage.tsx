@@ -16,7 +16,7 @@ import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type FormEvent, type ReactNode, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
@@ -104,6 +104,15 @@ function OpenByCode(): ReactNode {
   const { pending, run } = useAction();
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState<null | string>(null);
+  const openRef = useRef(true);
+
+  useEffect(() => {
+    openRef.current = true;
+
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
@@ -122,6 +131,11 @@ function OpenByCode(): ReactNode {
     run(
       async () => {
         const result = await findMatchByCode(value);
+
+        // Whoever left this page meanwhile stays where they went.
+        if (!openRef.current) {
+          return;
+        }
 
         if (result.status === 'found') {
           navigate(`/matches/${result.matchId}`);

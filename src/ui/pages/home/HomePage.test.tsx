@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,6 +44,7 @@ function renderHome(): void {
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/matches/m1" element="A mesa" />
+        <Route path="/matches/new" element="Novo jogo aberto" />
       </Routes>
     </MemoryRouter>,
   );
@@ -162,6 +163,22 @@ describe('HomePage', () => {
       expect(findMatchByCode).toHaveBeenCalledWith('K7M2QX');
     });
 
+    it('does not open the match for someone who left the page meanwhile', async () => {
+      let found = (_: object): void => undefined;
+
+      findMatchByCode.mockReturnValue(
+        new Promise((resolve) => {
+          found = resolve;
+        }),
+      );
+      await enter('K7M2QX');
+      await userEvent.click(screen.getAllByRole('link', { name: 'Novo jogo' })[0]!);
+      await act(async () => found({ status: 'found', matchId: 'm1' }));
+
+      expect(screen.getByText('Novo jogo aberto')).toBeInTheDocument();
+      expect(screen.queryByText('A mesa')).not.toBeInTheDocument();
+    });
+
     it('stays on the page when the match is not accepting players', async () => {
       findMatchByCode.mockResolvedValue({ status: 'notJoining' });
 
@@ -190,14 +207,7 @@ describe('HomePage', () => {
   });
 
   it('starts a match with N', async () => {
-    renderWithTheme(
-      <MemoryRouter>
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/matches/new" element="Novo jogo aberto" />
-        </Routes>
-      </MemoryRouter>,
-    );
+    renderHome();
     await userEvent.keyboard('n');
 
     expect(screen.getByText('Novo jogo aberto')).toBeInTheDocument();

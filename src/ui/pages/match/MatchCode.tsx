@@ -17,7 +17,14 @@ export function MatchCode({ code }: { code: string }): ReactNode {
   const labelId = useId();
 
   const copy = async (): Promise<void> => {
-    await navigator.clipboard.writeText(code);
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      notify(t('match.code.copyError'), 'error');
+
+      return;
+    }
+
     notify(t('match.code.copied'), 'success');
   };
 

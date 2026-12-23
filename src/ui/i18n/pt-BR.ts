@@ -191,6 +191,8 @@ export const ptBR = {
   'match.code': 'Código do jogo',
   'match.code.copy': 'Copiar o código',
   'match.code.copied': 'Código copiado!',
+  'match.code.copyError':
+    'O navegador não deixou copiar. Selecione o código na tela para copiá-lo.',
   'match.ownerBadge': 'Dono do jogo',
   'match.youAreOwner': 'Você é o dono deste jogo',
   'match.handLabel': 'Partida {number}',
