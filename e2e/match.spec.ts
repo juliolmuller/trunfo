@@ -499,7 +499,12 @@ test('the owner sets the starting score the table agreed on for a late joiner', 
 
   // Primo Léo sits down after the first hand and starts at 0.
   await openTab(page, 'Mesa');
-  await page.getByRole('button', { name: /Gerenciar jogadores/ }).click();
+  await expect(page.getByText('Gerenciar jogadores')).toHaveCount(0);
+  // From another tab, the menu brings the owner to the table.
+  await openTab(page, 'Placar');
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Gerenciar jogadores' }).click();
+  await expect(page.getByRole('heading', { name: 'Recebendo jogadores' })).toBeVisible();
   await expect(
     page.getByText('Entra no meio do jogo com 0 pontos.', { exact: false }),
   ).toBeVisible();
@@ -524,6 +529,10 @@ test('the owner sets the starting score the table agreed on for a late joiner', 
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toBeHidden();
   await expect(leo).toContainText('Entrou no meio com −10 pontos');
+
+  // The match goes on from the second hand.
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(page.getByText('Partida 2', { exact: true })).toBeVisible();
 
   await openTab(page, 'Placar');
   await expect(scoreRow(page, 'Primo Léo')).toContainText('−10');

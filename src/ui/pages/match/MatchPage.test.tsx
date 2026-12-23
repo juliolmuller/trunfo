@@ -266,6 +266,36 @@ describe('MatchPage', () => {
     });
   });
 
+  describe('when the user owns the match', () => {
+    const showAs = (status: MatchStatus): void => {
+      const currentHandId = status === MatchStatus.AWAITING ? null : 'hand-0';
+
+      state.match = {
+        match: buildMatch({ owner: 'u2', status, currentHandId }),
+        hands: currentHandId ? [buildHand()] : [],
+        stale: false,
+        error: null,
+      };
+      renderMatch();
+    };
+
+    it('keeps the players out of the page between hands', () => {
+      showAs(MatchStatus.AWAITING);
+
+      expect(screen.getByRole('button', { name: 'Dar as cartas' })).toBeInTheDocument();
+      expect(screen.queryByText('Gerenciar jogadores')).not.toBeInTheDocument();
+    });
+
+    it('folds the players below the table while a hand is on', () => {
+      showAs(MatchStatus.BIDDING);
+
+      expect(screen.getByRole('button', { name: /Gerenciar jogadores/ })).toHaveAttribute(
+        'aria-expanded',
+        'false',
+      );
+    });
+  });
+
   describe('once a hand has been closed', () => {
     beforeEach(() => {
       state.match = {

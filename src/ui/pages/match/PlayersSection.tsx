@@ -438,7 +438,7 @@ function PlayersList({ view }: { view: MatchView }): ReactNode {
 
 /**
  * The players at the table. Everyone sees the list; the owner also reorders,
- * renames, removes and adds players. Outside the joining phase it is folded.
+ * renames, removes and adds players. While a hand is on, it is folded.
  */
 export function PlayersSection({
   view,

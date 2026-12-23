@@ -1,6 +1,9 @@
 import { fireEvent, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setStatus, StaleHandError } from '~/data/matches';
+import { MatchStatus } from '~/domain/types';
 import { buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
@@ -8,6 +11,10 @@ import { OwnerMenu } from './OwnerMenu';
 import { type MatchView } from './types';
 
 vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
+vi.mock('~/data/matches', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  setStatus: vi.fn(),
+}));
 
 describe('OwnerMenu', () => {
   const view: MatchView = {
@@ -27,7 +34,7 @@ describe('OwnerMenu', () => {
   });
 
   it('opens below the button, aligned to its right edge', () => {
-    renderWithTheme(<OwnerMenu view={view} />);
+    renderWithTheme(<OwnerMenu view={view} onManagePlayers={vi.fn()} />);
 
     const button = screen.getByRole('button', { name: 'Ações do dono do jogo' });
 
@@ -38,5 +45,57 @@ describe('OwnerMenu', () => {
     fireEvent.click(button);
 
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
+  });
+
+  describe('when managing the players', () => {
+    const onManagePlayers = vi.fn();
+
+    const openMenu = async (status: MatchStatus): Promise<void> => {
+      const match = buildMatch({ status, handsPlayed: 2 });
+
+      renderWithTheme(<OwnerMenu view={{ ...view, match }} onManagePlayers={onManagePlayers} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
+    };
+
+    beforeEach(() => {
+      vi.mocked(setStatus).mockReset().mockResolvedValue();
+      onManagePlayers.mockReset();
+    });
+
+    it('moves the match back to receiving players', async () => {
+      await openMenu(MatchStatus.AWAITING);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Gerenciar jogadores' }));
+
+      expect(setStatus).toHaveBeenCalledExactlyOnceWith('match-1', MatchStatus.PLAYERS_JOINING, {
+        status: MatchStatus.AWAITING,
+        currentHandId: null,
+        handsPlayed: 2,
+      });
+      expect(onManagePlayers).toHaveBeenCalledOnce();
+    });
+
+    it('stays where it is when the match moved on meanwhile', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.mocked(setStatus).mockRejectedValue(new StaleHandError('stale'));
+      await openMenu(MatchStatus.AWAITING);
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Gerenciar jogadores' }));
+
+      expect(onManagePlayers).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      MatchStatus.PLAYERS_JOINING,
+      MatchStatus.BIDDING,
+      MatchStatus.PLAYING,
+      MatchStatus.SCORING,
+      MatchStatus.CLOSED,
+    ])('has no such option while the match is %s', async (status) => {
+      await openMenu(status);
+
+      expect(screen.getByRole('menuitem', { name: 'Passar a posse' })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('menuitem', { name: 'Gerenciar jogadores' }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

@@ -11,7 +11,13 @@ import { OwnerMenu } from './OwnerMenu';
 import { ShortcutsButton } from './ShortcutsButton';
 import { type MatchView } from './types';
 
-export function MatchHeader({ view }: { view: MatchView }): ReactNode {
+export function MatchHeader({
+  view,
+  onManagePlayers,
+}: {
+  onManagePlayers: () => void;
+  view: MatchView;
+}): ReactNode {
   const { match } = view;
   const { notify } = useFeedback();
 
@@ -65,7 +71,7 @@ export function MatchHeader({ view }: { view: MatchView }): ReactNode {
         <Button variant="outlined" startIcon={<ShareOutlined />} onClick={() => share()}>
           {t('match.share')}
         </Button>
-        {view.isOwner && <OwnerMenu view={view} />}
+        {view.isOwner && <OwnerMenu view={view} onManagePlayers={onManagePlayers} />}
       </Stack>
     </Stack>
   );

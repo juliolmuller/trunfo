@@ -288,6 +288,7 @@ export const ptBR = {
   'players.rejoin': 'Voltar para a mesa',
   'players.rejoin.whileJoining': 'Só volta quando o jogo reabrir para entrada de jogadores.',
   'players.manage': 'Gerenciar jogadores',
+  'players.manage.stale': 'O jogo mudou enquanto isso. Confira como ele está e tente outra vez.',
   'players.tableOrderHint':
     'A ordem da mesa é o sentido horário: é nela que os palpites são dados. Para mudar alguém de lugar, arraste pela alça ou use as opções do jogador.',
   'players.tableMoving': 'A mesa está sendo reordenada. Tente de novo em instantes.',
