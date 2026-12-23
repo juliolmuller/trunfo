@@ -200,6 +200,39 @@ test('a player joins by the link while the match is accepting players', async ({
   await expect(bruno.getByRole('button', { name: 'Entrar no jogo' })).toBeHidden();
 });
 
+test('a player opens a match by its code, only while it is accepting players', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Domingo');
+  const code = await page.getByLabel('Código do jogo').innerText();
+
+  expect(code).toMatch(/^[A-Z2-9]{6}$/);
+
+  const bruno = await newPerson(browser, baseURL);
+  const field = bruno.getByRole('textbox', { name: 'Entrar com o código do jogo' });
+
+  await signIn(bruno, 'Bruno');
+  await field.fill(code.toLowerCase());
+  await field.press('Enter');
+  await expect(bruno).toHaveURL(url);
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(bruno.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
+
+  // The match started: its code no longer opens it.
+  await bruno.goto('/');
+  await field.fill(code);
+  await field.press('Enter');
+  await expect(bruno.getByText('Esse jogo não está recebendo jogadores agora.')).toBeVisible();
+  await expect(bruno).toHaveURL(new URL('/', url).href);
+});
+
 test('a full hand: bids in turn, the bid sum rule, results and scores for everyone @desktop', async ({
   page,
   browser,

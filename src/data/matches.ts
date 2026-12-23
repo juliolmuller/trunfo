@@ -1,3 +1,4 @@
+import { FirebaseError } from 'firebase/app';
 import {
   arrayRemove,
   arrayUnion,
@@ -6,6 +7,7 @@ import {
   doc,
   type DocumentData,
   type FirestoreError,
+  getDocFromServer,
   increment,
   limit,
   onSnapshot,
@@ -27,6 +29,7 @@ import {
   isValidBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
+import { generateMatchCode } from '~/domain/matchCode';
 import {
   activePlayers,
   canBringBackPlayers,
@@ -76,6 +79,7 @@ type Unsubscribe = () => void;
 
 const matchesRef = () => collection(db, 'matches');
 const matchRef = (matchId: string) => doc(db, 'matches', matchId);
+const matchCodeRef = (code: string) => doc(db, 'matchCodes', code);
 const handsRef = (matchId: string) => collection(db, 'matches', matchId, 'hands');
 const handRef = (matchId: string, handId: string) => doc(db, 'matches', matchId, 'hands', handId);
 
@@ -186,6 +190,76 @@ function userPlayerDoc(user: User, seat: number, lateJoiner: boolean): DocumentD
   );
 }
 
+function isPermissionDenied(error: unknown): boolean {
+  return error instanceof FirebaseError && error.code === 'permission-denied';
+}
+
+function randomFraction(): number {
+  return (crypto.getRandomValues(new Uint32Array(1))[0] ?? 0) / 2 ** 32;
+}
+
+const CODE_ATTEMPTS = 3;
+
+/**
+ * Runs a write that takes a new match code. The security rules refuse a code
+ * another match already has, without saying so, so a refused write is tried
+ * again with another code.
+ */
+async function withNewCode(write: (code: string) => Promise<void>): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await write(generateMatchCode(randomFraction));
+
+      return;
+    } catch (error) {
+      if (attempt === CODE_ATTEMPTS || !isPermissionDenied(error)) {
+        throw error;
+      }
+    }
+  }
+}
+
+/**
+ * Gives a code to a match created before codes existed. Changes nothing if it
+ * has one by now.
+ */
+export async function assignMatchCode(matchId: string): Promise<void> {
+  await withNewCode((code) =>
+    runTransaction(db, async (transaction) => {
+      if ((await currentMatchIn(transaction, matchId)).code !== null) {
+        return;
+      }
+
+      transaction.update(matchRef(matchId), { code });
+      transaction.set(matchCodeRef(code), { matchId });
+    }),
+  );
+}
+
+export type MatchCodeResult =
+  { matchId: string; status: 'found' } | { status: 'notFound' } | { status: 'notJoining' };
+
+/**
+ * The match a code opens. The security rules refuse a code whose match is not
+ * accepting players, so a refusal means just that. Read from the server, never
+ * from the device's copy, which could be of when the match still was.
+ */
+export async function findMatchByCode(code: string): Promise<MatchCodeResult> {
+  try {
+    const snapshot = await getDocFromServer(matchCodeRef(code));
+
+    return snapshot.exists()
+      ? { status: 'found', matchId: String(snapshot.data().matchId) }
+      : { status: 'notFound' };
+  } catch (error) {
+    if (isPermissionDenied(error)) {
+      return { status: 'notJoining' };
+    }
+
+    throw error;
+  }
+}
+
 export interface NewMatch {
   name: string;
   /**
@@ -203,28 +277,32 @@ export async function createMatch(
 
   // A transaction, so creating fails offline instead of queuing: a queued
   // creation could land after the owner tried again, as a second match.
-  await runTransaction(db, async (transaction) => {
-    // An owner who plays shows their profile as stored now, as when joining.
-    const profile = ownerPlays
-      ? profileFromDoc((await transaction.get(doc(db, 'users', owner.id))).data())
-      : null;
-    const player = profile ? { ...owner, ...profile } : owner;
+  await withNewCode((code) =>
+    runTransaction(db, async (transaction) => {
+      // An owner who plays shows their profile as stored now, as when joining.
+      const profile = ownerPlays
+        ? profileFromDoc((await transaction.get(doc(db, 'users', owner.id))).data())
+        : null;
+      const player = profile ? { ...owner, ...profile } : owner;
 
-    transaction.set(ref, {
-      name: name.trim(),
-      owner: owner.id,
-      createdBy: owner.id,
-      createdAt: serverTimestamp(),
-      status: MatchStatus.PLAYERS_JOINING,
-      settings,
-      players: ownerPlays ? { [owner.id]: userPlayerDoc(player, 1, false) } : {},
-      memberIds: [owner.id],
-      currentHandId: null,
-      handsPlayed: 0,
-      activePlayerIds: ownerPlays ? [owner.id] : [],
-      lastSeat: ownerPlays ? 1 : 0,
-    });
-  });
+      transaction.set(ref, {
+        name: name.trim(),
+        code,
+        owner: owner.id,
+        createdBy: owner.id,
+        createdAt: serverTimestamp(),
+        status: MatchStatus.PLAYERS_JOINING,
+        settings,
+        players: ownerPlays ? { [owner.id]: userPlayerDoc(player, 1, false) } : {},
+        memberIds: [owner.id],
+        currentHandId: null,
+        handsPlayed: 0,
+        activePlayerIds: ownerPlays ? [owner.id] : [],
+        lastSeat: ownerPlays ? 1 : 0,
+      });
+      transaction.set(matchCodeRef(code), { matchId: ref.id });
+    }),
+  );
 
   return ref.id;
 }

@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MyMatchesState } from '~/data/hooks';
@@ -19,9 +20,12 @@ vi.mock('~/data/hooks', () => ({
   useOfferedMatches: () => lists.offers,
 }));
 
+const findMatchByCode = vi.hoisted(() => vi.fn());
+
 vi.mock('~/data/matches', () => ({
   acceptOwnershipOffer: vi.fn(),
   declineOwnershipOffer: vi.fn(),
+  findMatchByCode,
   OfferGoneError: class extends Error {},
 }));
 
@@ -37,7 +41,10 @@ const OFFERED = buildMatch({
 function renderHome(): void {
   renderWithTheme(
     <MemoryRouter>
-      <HomePage />
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/matches/m1" element="A mesa" />
+      </Routes>
     </MemoryRouter>,
   );
 }
@@ -130,6 +137,55 @@ describe('HomePage', () => {
 
       expect(screen.getByText('Não deu para carregar seus jogos.')).toBeInTheDocument();
       expect(screen.queryByText('Nenhum jogo por aqui ainda')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('opening a match by its code', () => {
+    const enter = async (code: string): Promise<void> => {
+      renderHome();
+      await userEvent.type(
+        screen.getByRole('textbox', { name: 'Entrar com o código do jogo' }),
+        `${code}{Enter}`,
+      );
+    };
+
+    beforeEach(() => {
+      findMatchByCode.mockReset();
+    });
+
+    it('goes to the match, however the code was typed', async () => {
+      findMatchByCode.mockResolvedValue({ status: 'found', matchId: 'm1' });
+
+      await enter('k7m-2qx');
+
+      expect(await screen.findByText('A mesa')).toBeInTheDocument();
+      expect(findMatchByCode).toHaveBeenCalledWith('K7M2QX');
+    });
+
+    it('stays on the page when the match is not accepting players', async () => {
+      findMatchByCode.mockResolvedValue({ status: 'notJoining' });
+
+      await enter('K7M2QX');
+
+      expect(
+        await screen.findByText('Esse jogo não está recebendo jogadores agora.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByText('A mesa')).not.toBeInTheDocument();
+    });
+
+    it('says when no match has the code', async () => {
+      findMatchByCode.mockResolvedValue({ status: 'notFound' });
+
+      await enter('K7M2QX');
+
+      expect(await screen.findByText(/^Nenhum jogo tem esse código/)).toBeInTheDocument();
+    });
+
+    it('does not look up something that is not a code', async () => {
+      await enter('K7M');
+
+      expect(screen.getByText(/^O código tem 6 letras e números/)).toBeInTheDocument();
+      expect(findMatchByCode).not.toHaveBeenCalled();
     });
   });
 });
