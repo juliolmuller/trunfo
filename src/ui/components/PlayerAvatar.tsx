@@ -1,6 +1,8 @@
 import Avatar, { type AvatarProps } from '@mui/material/Avatar';
 import { type ReactNode } from 'react';
 
+import { type PlayerKind } from '~/domain/types';
+
 import { suitFor } from '../theme/theme';
 import { initials } from './initials';
 
@@ -10,8 +12,9 @@ export interface PlayerAvatarProps extends Omit<
 > {
   /**
    * The player, or the user behind them: a user's player has the user's id.
+   * Guests are shown by their initials even if their record holds a photo.
    */
-  person: { id: string; name: string; photoURL: null | string };
+  person: { id: string; kind?: PlayerKind; name: string; photoURL: null | string };
   /**
    * Diameter in pixels.
    */
@@ -24,10 +27,12 @@ export interface PlayerAvatarProps extends Omit<
  * colors. Decorative, so always show the person's name with it.
  */
 export function PlayerAvatar({ person, size = 40, sx, ...props }: PlayerAvatarProps): ReactNode {
+  const photoURL = person.kind === 'guest' ? null : person.photoURL;
+
   return (
     <Avatar
       aria-hidden
-      src={person.photoURL ?? undefined}
+      src={photoURL ?? undefined}
       alt=""
       slotProps={{ img: { referrerPolicy: 'no-referrer' } }}
       sx={[

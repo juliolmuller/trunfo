@@ -35,5 +35,18 @@ describe('PlayerBadge', () => {
       expect(container.querySelector('img')).toHaveAttribute('src', PHOTO);
       expect(screen.queryByText('AS')).not.toBeInTheDocument();
     });
+
+    describe('for a guest', () => {
+      it('shows the initials instead of the photo', () => {
+        const { container } = renderWithTheme(
+          <PlayerBadge
+            player={buildPlayer({ kind: 'guest', name: 'Vó Lurdes', photoURL: PHOTO })}
+          />,
+        );
+
+        expect(container.querySelector('img')).not.toBeInTheDocument();
+        expect(screen.getByText('VL')).toBeInTheDocument();
+      });
+    });
   });
 });
