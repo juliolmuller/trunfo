@@ -21,6 +21,7 @@ import { entryScore, isBidHit } from '~/domain/scoring';
 import { type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
+import { BELOW_END_OF_ROW } from '../../../components/menuPosition';
 import { NumberPicker } from '../../../components/NumberPicker';
 import { PlayerBadge } from '../../../components/PlayerBadge';
 import { ScoreValue } from '../../../components/ScoreValue';
@@ -174,7 +175,12 @@ function ResultRow({
             >
               <MoreVert fontSize="small" />
             </IconButton>
-            <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+            <Menu
+              anchorEl={anchor}
+              open={!!anchor}
+              onClose={() => setAnchor(null)}
+              {...BELOW_END_OF_ROW}
+            >
               <MenuItem
                 onClick={() => {
                   setAnchor(null);

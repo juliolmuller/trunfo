@@ -11,9 +11,9 @@ import { biddingOrder, bidSum } from '~/domain/bidding';
 import { type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
+import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
-import { suitForSeat } from '../../../theme/theme';
 import { type MatchView } from '../types';
 import { HandHeader } from './HandHeader';
 import { OwnerHandMenu } from './OwnerHandMenu';
@@ -38,7 +38,7 @@ export function PlayingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
             aria-label={t('bidding.title')}
             sx={{
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(96px, 1fr))',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(112px, 1fr))',
               gap: 2,
               p: 2,
               borderRadius: 4,
@@ -60,21 +60,28 @@ export function PlayingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                   <PlayingCard
                     width={56}
                     value={bid}
-                    suit={suitForSeat(player.seat)}
+                    suit="orange"
                     label={t('bidding.bidOf', { name: player.name, bid })}
                   />
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      fontWeight: 600,
-                      maxWidth: '100%',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
+                  <Stack
+                    direction="row"
+                    spacing={0.75}
+                    sx={{ alignItems: 'center', maxWidth: '100%' }}
                   >
-                    {player.name}
-                  </Typography>
+                    <PlayerAvatar person={player} size={24} />
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontWeight: 600,
+                        minWidth: 0,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {player.name}
+                    </Typography>
+                  </Stack>
                 </Stack>
               );
             })}

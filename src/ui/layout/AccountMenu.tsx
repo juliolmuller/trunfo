@@ -4,7 +4,6 @@ import Login from '@mui/icons-material/Login';
 import Logout from '@mui/icons-material/Logout';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SettingsBrightnessOutlined from '@mui/icons-material/SettingsBrightnessOutlined';
-import Avatar from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
@@ -21,6 +20,7 @@ import { signInWithGoogle, signOut } from '~/data/auth';
 import { useAuth } from '~/data/hooks';
 
 import { useFeedback } from '../components/Feedback';
+import { PlayerAvatar } from '../components/PlayerAvatar';
 import { t } from '../i18n/t';
 import { ProfileDialog } from './ProfileDialog';
 
@@ -107,18 +107,7 @@ export function AccountMenu(): ReactNode {
         aria-expanded={anchor ? 'true' : undefined}
         onClick={(event) => setAnchor(event.currentTarget)}
       >
-        {user ? (
-          <Avatar
-            src={user.photoURL ?? undefined}
-            alt=""
-            slotProps={{ img: { referrerPolicy: 'no-referrer' } }}
-            sx={{ width: 32, height: 32 }}
-          >
-            {user.name.charAt(0)}
-          </Avatar>
-        ) : (
-          <SettingsBrightnessOutlined />
-        )}
+        {user ? <PlayerAvatar person={user} size={32} /> : <SettingsBrightnessOutlined />}
       </IconButton>
       <Menu
         anchorEl={anchor}

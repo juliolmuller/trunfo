@@ -4,7 +4,6 @@ import {
   defaultDropAnimationSideEffects,
   DndContext,
   type DragEndEvent,
-  type DragOverEvent,
   DragOverlay,
   type DragStartEvent,
   type DropAnimation,
@@ -342,9 +341,8 @@ export interface SortablePlayersProps {
 
 /**
  * The players at the table, which the owner reorders by dragging them by their
- * grip, with a mouse, a finger or the keyboard. While a player is dragged,
- * every seat card shows the seat it would get, and the new order shows right
- * away while it is saved.
+ * grip, with a mouse, a finger or the keyboard. The new order shows right away
+ * while it is saved.
  */
 export function SortablePlayers({
   canReorder,
@@ -355,7 +353,6 @@ export function SortablePlayers({
   onMove,
 }: SortablePlayersProps): ReactNode {
   const [activeId, setActiveId] = useState<null | UniqueIdentifier>(null);
-  const [overId, setOverId] = useState<null | UniqueIdentifier>(null);
   const [landedId, setLandedId] = useState<null | UniqueIdentifier>(null);
   // The order just chosen, shown until the match from the database shows it
   // too. Only a UI concern: the database stays the source of truth.
@@ -395,20 +392,6 @@ export function SortablePlayers({
 
   const shown = saving && !reflectsOrder(players, saving.order) ? saving.order : players;
   const ids = useMemo(() => shown.map((player) => player.id), [shown]);
-  // While dragging, the seats the players would get if dropped right now.
-  const preview = useMemo(() => {
-    if (activeId === null || overId === null) {
-      return shown;
-    }
-
-    return movePlayer(shown, String(activeId), ids.indexOf(String(overId)));
-  }, [activeId, ids, overId, shown]);
-  const seatOf = (id: UniqueIdentifier): number =>
-    preview.find((player) => player.id === id)?.seat ?? 0;
-  const withPreviewSeat = (player: MatchPlayer): MatchPlayer => ({
-    ...player,
-    seat: seatOf(player.id),
-  });
   const active = shown.find((player) => player.id === activeId);
 
   useEffect(() => {
@@ -448,20 +431,12 @@ export function SortablePlayers({
       t('players.drag.canceled', { name: nameOf(picked.id), seat: seatAt(picked.id) }),
   };
 
-  const reset = (): void => {
-    setActiveId(null);
-    setOverId(null);
-  };
+  const reset = (): void => setActiveId(null);
 
   const handleDragStart = ({ active: picked }: DragStartEvent): void => {
     setActiveId(picked.id);
-    setOverId(picked.id);
     setLandedId(null);
     buzz();
-  };
-
-  const handleDragOver = ({ over }: DragOverEvent): void => {
-    setOverId(over?.id ?? null);
   };
 
   const commitMove = async (playerId: string, to: number): Promise<boolean> => {
@@ -568,7 +543,6 @@ export function SortablePlayers({
       sensors={sensors}
       onDragCancel={reset}
       onDragEnd={handleDragEnd}
-      onDragOver={handleDragOver}
       onDragStart={handleDragStart}
     >
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
@@ -580,7 +554,7 @@ export function SortablePlayers({
               disabled={pending || shown.length < 2}
               isMe={player.id === meId}
               landed={landedId === player.id}
-              player={withPreviewSeat(player)}
+              player={player}
               renderCaption={renderCaption}
             />
           ) : (
@@ -616,7 +590,7 @@ export function SortablePlayers({
               }
               handle={{ tabIndex: -1 }}
               isMe={active.id === meId}
-              player={withPreviewSeat(active)}
+              player={active}
               renderCaption={renderCaption}
               variant="lifted"
             />

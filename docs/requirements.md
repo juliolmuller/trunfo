@@ -63,7 +63,7 @@ A player in a match (`MatchPlayer`) is one of two kinds (`kind`):
 
 The owner can record values for any player, of either kind.
 
-A `user` player shows the name and photo of their profile when they join. The photo is their account's, none, or a generated avatar. Changing the profile also changes their record in the matches they are in that are not closed; closed matches keep the name and photo they were played with ([D18](./decisions.md#d18-users-edit-their-public-profile)).
+A `user` player shows the name and photo of their profile when they join. The photo is their account's, none, or a generated avatar. Anyone without a photo, every `guest` included, is shown by an avatar with the initials of their name ([D21](./decisions.md#d21-players-are-identified-by-their-avatar-and-name)). Changing the profile also changes their record in the matches they are in that are not closed; closed matches keep the name and photo they were played with ([D18](./decisions.md#d18-users-edit-their-public-profile)).
 
 ## Match status
 

@@ -120,7 +120,7 @@ export function CardFace({ value, suit, simple = false }: CardFaceProps): ReactN
       )}
 
       {simple ? (
-        // Small cards (avatars, pickers) keep a single numeral, big enough to read at a glance.
+        // Small cards (bids, pickers) keep a single numeral, big enough to read at a glance.
         <use
           href={`#${id}num`}
           transform={`translate(530 ${text.length > 1 ? 790 : 770}) scale(${text.length > 1 ? 1.15 : 1.45})`}
