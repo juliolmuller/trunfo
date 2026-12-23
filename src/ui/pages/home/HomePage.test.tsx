@@ -1,5 +1,6 @@
 import { screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MyMatchesState } from '~/data/hooks';
@@ -131,5 +132,19 @@ describe('HomePage', () => {
       expect(screen.getByText('Não deu para carregar seus jogos.')).toBeInTheDocument();
       expect(screen.queryByText('Nenhum jogo por aqui ainda')).not.toBeInTheDocument();
     });
+  });
+
+  it('starts a match with N', async () => {
+    renderWithTheme(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/matches/new" element="Novo jogo aberto" />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.keyboard('n');
+
+    expect(screen.getByText('Novo jogo aberto')).toBeInTheDocument();
   });
 });

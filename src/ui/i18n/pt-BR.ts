@@ -76,7 +76,12 @@ export const ptBR = {
   'keyboard.does.step': 'Aumentar ou diminuir o número',
   'keyboard.does.ends': 'Ir para o menor ou o maior número',
   'keyboard.does.erase': 'Apagar o que foi digitado',
-  'keyboard.does.close': 'Fechar a janela sem salvar',
+  'keyboard.does.correct': 'Corrigir o último valor que você registrou',
+  'keyboard.does.eraseOrCorrect':
+    'Apagar o número ou, sem número, corrigir o último que você registrou',
+  'keyboard.does.addPlayer': 'Adicionar um jogador',
+  'keyboard.does.share': 'Compartilhar o link',
+  'keyboard.does.close': 'Fechar a janela ou sair do campo, sem salvar',
   'keyboard.does.help': 'Mostrar estes atalhos',
 
   // Avatar picker

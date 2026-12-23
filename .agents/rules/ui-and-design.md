@@ -9,7 +9,7 @@ In practice:
 - **Playful in the details, serious in the data.** Personality goes into color accents, the card-game motif, illustrations, empty states, micro-interactions and copy. Scores, bids and whose turn it is are shown plainly, with strong hierarchy and no decoration that competes with them.
 - **A card-table identity.** Draw on the game itself (card suits, felt, chips, the paper scoresheet) as a subtle motif, not as a theme park.
 - **Restrained motion.** Short transitions that explain what changed (a score going up, a turn passing on). No motion for its own sake. Respect `prefers-reduced-motion`.
-- **Pages change like in an Android app.** Every route moves through `PageTransition` ([D25](../../docs/decisions.md#d25-pages-change-with-androids-own-motion)), so a new page needs nothing of its own. What stays fixed on screen while pages change is named in `fixedLayers.ts`, and durations and easings come from `theme/motion.ts`.
+- **Pages change like in an Android app.** Every route moves through `PageTransition` ([D27](../../docs/decisions.md#d27-pages-change-with-androids-own-motion)), so a new page needs nothing of its own. What stays fixed on screen while pages change is named in `fixedLayers.ts`, and durations and easings come from `theme/motion.ts`.
 - **Celebrate lightly.** Hitting a bid or winning the match can get a small moment of delight. Missing one should never feel like an error.
 - **Few colors, used with intent.** One primary accent, one secondary, and the semantic colors for success, warning and error. Positive and negative scores need a color *and* a sign, never color alone.
 - **Light and dark themes.** Follow the system preference by default and let the player switch.
@@ -50,7 +50,7 @@ Target [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA.
 
 - Text contrast of at least 4.5:1, and 3:1 for large text and UI components, in both themes.
 - Everything works with a keyboard, with a visible focus indicator.
-- On the match page, numbers are entered with `useNumberKeys` and the main action of a phase is an `EnterButton`, so the keyboard works the same everywhere ([D24](../../docs/decisions.md#d24-the-owner-runs-a-hand-from-the-keyboard)). A new key goes through `useKeyTarget`, never a listener of its own, and is listed in `shortcuts.ts`.
+- On the match page, numbers are entered with `useNumberKeys` and the main action of a phase is an `EnterButton`, so the keyboard works the same everywhere ([D24](../../docs/decisions.md#d24-the-owner-runs-a-hand-from-the-keyboard)). A new key goes through `useLetterKeys` for a letter or `useKeyTarget` for any other, never a listener of its own, and is listed in `shortcuts.ts`.
 - Every control has an accessible name in Portuguese. Icon-only buttons need an `aria-label`.
 - Live changes that matter (a new turn, a score update) are announced to screen readers through a polite live region.
 - Information is never conveyed by color alone.

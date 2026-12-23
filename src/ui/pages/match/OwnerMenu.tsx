@@ -18,7 +18,7 @@ import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 
 import { useMyMatches } from '~/data/hooks';
 import {
@@ -42,6 +42,8 @@ import { SettingsFields } from '../../components/SettingsFields';
 import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { t } from '../../i18n/t';
+import { MenuKey } from '../../keyboard/KeyCap';
+import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { type MatchView } from './types';
 
 type DialogKey = 'close' | 'settings' | 'status' | 'transfer';
@@ -288,6 +290,7 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
  */
 export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const dialogs = useDialog<DialogKey>();
   const { dialog } = dialogs;
   const { pending, run } = useAction();
@@ -305,9 +308,21 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
     dialogs.open(key);
   };
 
+  const onLetter = useLetterKeys(
+    buttonRef,
+    closed
+      ? {}
+      : {
+          C: () => open('settings'),
+          E: () => open('close'),
+          S: () => open('status'),
+        },
+  );
+
   return (
     <>
       <IconButton
+        ref={buttonRef}
         aria-label={t('owner.menu')}
         aria-haspopup="menu"
         aria-expanded={anchor ? 'true' : undefined}
@@ -320,6 +335,7 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
         anchorEl={anchor}
         open={!!anchor}
         onClose={() => setAnchor(null)}
+        onKeyDownCapture={onLetter}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
@@ -329,6 +345,7 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
               <TuneOutlined fontSize="small" />
             </ListItemIcon>
             {t('owner.editSettings')}
+            <MenuKey>C</MenuKey>
           </MenuItem>
         )}
         {!closed && (
@@ -337,6 +354,7 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
               <SyncAltOutlined fontSize="small" />
             </ListItemIcon>
             {t('owner.changeStatus')}
+            <MenuKey>S</MenuKey>
           </MenuItem>
         )}
         <MenuItem onClick={() => open('transfer')}>
@@ -351,6 +369,7 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
               <FlagOutlined fontSize="small" />
             </ListItemIcon>
             {t('owner.close')}
+            <MenuKey>E</MenuKey>
           </MenuItem>
         )}
       </Menu>
