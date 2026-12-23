@@ -4,6 +4,7 @@ import { type ReactNode } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 import { t } from '../i18n/t';
+import { BOTTOM_INSET } from './bottomBar';
 
 /**
  * Tells the player a new version is ready and lets them reload when it suits
@@ -20,6 +21,7 @@ export function UpdatePrompt(): ReactNode {
       open={needRefresh}
       message={t('app.update.available')}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      sx={{ bottom: { xs: `calc(16px + ${BOTTOM_INSET})` } }}
       action={
         <>
           <Button color="inherit" size="small" onClick={() => setNeedRefresh(false)}>

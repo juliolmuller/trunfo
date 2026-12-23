@@ -49,6 +49,11 @@ function setScreen(size: 'phone' | 'wide'): void {
     Object.defineProperty(realMatchMedia(query), 'matches', { value: size === 'wide' });
 }
 
+beforeEach(() => {
+  // jsdom has no layout, so it can't scroll.
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+});
+
 afterEach(() => {
   window.matchMedia = realMatchMedia;
 });
@@ -211,6 +216,15 @@ describe('MatchPage', () => {
       expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
     });
 
+    it('starts a section at its top when its tab is opened', async () => {
+      setScreen('phone');
+      renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
+
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+    });
+
     it('keeps the history out of wide screens until a hand is closed', () => {
       setScreen('wide');
       renderMatch();
@@ -270,6 +284,16 @@ describe('MatchPage', () => {
       renderMatch();
 
       expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+    });
+
+    it('takes the Tab key from the open tab into its section on phones', async () => {
+      setScreen('phone');
+      renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+      await userEvent.tab();
+
+      expect(screen.getByRole('tabpanel')).toContainElement(document.activeElement as HTMLElement);
     });
 
     it('shows the history in its own tab on phones', async () => {

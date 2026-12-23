@@ -4,6 +4,7 @@ import {
   addGuest,
   createMatch,
   dealHand,
+  expectTabsAtBottom,
   newPerson,
   openTab,
   pick,
@@ -275,6 +276,7 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
     await openTab(person, 'Placar');
     await expect(scoreRow(person, 'Ana')).toContainText('+10');
     await expect(scoreRow(person, 'Vó Lurdes')).toContainText('−10');
+    await expectTabsAtBottom(person);
   }
 
   // The next hand suggests one card more than the last one, and the rules are

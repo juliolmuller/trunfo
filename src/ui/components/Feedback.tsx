@@ -2,6 +2,8 @@ import Alert from '@mui/material/Alert';
 import Snackbar from '@mui/material/Snackbar';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
+import { BOTTOM_INSET } from '../layout/bottomBar';
+
 type Severity = 'error' | 'info' | 'success';
 
 interface FeedbackApi {
@@ -35,7 +37,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }): ReactNo
         autoHideDuration={current?.severity === 'error' ? 6000 : 3000}
         onClose={(_, reason) => reason !== 'clickaway' && setCurrent(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ bottom: { xs: 'calc(16px + env(safe-area-inset-bottom))' } }}
+        sx={{ bottom: { xs: `calc(16px + ${BOTTOM_INSET})` } }}
       >
         <Alert
           severity={current?.severity ?? 'info'}

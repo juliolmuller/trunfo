@@ -2,6 +2,8 @@ import Container from '@mui/material/Container';
 import { type SxProps, type Theme } from '@mui/material/styles';
 import { type ReactNode } from 'react';
 
+import { BOTTOM_INSET } from './bottomBar';
+
 /**
  * How far below the top of the screen the page starts on wide screens: the
  * sticky app bar and its bottom border.
@@ -9,8 +11,8 @@ import { type ReactNode } from 'react';
 export const APP_BAR_OFFSET = 'calc(65px + env(safe-area-inset-top))';
 
 const pageGutters: SxProps<Theme> = {
-  py: { xs: 2, md: 4 },
-  pb: 'calc(24px + env(safe-area-inset-bottom))',
+  pt: { xs: 2, md: 4 },
+  pb: { xs: `calc(24px + ${BOTTOM_INSET})`, md: `calc(32px + ${BOTTOM_INSET})` },
   px: { xs: 'max(16px, env(safe-area-inset-left))', md: 4 },
 };
 
