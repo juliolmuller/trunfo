@@ -136,6 +136,45 @@ test('the owner moves a player from the player menu without dragging', async ({ 
   await expect.poll(names).toEqual(['Ana', 'Caio', 'Bia']);
 });
 
+test('the owner gives a guest an avatar, and spectators see it', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Avatares');
+
+  await addGuest(page, 'Vó Lurdes');
+
+  const spectator = await newPerson(browser, baseURL);
+
+  await spectator.goto(url);
+  await expect(spectator.getByRole('listitem').filter({ hasText: 'Vó Lurdes' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Mais opções: Vó Lurdes' }).click();
+  await page.getByRole('menuitem', { name: 'Mudar avatar' }).click();
+
+  const dialog = page.getByRole('dialog', { name: 'Avatar de Vó Lurdes' });
+  const chosen = dialog.getByRole('radio', { name: 'Avatar 3' });
+
+  await dialog.getByRole('button', { name: 'Retratos' }).click();
+  await chosen.click();
+
+  const avatar = await chosen.locator('img').getAttribute('src');
+
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await expect(dialog).toBeHidden();
+
+  for (const viewer of [page, spectator]) {
+    await expect(
+      viewer.getByRole('listitem').filter({ hasText: 'Vó Lurdes' }).locator(`img[src="${avatar}"]`),
+    ).toHaveCount(1);
+  }
+
+  await spectator.context().close();
+});
+
 test('a player joins by the link while the match is accepting players', async ({
   page,
   browser,

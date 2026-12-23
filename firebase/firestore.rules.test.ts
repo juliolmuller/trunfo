@@ -894,6 +894,45 @@ describe('matches', () => {
         await assertFails(editPlayers({ 'players.g2.lateJoiner': true }));
       });
 
+      describe('avatars', () => {
+        const PHOTO = `${AVATAR}/lorelei/svg?seed=abc`;
+
+        it('lets the owner give a guest a generated avatar and take it back', async () => {
+          await assertSucceeds(editPlayers({ 'players.g2.photoURL': PHOTO }));
+          await assertSucceeds(editPlayers({ 'players.g2.photoURL': null }));
+        });
+
+        it('lets the owner change the avatar of the last guest of a full table', async () => {
+          await seatGuests(20, 20);
+          await assertSucceeds(editPlayers({ 'players.g20.photoURL': PHOTO }));
+        });
+
+        it('does not accept any other photo for a guest', async () => {
+          await assertFails(
+            editPlayers({ 'players.g2.photoURL': 'https://tracker.example/a.png' }),
+          );
+          await assertFails(
+            editPlayers({ 'players.g2.photoURL': 'https://lh3.googleusercontent.com/a/bob' }),
+          );
+          await assertFails(editPlayers({ 'players.g2.photoURL': 1 }));
+        });
+
+        it('does not let the owner change the photo of a user player', async () => {
+          await assertFails(editPlayers({ [`players.${ALICE}.photoURL`]: PHOTO }));
+        });
+
+        it('does not let anyone but the owner change it', async () => {
+          await assertFails(
+            updateDoc(doc(db(ALICE), 'matches/m1'), { 'players.g2.photoURL': PHOTO }),
+          );
+        });
+
+        it('does not let the owner change it once the match is closed', async () => {
+          await updateMatch({ status: 'closed', currentHandId: null });
+          await assertFails(editPlayers({ 'players.g2.photoURL': PHOTO }));
+        });
+      });
+
       it('lets the owner rename a player and swap two seats', async () => {
         await assertSucceeds(
           editPlayers({

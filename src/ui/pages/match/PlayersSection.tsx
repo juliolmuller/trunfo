@@ -38,6 +38,7 @@ import {
 import {
   activePlayers,
   canBringBackPlayers,
+  canChooseAvatar,
   canEditStartingScore,
   canRemovePlayers,
   hasRoomForPlayer,
@@ -52,6 +53,7 @@ import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
+import { GuestAvatarDialog } from './GuestAvatarDialog';
 import { type PlayerReorder, SortablePlayers } from './SortablePlayers';
 import { useTableOrder } from './TableOrder';
 import { type MatchView } from './types';
@@ -138,7 +140,7 @@ function PlayerActions({
 }): ReactNode {
   const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const dialogs = useDialog<'remove' | 'rename' | 'startingScore'>();
+  const dialogs = useDialog<'avatar' | 'remove' | 'rename' | 'startingScore'>();
   const [name, setName] = useState(player.name);
   const [score, setScore] = useState(String(player.startingScore));
   const scoreValid = isWholeNumber(score);
@@ -189,6 +191,17 @@ function PlayerActions({
             }}
           >
             {t('players.rename')}
+          </MenuItem>
+        )}
+        {player.active && canChooseAvatar(player) && (
+          <MenuItem
+            onClick={() => {
+              setAnchor(null);
+              setTarget(player);
+              dialogs.open('avatar');
+            }}
+          >
+            {t('players.avatar')}
           </MenuItem>
         )}
         {player.active && canEditStartingScore(player) && (
@@ -271,6 +284,14 @@ function PlayerActions({
           </Button>
         </DialogActions>
       </Dialog>
+
+      <GuestAvatarDialog
+        open={dialogs.dialog === 'avatar'}
+        matchId={view.match.id}
+        player={target}
+        onClose={dialogs.close}
+        closer={dialogs.closer}
+      />
 
       <Dialog
         open={dialogs.dialog === 'startingScore'}

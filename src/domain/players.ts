@@ -66,6 +66,15 @@ export function canEditStartingScore(player: Pick<MatchPlayer, 'lateJoiner'>): b
 }
 
 /**
+ * Whether the owner can choose a player's avatar: only a guest's, since a user
+ * player shows the photo of their own profile
+ * (docs/decisions.md#d23-the-owner-chooses-the-avatar-of-guests).
+ */
+export function canChooseAvatar(player: Pick<MatchPlayer, 'kind'>): boolean {
+  return player.kind === 'guest';
+}
+
+/**
  * Moves a player to the position `to` (from 0) among `players`, and returns the
  * players in the new order. The seats `players` had are handed out again in the
  * new order, not renumbered, so a player left out of `players` (one who left

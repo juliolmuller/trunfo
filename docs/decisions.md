@@ -224,3 +224,14 @@ Ju found that the seat number shown beside each player means nothing to the peop
 - The avatar is the photo of their profile. Without one, or when it fails to load, it is the initials of their first and last names, or one letter for a single name. Guests always get initials.
 - Initials sit on one of the four deck colors, picked from the player's id, so the color stays the same when the table is reordered or the player is renamed. Two players may share a color: the name tells them apart.
 - Bid cards are orange in every phase. They used to take the color of the seat while the hand was played.
+
+## D23. The owner chooses the avatar of guests
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+With avatars now identifying every player ([D21](#d21-players-are-identified-by-their-avatar-and-name)), Ju asked for the owner to be able to change the avatar of players without an account. This replaces "Guests always get initials" in D21; the rest of it stands. So:
+
+- A guest still starts with the initials of their name. From the player's menu, the owner can give them a generated avatar, in the same styles and with the same picker a user has in their profile ([D18](#d18-users-edit-their-public-profile)), or go back to the initials.
+- The avatar is the guest's `photoURL`, kept in the match like their name, so it shows wherever a player is shown, to everyone, and only in that match.
+- Like a rename, it can change in any phase until the match is closed, while the guest is at the table.
+- The owner can't change a user player's photo: it comes from that person's profile. The security rules enforce both, and accept only a generated avatar or none for a guest, never a photo from an account.

@@ -5,6 +5,7 @@ import { buildHand, buildMatch, buildPlayer, buildPlayers } from '~/test/factori
 import {
   activePlayers,
   canBringBackPlayers,
+  canChooseAvatar,
   canEditStartingScore,
   canRemovePlayers,
   hasRoomForPlayer,
@@ -98,6 +99,16 @@ describe('hasRoomForPlayer', () => {
     );
 
     expect(hasRoomForPlayer(buildMatch({ players }))).toBe(true);
+  });
+});
+
+describe('canChooseAvatar', () => {
+  it('accepts a guest', () => {
+    expect(canChooseAvatar(buildPlayer({ kind: 'guest' }))).toBe(true);
+  });
+
+  it('refuses a user player, who has a profile of their own', () => {
+    expect(canChooseAvatar(buildPlayer({ kind: 'user' }))).toBe(false);
   });
 });
 

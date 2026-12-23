@@ -30,6 +30,7 @@ import {
 import {
   activePlayers,
   canBringBackPlayers,
+  canChooseAvatar,
   canEditStartingScore,
   canRemovePlayers,
   hasRoomForPlayer,
@@ -396,6 +397,44 @@ export async function renamePlayer(
     }
 
     transaction.update(matchRef(matchId), { [`players.${player.id}.name`]: name.trim() });
+  });
+}
+
+/**
+ * Thrown when the owner chooses the avatar of a user player, who shows the
+ * photo of their own profile.
+ */
+export class NotGuestError extends Error {
+  public constructor(message = 'Only the avatar of a guest can be chosen.') {
+    super(message);
+    this.name = 'NotGuestError';
+  }
+}
+
+/**
+ * Sets the avatar of a guest, or `null` for their initials
+ * (docs/decisions.md#d23-the-owner-chooses-the-avatar-of-guests), bound to the
+ * record the owner saw.
+ */
+export async function setGuestAvatar(
+  matchId: string,
+  player: MatchPlayer,
+  photoURL: null | string,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const current = sameRecord(await currentMatchIn(transaction, matchId), player);
+
+    if (!current) {
+      throw new StalePlayerError();
+    }
+
+    if (!canChooseAvatar(current)) {
+      throw new NotGuestError();
+    }
+
+    transaction.update(matchRef(matchId), {
+      [`players.${player.id}.photoURL`]: storedPhotoURL(photoURL),
+    });
   });
 }
 

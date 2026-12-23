@@ -1,7 +1,7 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { moveSeat } from '~/data/matches';
+import { moveSeat, setGuestAvatar } from '~/data/matches';
 import { MatchStatus } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
@@ -18,6 +18,7 @@ vi.mock('~/data/matches', () => ({
   removePlayer: vi.fn(),
   renamePlayer: vi.fn(),
   SeatMoveInProgressError: class extends Error {},
+  setGuestAvatar: vi.fn(() => Promise.resolve()),
   setStartingScore: vi.fn(),
 }));
 
@@ -74,5 +75,46 @@ describe('PlayersSection', () => {
       'aria-disabled',
       'true',
     );
+  });
+
+  describe("changing a guest's avatar", () => {
+    const openMenu = (name: string): void => {
+      fireEvent.click(screen.getByRole('button', { name: `Mais opções: ${name}` }));
+    };
+
+    it('saves the generated avatar the owner picks, then closes', async () => {
+      renderWithTheme(<PlayersSection view={view} />);
+      openMenu('Bia');
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Mudar avatar' }));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Avatar de Bia' });
+
+      expect(within(dialog).getByRole('radio', { name: 'Iniciais do nome' })).toBeChecked();
+      expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeDisabled();
+
+      fireEvent.click(within(dialog).getByRole('radio', { name: 'Avatar 2' }));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(setGuestAvatar).toHaveBeenCalledWith(
+        'match-1',
+        bia,
+        expect.stringMatching(/^https:\/\/api\.dicebear\.com\/10\.x\/thumbs\/svg\?seed=/),
+      );
+    });
+
+    it('is not offered for a player with an account', () => {
+      const duda = buildPlayer({ id: 'duda', kind: 'user', name: 'Duda', seat: 4 });
+
+      renderWithTheme(
+        <PlayersSection
+          view={{ ...view, match: { ...match, players: [...match.players, duda] } }}
+        />,
+      );
+      openMenu('Duda');
+
+      expect(screen.getByRole('menuitem', { name: 'Renomear' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: 'Mudar avatar' })).not.toBeInTheDocument();
+    });
   });
 });
