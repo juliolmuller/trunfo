@@ -261,3 +261,28 @@ Ju asked for easier data entry on a computer, mainly for the owner: typing the n
 - Text fields, open menus and dialogs, and combinations with Ctrl, Alt or Cmd keep their keys.
 - The hints show only on devices with a mouse or a touchpad, or once a key or the switch below was used, so phones stay as they were. While the keys are off, the button that opens their list shows everywhere, so they can be turned back on.
 - The keys can be turned off on each device, which [WCAG 2.1.4](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html) requires of single-character shortcuts.
+
+## D25. One letter for each less frequent action
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+Follows [D24](#d24-the-owner-runs-a-hand-from-the-keyboard), for what isn't part of running a hand:
+
+- One letter each, without Ctrl or Alt, which belong to the browser. The letters come from the words on the screen: `J`ogador, `C`onfigurações, `S`tatus, `E`ncerrar, `L`ink, `N`ovo jogo. `X` cancels the hand, since `C` was taken.
+- The letters show in the menus, at the right of each item, and work there while the menu is open.
+- `X` and `E` only open the confirmation, which starts with the focus on Cancelar, so a letter followed by Enter never discards anything.
+- Transferring ownership and removing a player have no letter: they are rare, and hard to undo.
+- Backspace corrects only what this device's owner recorded in the current phase, and opens a window instead of undoing: the match has no history of single values to go back to, and an undo could overwrite what a player submitted since.
+- The home page follows the same switch, which is on the match page.
+
+## D26. A match has a code to join it
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+The home page had a field to paste a match link. Ju pointed out that whoever has the link can open it in the browser, and asked for the original idea instead: a unique code of 6 characters per match, which opens it only while it is accepting players. So:
+
+- The code has capital letters and digits, without `0`, `O`, `1`, `I` and `L`, which are easily mistaken for each other when read across the table. Case, spaces and hyphens don't matter when typing it.
+- `matchCodes/{code}` holds the id of the match the code opens, and the match keeps its `code`. Both are written at once, and the security rules never let a code be replaced, so no two matches share one. A query on the matches was considered: it would need them to be listable, and nothing would keep codes unique.
+- The rules let a code be read only while its match is `PLAYERS_JOINING`, so the limit holds outside the app too, for the owner as well. The match itself stays public to whoever has its link, in any status.
+- A match keeps its code for good, so reopening it to players makes the same code work again.
+- A match created before this gets its code when its owner opens it while it is accepting players.

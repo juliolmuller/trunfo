@@ -200,6 +200,39 @@ test('a player joins by the link while the match is accepting players', async ({
   await expect(bruno.getByRole('button', { name: 'Entrar no jogo' })).toBeHidden();
 });
 
+test('a player opens a match by its code, only while it is accepting players', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Domingo');
+  const code = await page.getByLabel('Código do jogo').innerText();
+
+  expect(code).toMatch(/^[A-Z2-9]{6}$/);
+
+  const bruno = await newPerson(browser, baseURL);
+  const field = bruno.getByRole('textbox', { name: 'Entrar com o código do jogo' });
+
+  await signIn(bruno, 'Bruno');
+  await field.fill(code.toLowerCase());
+  await field.press('Enter');
+  await expect(bruno).toHaveURL(url);
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(bruno.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
+
+  // The match started: its code no longer opens it.
+  await bruno.goto('/');
+  await field.fill(code);
+  await field.press('Enter');
+  await expect(bruno.getByText('Esse jogo não está recebendo jogadores agora.')).toBeVisible();
+  await expect(bruno).toHaveURL(new URL('/', url).href);
+});
+
 test('a full hand: bids in turn, the bid sum rule, results and scores for everyone @desktop', async ({
   page,
   browser,
@@ -325,6 +358,18 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   ).toBeVisible();
   await expect(page.getByText('Vez de Caio', { exact: true })).toBeVisible();
 
+  // Backspace corrects the last bid: 10, then 9, then 10 again.
+  for (const bid of ['9', '10']) {
+    await page.keyboard.press('Backspace');
+    await expect(page.getByRole('dialog', { name: 'Palpite de Bia' })).toBeVisible();
+    await page.keyboard.type(bid);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(
+      total('Palpites', 'Bia').getByRole('img', { name: `Palpite de Bia: ${bid}` }),
+    ).toBeVisible();
+  }
+
   // Arrows, starting at zero.
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowUp');
@@ -353,10 +398,27 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await expect(scoreRow(page, 'Bia')).toContainText('+100');
   await expect(scoreRow(page, 'Caio')).toContainText('+20');
 
+  // The list has the keys of the table only while the table is on the screen.
+  await openTab(page, 'Mesa');
   await page.keyboard.press('Shift+?');
   await expect(page.getByRole('dialog', { name: 'Atalhos do teclado' })).toContainText(
     'Dar as cartas',
   );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  // Letters, right after the window closes: a new player, then the end.
+  await openTab(page, 'Mesa');
+  await page.keyboard.press('j');
+  await page.keyboard.type('Duda');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('list', { name: 'Jogadores na mesa' })).toContainText('Duda');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('e');
+  await expect(page.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Jogo encerrado').first()).toBeVisible();
 });
 
 test('a spectator without an account follows a match live', async ({ page, browser, baseURL }) => {

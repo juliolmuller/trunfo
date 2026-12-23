@@ -1967,6 +1967,117 @@ describe('matches', () => {
   });
 });
 
+describe('match codes', () => {
+  const CODE = 'K7M2QX';
+
+  /**
+   * Creates a match `id` with a code, as the app does, in one write.
+   */
+  function createWithCode(id: string, code = CODE, owner = OWNER, codeMatchId = id) {
+    const store = db(owner);
+    const batch = writeBatch(store);
+
+    batch.set(doc(store, `matches/${id}`), { ...newMatch(owner), code });
+    batch.set(doc(store, `matchCodes/${code}`), { matchId: codeMatchId });
+
+    return batch.commit();
+  }
+
+  function assignCode(userId: string, code = CODE) {
+    const store = db(userId);
+    const batch = writeBatch(store);
+
+    batch.update(doc(store, 'matches/m1'), { code });
+    batch.set(doc(store, `matchCodes/${code}`), { matchId: 'm1' });
+
+    return batch.commit();
+  }
+
+  describe('taking a code', () => {
+    it('lets the owner create a match with its code', async () => {
+      await assertSucceeds(createWithCode('new'));
+    });
+
+    it('refuses a code another match has', async () => {
+      await assertSucceeds(createWithCode('first'));
+      await assertFails(createWithCode('second'));
+      await assertFails(createWithCode('second', CODE, ALICE));
+    });
+
+    it.each(['K7M2Q', 'K7M2QXA', 'k7m2qx', 'K7M2Q0', 'K7M2QO', 'K7M2Q1', 'K7M2QI', 'K7M2QL'])(
+      'refuses the malformed code %s',
+      async (code) => {
+        await assertFails(createWithCode('new', code));
+      },
+    );
+
+    it('refuses a match whose code has no record, or one of another match', async () => {
+      await assertFails(setDoc(doc(db(OWNER), 'matches/new'), { ...newMatch(), code: CODE }));
+      await assertFails(createWithCode('new', CODE, OWNER, 'other'));
+    });
+
+    it('refuses a code record the match does not carry', async () => {
+      await seed('players joining');
+      await assertFails(setDoc(doc(db(OWNER), `matchCodes/${CODE}`), { matchId: 'm1' }));
+    });
+
+    it('lets only the owner give a code to a match without one', async () => {
+      await seed('players joining');
+      await assertFails(assignCode(ALICE));
+      await assertSucceeds(assignCode(OWNER));
+    });
+
+    it('never changes the code of a match', async () => {
+      await seed('players joining');
+      await assertSucceeds(assignCode(OWNER));
+      await assertFails(assignCode(OWNER, 'ABCDEF'));
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { code: null }));
+      await assertFails(updateDoc(doc(db(OWNER), `matchCodes/${CODE}`), { matchId: 'other' }));
+      await assertFails(deleteDoc(doc(db(OWNER), `matchCodes/${CODE}`)));
+    });
+
+    it('lets the owner go on running a match that has a code', async () => {
+      await assertSucceeds(createWithCode('new'));
+      await assertSucceeds(updateDoc(doc(db(OWNER), 'matches/new'), { name: 'Ceia' }));
+    });
+  });
+
+  describe('opening a match', () => {
+    beforeEach(async () => {
+      await seed('players joining');
+      await assertSucceeds(assignCode(OWNER));
+    });
+
+    it('lets anyone read the code while players are joining', async () => {
+      await assertSucceeds(getDoc(doc(db(BOB), `matchCodes/${CODE}`)));
+      await assertSucceeds(getDoc(doc(db(), `matchCodes/${CODE}`)));
+    });
+
+    it.each(['awaiting', 'bidding', 'playing', 'scoring', 'closed'])(
+      'refuses it while the match is %s',
+      async (status) => {
+        await updateMatch({ status });
+        await assertFails(getDoc(doc(db(BOB), `matchCodes/${CODE}`)));
+        await assertFails(getDoc(doc(db(OWNER), `matchCodes/${CODE}`)));
+      },
+    );
+
+    it('opens it again once the owner reopens the match to players', async () => {
+      await updateMatch({ status: 'awaiting' });
+      await updateMatch({ status: 'players joining' });
+      await assertSucceeds(getDoc(doc(db(BOB), `matchCodes/${CODE}`)));
+    });
+
+    it('lets anyone find out that no match has a code', async () => {
+      await assertSucceeds(getDoc(doc(db(BOB), 'matchCodes/ABCDEF')));
+    });
+
+    it('does not let anyone list the codes', async () => {
+      await assertFails(getDocs(collection(db(OWNER), 'matchCodes')));
+    });
+  });
+});
+
 describe('hands', () => {
   describe('owner', () => {
     it('lets the owner deal a new hand and start bidding in one batch', async () => {

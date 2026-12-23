@@ -12,17 +12,17 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 
 ## Access
 
-| Who                                         | Can                                                                                        |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Anyone with the match URL, signed in or not | View the scoreboard, the hand history and the match events (read-only).                    |
-| Any signed-in user                          | Create a match, and join a match while it is accepting players.                            |
+| Who                                         | Can                                                                                                                                                                        |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Anyone with the match URL, signed in or not | View the scoreboard, the hand history and the match events (read-only).                                                                                                    |
+| Any signed-in user                          | Create a match, and join a match while it is accepting players.                                                                                                            |
 | Any signed-in user, on their own account    | Set the name and photo they show in matches ([D18](./decisions.md#d18-users-edit-their-public-profile), [D19](./decisions.md#d19-the-owner-drags-players-to-other-seats)). |
-| A user player in the match                  | Place their own bid when it is their turn, and report their own tricks won during scoring. |
-| The match owner                             | Everything listed under [Owner permissions](#owner-permissions).                           |
+| A user player in the match                  | Place their own bid when it is their turn, and report their own tricks won during scoring.                                                                                 |
+| The match owner                             | Everything listed under [Owner permissions](#owner-permissions).                                                                                                           |
 
 The scoreboard is public so that anyone at the table can audit the match, even without an account.
 
-A match is reached only by its link. The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`, or in `offeredTo` for a pending offer.
+A match is reached by its link, at any time, or by its code, while it is accepting players ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)). The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`, or in `offeredTo` for a pending offer.
 
 The list leaves out closed matches by default. A switch beside its title shows them, and the choice is kept on the device. A closed match offered to the user always shows, since it awaits an answer.
 
@@ -98,13 +98,14 @@ The owner can set any status by hand. The rules below say what the app checks wh
 
 ### Joining
 
+- Each match has a unique code of 6 characters, shown on its page while it is `PLAYERS_JOINING`. Typing it on the home page opens the match, signed in or not. In any other status the code opens nothing, and the app says the match is not accepting players; it works again if the owner reopens the match to players. The security rules enforce this ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)).
 - Users can join a match by themselves only while it is `PLAYERS_JOINING`.
 - At most 20 players can be at the table; players who left don't count. Joining, adding a player or bringing one back is refused while 20 are at the table, and the security rules enforce this.
 - The owner can add `guest` players in any status before `CLOSED`. A `user` player always joins by themselves, so no one is put in a match without agreeing ([D14](./decisions.md#d14-users-join-matches-by-themselves)). A player added or joining after the first hand is a late joiner. They start with `0` points, and the owner can then set the starting score the players agreed on ([D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).
 - Between hands, the owner can move the match back to `PLAYERS_JOINING` to change the players: users can join by themselves again, and the owner can add, bring back and reorder players. When the players are set, the owner resumes the match, which goes back to `AWAITING`.
 - Only the owner removes a player, and only between hands, never while a hand is dealt. A removed player becomes inactive: they don't count toward the 20 at the table or the cards per hand. Once a hand was closed, their record stays, even for a player who joined later and never played; before that, it is deleted. They come back only while the match is `PLAYERS_JOINING` and no hand is dealt: the owner brings any of them back, and a removed user can also come back on their own with the Join button, keeping their seat and starting score. The security rules enforce both ([D13](./decisions.md#d13-answers-to-open-questions)).
 - A player keeps who they are once added: only their name and seat change, and a late joiner's starting score, so their `kind`, `userId`, `joinedAt` and `lateJoiner` never do, and neither does anyone else's starting score. The owner edits only the players at the table (their name, seat and, for a late joiner, starting score), at most two of them in one write, as a rename or a swap of two seats does, or the seats alone of any of them, as moving a player to another seat does; a player who left is renamed, or has their starting score set, after coming back. A `user` player changes only their own record's name and photo, from their profile. The security rules enforce this ([D14](./decisions.md#d14-users-join-matches-by-themselves), [D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score), [D18](./decisions.md#d18-users-edit-their-public-profile)).
-- Hands already played keep their records. Each hand lists only the players dealt into it: a player who joined later is not in earlier hands, and a player removed later stays listed in the hands they played, marked as having left. The match scoreboard lists the players at the table; players who left show there, dimmed, only with the *incluir inativos* switch on, a choice kept on each device ([D13](./decisions.md#d13-answers-to-open-questions)).
+- Hands already played keep their records. Each hand lists only the players dealt into it: a player who joined later is not in earlier hands, and a player removed later stays listed in the hands they played, marked as having left. The match scoreboard lists the players at the table; players who left show there, dimmed, only with the _incluir inativos_ switch on, a choice kept on each device ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Starting a hand
 
@@ -151,6 +152,8 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 - Two digits typed one after the other make one number when it exists in the hand: `1` `0` is 10 with 10 cards or more, and 0 with fewer.
 - Enter also runs the main action of the phase: start the match, deal, start playing, collect the results and close the hand.
 - A number typed for a player who submits it themselves meanwhile is dropped, never recorded for the next player.
+- With no number selected, Backspace opens the last bid or result the owner recorded in the phase, for correction. It needs Enter to save, like any other.
+- Letters open the less frequent actions: `J` adds a player, `C` opens the settings, `S` changes the status, `X` cancels the hand, `E` closes the match, `L` shares the link and, on the home page, `N` starts a match. Each works only for whoever can do it, when they can. `X` and `E` ask first.
 - `?` lists the keys that work at the moment. The same list has a switch, kept on each device, that limits the keys to the control in focus.
 
 ### History
