@@ -235,3 +235,14 @@ Ju asked for the _Mesa_, _Placar_ and _Histórico_ tabs to sit at the bottom of 
 - They stay tabs for assistive technology: only their place and look changed.
 - Opening a tab starts its section at the top of the page, since the bar can be reached from anywhere down the page.
 - The end of the page and the messages at the bottom of the screen always stay clear of the bar.
+
+## D23. The owner chooses the avatar of guests
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+With avatars now identifying every player ([D21](#d21-players-are-identified-by-their-avatar-and-name)), Ju asked for the owner to be able to change the avatar of players without an account. This replaces "Guests always get initials" in D21; the rest of it stands. So:
+
+- A guest still starts with the initials of their name. From the player's menu, the owner can give them a generated avatar, in the same styles and with the same picker a user has in their profile ([D18](#d18-users-edit-their-public-profile)), or go back to the initials.
+- The avatar is the guest's `photoURL`, kept in the match like their name, so it shows wherever a player is shown, to everyone, and only in that match.
+- Like a rename, it can change in any phase until the match is closed, while the guest is at the table.
+- The owner can't change a user player's photo: it comes from that person's profile. The security rules enforce both, and accept only a generated avatar or none for a guest, never a photo from an account.

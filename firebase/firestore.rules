@@ -50,7 +50,11 @@ service cloud.firestore {
       return url == null
         || (url is string && url.size() <= 2048
           && (url.matches('https://[a-z0-9-]+[.]googleusercontent[.]com/.+')
-            || url.matches('https://api[.]dicebear[.]com/10[.]x/(thumbs|lorelei|notionists|open-peeps|pixel-art|shapes)/svg[?]seed=[A-Za-z0-9]{1,32}')));
+            || isGeneratedAvatar(url)));
+    }
+
+    function isGeneratedAvatar(url) {
+      return url.matches('https://api[.]dicebear[.]com/10[.]x/(thumbs|lorelei|notionists|open-peeps|pixel-art|shapes)/svg[?]seed=[A-Za-z0-9]{1,32}');
     }
 
     // A user's public profile (D18): the name and photo they show in matches.
@@ -478,7 +482,8 @@ service cloud.firestore {
       }
 
       // A player record keeps who it is once added: only its `name` and `seat`
-      // change, and a late joiner's `startingScore` (D16), so `kind`, `userId`,
+      // change, a late joiner's `startingScore` (D16) and a guest's `photoURL`
+      // (D23), so `kind`, `userId`,
       // `joinedAt` and `lateJoiner` never do (D14). The rules can't loop over the map, so the
       // owner edits only the records of players at the table, at most 20
       // (`activePlayerIds`), and at most two at once (changesAtMostTwoPlayers,
@@ -520,10 +525,18 @@ service cloud.firestore {
         let changed = after.diff(before).affectedKeys();
         return changed.hasOnly(['name', 'seat'])
           ? (before.seat == after.seat || seatsAllowed)
-          : (before.get('lateJoiner', false) == true
-            && changed.hasOnly(['name', 'seat', 'startingScore'])
-            && after.startingScore is int
-            && (before.seat == after.seat || seatsAllowed));
+          : changed.hasOnly(['photoURL'])
+            ? (before.kind == 'guest' && validGuestAvatar(after.get('photoURL', null)))
+            : (before.get('lateJoiner', false) == true
+              && changed.hasOnly(['name', 'seat', 'startingScore'])
+              && after.startingScore is int
+              && (before.seat == after.seat || seatsAllowed));
+      }
+
+      // The owner picks a guest's avatar among the generated ones, or none, for
+      // their initials (D23). A user player's photo comes from their profile.
+      function validGuestAvatar(url) {
+        return url == null || (url is string && isGeneratedAvatar(url));
       }
 
       // The owner moves a player to another seat (D19). Dragging a player

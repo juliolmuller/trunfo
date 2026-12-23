@@ -22,6 +22,7 @@ import {
   joinMatch,
   MatchFullError,
   moveSeat,
+  NotGuestError,
   NotLateJoinerError,
   OfferGoneError,
   offerOwnership,
@@ -33,6 +34,7 @@ import {
   reportTricks,
   saveSeats,
   SeatMoveInProgressError,
+  setGuestAvatar,
   setStartingScore,
   setStatus,
   SettingsLockedError,
@@ -657,6 +659,42 @@ describe('player operations', () => {
 
       await expect(renamePlayer('match-1', stale, 'Ana')).rejects.toThrow(StalePlayerError);
       expect(storedMatch().players.p1.name).toBe('Player 1');
+    });
+  });
+
+  describe('setGuestAvatar', () => {
+    const avatar = 'https://api.dicebear.com/10.x/thumbs/svg?seed=abc';
+
+    it("sets the guest's avatar", async () => {
+      await setGuestAvatar('match-1', buildPlayer({ id: 'p1', seat: 1 }), avatar);
+
+      expect(storedMatch().players.p1.photoURL).toBe(avatar);
+    });
+
+    it('goes back to the initials with no avatar', async () => {
+      await setGuestAvatar('match-1', buildPlayer({ id: 'p1', seat: 1 }), avatar);
+      await setGuestAvatar('match-1', buildPlayer({ id: 'p1', seat: 1 }), null);
+
+      expect(storedMatch().players.p1.photoURL).toBeNull();
+    });
+
+    it('refuses a user player', async () => {
+      const stored = storedMatch();
+
+      store.set('matches/match-1', {
+        ...stored,
+        players: { ...stored.players, p1: { ...stored.players.p1, kind: 'user', userId: 'p1' } },
+      });
+
+      await expect(
+        setGuestAvatar('match-1', buildPlayer({ id: 'p1', seat: 1 }), avatar),
+      ).rejects.toThrow(NotGuestError);
+    });
+
+    it('refuses a record that was replaced since the owner saw it', async () => {
+      const stale = buildPlayer({ id: 'p1', seat: 1, joinedAt: new Date(0) });
+
+      await expect(setGuestAvatar('match-1', stale, avatar)).rejects.toThrow(StalePlayerError);
     });
   });
 

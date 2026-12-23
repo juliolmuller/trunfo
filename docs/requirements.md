@@ -40,6 +40,7 @@ The owner can:
 - change the match settings, until the first hand is dealt (canceling that hand unlocks them again); after that, only the name ([D13](./decisions.md#d13-answers-to-open-questions));
 - change the match status, while the match is not closed;
 - add, edit and remove players;
+- choose the avatar of a `guest` player ([D23](./decisions.md#d23-the-owner-chooses-the-avatar-of-guests));
 - set the players' order at the table;
 - set the number of cards (`cardsPerHand`) of each hand, starting from the app's suggestion ([rules](./rules.md#cards-per-hand));
 - set the player who opens the bidding (`leadPlayer`) of each hand;
@@ -63,7 +64,7 @@ A player in a match (`MatchPlayer`) is one of two kinds (`kind`):
 
 The owner can record values for any player, of either kind.
 
-A `user` player shows the name and photo of their profile when they join. The photo is their account's, none, or a generated avatar. Anyone without a photo, every `guest` included, is shown by an avatar with the initials of their name ([D21](./decisions.md#d21-players-are-identified-by-their-avatar-and-name)). Changing the profile also changes their record in the matches they are in that are not closed; closed matches keep the name and photo they were played with ([D18](./decisions.md#d18-users-edit-their-public-profile)).
+A `user` player shows the name and photo of their profile when they join. The photo is their account's, none, or a generated avatar. A `guest` starts without one, and the owner can choose a generated avatar for them in that match ([D23](./decisions.md#d23-the-owner-chooses-the-avatar-of-guests)). Anyone without a photo is shown by an avatar with the initials of their name ([D21](./decisions.md#d21-players-are-identified-by-their-avatar-and-name)). Changing the profile also changes their record in the matches they are in that are not closed; closed matches keep the name and photo they were played with ([D18](./decisions.md#d18-users-edit-their-public-profile)).
 
 ## Match status
 
