@@ -4,9 +4,10 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { NumberPicker } from '../../../components/NumberPicker';
+import { useAction } from '../../../components/useAction';
 import { t } from '../../../i18n/t';
 import { useEnterHint } from '../../../keyboard/KeyCap';
 import { NumberKeysHint, TypedNumber } from '../../../keyboard/NumberKeysHint';
@@ -17,27 +18,37 @@ export interface RecordDialogProps {
   initial: null | number;
   max: number;
   onClose: () => void;
-  onSave: (value: number) => void;
-  pending: boolean;
+  onSave: (value: number) => Promise<void>;
   title: string;
 }
 
 /**
- * The owner records a bid or a result on behalf of a player.
+ * The owner records a bid or a result on behalf of a player. Closes once saved,
+ * unless it was closed before that.
  */
 export function RecordDialog({
   title,
   max,
   initial,
   allowed,
-  pending,
   onSave,
   onClose,
 }: RecordDialogProps): ReactNode {
   const [value, setValue] = useState<null | number>(initial);
+  const { pending, run } = useAction();
+  const openRef = useRef(true);
+
+  useEffect(() => {
+    openRef.current = true;
+
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
+
   const save = (): void => {
     if (value !== null && !pending) {
-      onSave(value);
+      run(() => onSave(value)).then((ok) => ok && openRef.current && onClose());
     }
   };
   const keys = useNumberKeys({

@@ -161,6 +161,11 @@ export function useNumberKeys({
       return true;
     }
 
+    // With nothing to erase, Backspace is left to whoever else wants it.
+    if (key === 'Backspace' && draft.typed === '' && value === null) {
+      return false;
+    }
+
     const now = Date.now();
 
     if (digit) {

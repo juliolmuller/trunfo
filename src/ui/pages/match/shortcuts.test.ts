@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import { MAX_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
-import { buildHand, buildMatch } from '~/test/factories';
+import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 
 import { shortcutsFor } from './shortcuts';
 import { type MatchView } from './types';
@@ -42,19 +43,40 @@ describe('shortcutsFor', () => {
     expect(shown).not.toContain('keyboard.does.bid');
   });
 
+  it('lists canceling the hand only while there is one', () => {
+    const between = { ...buildView(MatchStatus.AWAITING, true), currentHand: null };
+
+    expect(texts(buildView(MatchStatus.PLAYING, true))).toContain('owner.cancelHand');
+    expect(texts(between)).not.toContain('owner.cancelHand');
+  });
+
+  it('lists adding a player only while there is room', () => {
+    const view = buildView(MatchStatus.AWAITING, true);
+    const players = Array.from({ length: MAX_PLAYERS }, (_, seat) =>
+      buildPlayer({ id: `p${seat}`, seat }),
+    );
+
+    expect(texts(view)).toContain('keyboard.does.addPlayer');
+    expect(texts({ ...view, match: { ...view.match, players } })).not.toContain(
+      'keyboard.does.addPlayer',
+    );
+  });
+
   it('lists only the general keys for who is just watching', () => {
     expect(texts(buildView(MatchStatus.BIDDING, false, { playerTurn: 'p1' }))).toEqual([
+      'keyboard.does.share',
       'keyboard.does.close',
       'keyboard.does.help',
     ]);
   });
 
   it('lists only Enter to deal, since the cards are chosen in the dialog', () => {
-    expect(texts(buildView(MatchStatus.AWAITING, true))).toEqual([
-      'awaiting.deal',
-      'keyboard.does.close',
-      'keyboard.does.help',
-    ]);
+    const shown = texts(buildView(MatchStatus.AWAITING, true));
+
+    expect(shown[0]).toBe('awaiting.deal');
+    expect(shown).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/keyboard\.does\.(?:cards|step|erase)/)]),
+    );
   });
 
   it.each([

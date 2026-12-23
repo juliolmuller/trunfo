@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { moveSeat, setGuestAvatar } from '~/data/matches';
@@ -6,6 +7,7 @@ import { MatchStatus } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
+import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { PlayersSection } from './PlayersSection';
 import { type MatchView } from './types';
 
@@ -130,5 +132,33 @@ describe('PlayersSection', () => {
     fireEvent.click(button);
 
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
+  });
+
+  describe('adding a player with J', () => {
+    const show = (): void => {
+      Element.prototype.scrollIntoView = vi.fn();
+      renderWithTheme(
+        <KeyboardProvider>
+          <PlayersSection view={view} collapsible />
+        </KeyboardProvider>,
+      );
+    };
+
+    it('unfolds the section and goes to the name, without typing the letter', async () => {
+      show();
+      await userEvent.keyboard('j');
+
+      const field = screen.getByRole('textbox', { name: 'Nome do jogador' });
+
+      expect(field).toHaveFocus();
+      expect(field).toHaveValue('');
+    });
+
+    it('leaves the field with Escape', async () => {
+      show();
+      await userEvent.keyboard('jJoana{Escape}');
+
+      expect(screen.getByRole('textbox', { name: 'Nome do jogador' })).not.toHaveFocus();
+    });
   });
 });

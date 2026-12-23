@@ -1,6 +1,6 @@
 import { bidsProblem } from '~/domain/bidding';
 import { canPlaceOwnBid, canReportOwnTricks } from '~/domain/permissions';
-import { activePlayers } from '~/domain/players';
+import { activePlayers, hasRoomForPlayer } from '~/domain/players';
 import { nextToReport, scoringProblem } from '~/domain/reporting';
 import { MIN_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
@@ -70,6 +70,50 @@ function phaseActionOf(view: MatchView, reordering: boolean): MessageKey | null 
 }
 
 /**
+ * Backspace erases what is being entered. For the owner it also reaches the
+ * last bid or result they recorded.
+ */
+function backspaceOf(view: MatchView, entry: Entry): Shortcut[] {
+  const { status } = view.match;
+  const corrects =
+    view.canManage && (status === MatchStatus.BIDDING || status === MatchStatus.SCORING);
+  const keys = ['Backspace'];
+
+  if (entry) {
+    return [
+      {
+        does: corrects ? 'keyboard.does.eraseOrCorrect' : 'keyboard.does.erase',
+        keys,
+      },
+    ];
+  }
+
+  return corrects ? [{ does: 'keyboard.does.correct', keys }] : [];
+}
+
+/**
+ * The letters. Most also show beside the menu item or button they run.
+ */
+function lettersOf(view: MatchView): Shortcut[] {
+  const share: Shortcut = { does: 'keyboard.does.share', keys: ['L'] };
+
+  if (!view.canManage) {
+    return [share];
+  }
+
+  return [
+    ...(hasRoomForPlayer(view.match)
+      ? [{ does: 'keyboard.does.addPlayer', keys: ['J'] } satisfies Shortcut]
+      : []),
+    { does: 'owner.editSettings', keys: ['C'] },
+    { does: 'owner.changeStatus', keys: ['S'] },
+    share,
+    ...(view.currentHand ? [{ does: 'owner.cancelHand', keys: ['X'] } satisfies Shortcut] : []),
+    { does: 'owner.close', keys: ['E'] },
+  ];
+}
+
+/**
  * The keys that do something for this person right now. `reordering` tells the
  * table order is still being saved, which holds the deal.
  */
@@ -87,9 +131,10 @@ export function shortcutsFor(
       ? ([
           { does: 'keyboard.does.step', keys: ['←', '→', '↑', '↓'] },
           { does: 'keyboard.does.ends', keys: ['Home', 'End'] },
-          { does: 'keyboard.does.erase', keys: ['Backspace'] },
         ] satisfies Shortcut[])
       : []),
+    ...backspaceOf(view, entry),
+    ...lettersOf(view),
     { does: 'keyboard.does.close', keys: ['Esc'] },
     { does: 'keyboard.does.help', keys: ['?'] },
   ];

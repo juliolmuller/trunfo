@@ -1,10 +1,10 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { act, fireEvent, render, type RenderResult, screen } from '@testing-library/react';
+import { act, fireEvent, render, type RenderResult, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { placeBid, reportTricks, startHand, startPlaying } from '~/data/matches';
+import { cancelHand, placeBid, reportTricks, startHand, startPlaying } from '~/data/matches';
 import { type Hand, MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch } from '~/test/factories';
 import { FeedbackProvider } from '~/ui/components/Feedback';
@@ -17,6 +17,7 @@ import { PhasePanel } from './PhasePanel';
 vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
 vi.mock('~/data/matches', async (original) => ({
   ...(await original<typeof import('~/data/matches')>()),
+  cancelHand: vi.fn(() => Promise.resolve()),
   placeBid: vi.fn(() => Promise.resolve()),
   reportTricks: vi.fn(() => Promise.resolve()),
   startHand: vi.fn(() => Promise.resolve()),
@@ -254,6 +255,76 @@ describe('running a hand from the keyboard', () => {
       expect(screen.getByText('Player 1 já registrou. Agora é Player 2.')).toBeInTheDocument();
       expect(checked()).toBeNull();
       expect(reportTricks).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('correcting the last value with Backspace', () => {
+    it('opens the last bid the owner recorded and saves the new number', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([3], 'p2')));
+      await user.keyboard('{Backspace}');
+
+      expect(screen.getByRole('dialog', { name: 'Palpite de Player 1' })).toBeInTheDocument();
+
+      await user.keyboard('5{Enter}');
+
+      expect(placeBid).toHaveBeenLastCalledWith('match-1', 'hand-0', 'p1', 5);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
+
+    it('erases the number being typed before reaching the last bid', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([3], 'p2')));
+      await user.keyboard('4{Backspace}');
+
+      expect(checked()).toBeNull();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('still works once every bid is placed', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([1, 1], 'p3'));
+
+      await user.keyboard('2{Enter}');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([1, 1, 2], null)));
+      await user.keyboard('{Backspace}');
+
+      expect(screen.getByRole('dialog', { name: 'Palpite de Player 3' })).toBeInTheDocument();
+    });
+
+    it('opens the last result while scoring', async () => {
+      const view = show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+
+      await user.keyboard('2{Enter}');
+      view.rerender(screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [2] })));
+      await user.keyboard('{Backspace}');
+
+      expect(
+        screen.getByRole('dialog', { name: 'Rodadas feitas por Player 1' }),
+      ).toBeInTheDocument();
+    });
+
+    it('does nothing when the owner recorded no bid', async () => {
+      show(MatchStatus.BIDDING, bidding([3], 'p2'));
+      await user.keyboard('{Backspace}');
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('canceling the hand with X', () => {
+    it('asks first, with the focus on the way out', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      await user.keyboard('x');
+
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+
+      await user.keyboard('{Enter}');
+
+      expect(cancelHand).not.toHaveBeenCalled();
     });
   });
 
