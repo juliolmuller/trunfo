@@ -31,8 +31,9 @@ describe('OwnerMenu', () => {
 
     const button = screen.getByRole('button', { name: 'Ações do dono do jogo' });
 
-    // jsdom has no layout: the button gets a place, and the menu a width.
+    // jsdom has no layout: the button gets a place, and the menu a size.
     vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 100, 40, 40));
     fireEvent.click(button);
 
