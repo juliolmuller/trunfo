@@ -120,7 +120,7 @@ test('a tap while the page still moves reaches the new page', async ({ page }) =
       ),
   );
 
-  const input = page.getByRole('textbox', { name: 'Abrir um jogo pelo link' });
+  const input = page.getByRole('textbox', { name: 'Entrar com o código do jogo' });
   const box = (await input.boundingBox())!;
   const point = { x: box.x + 30, y: box.y + box.height / 2 };
 

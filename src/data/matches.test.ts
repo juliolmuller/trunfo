@@ -1,7 +1,9 @@
+import { FirebaseError } from 'firebase/app';
 import type * as firestore from 'firebase/firestore';
 import { type DocumentData } from 'firebase/firestore';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { isMatchCode } from '~/domain/matchCode';
 import { defaultSettings } from '~/domain/settings';
 import { type MatchPlayer, MatchStatus, type OwnershipOffer } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
@@ -9,6 +11,7 @@ import { buildMatch, buildPlayer } from '~/test/factories';
 import {
   acceptOwnershipOffer,
   addGuest,
+  assignMatchCode,
   cancelHand,
   cancelOwnershipOffer,
   closeHand,
@@ -16,6 +19,7 @@ import {
   createMatch,
   declineOwnershipOffer,
   entryEdits,
+  findMatchByCode,
   givePlayerTurn,
   HandInProgressError,
   InvalidRecordError,
@@ -73,10 +77,18 @@ function seen(id: string, userId = 'u2', madeAt: Date | null = OFFERED_AT): Owne
   return { id, madeAt, userId, name: 'Bia' };
 }
 
+const DENIED = new FirebaseError('permission-denied', 'Refused by the rules.');
+const OFFLINE = new FirebaseError('unavailable', 'Offline.');
+
 const DELETE = { sentinel: 'delete' };
 const NOW = { sentinel: 'serverTimestamp' };
 
 let nextId = 0;
+
+/**
+ * Errors the next transactions fail with, one each, before writing anything.
+ */
+const failures: Error[] = [];
 
 vi.mock('./firebase', () => ({ auth: { currentUser: { uid: 'owner-uid' } }, db: {} }));
 
@@ -114,6 +126,13 @@ vi.mock('firebase/firestore', async (importOriginal) => {
 
       return Promise.resolve({ empty: docs.length === 0, docs });
     },
+    getDocFromServer: (ref: { path: string }) => {
+      const failure = failures.shift();
+
+      return failure
+        ? Promise.reject(failure)
+        : Promise.resolve({ exists: () => store.has(ref.path), data: () => store.get(ref.path) });
+    },
     deleteField: () => DELETE,
     serverTimestamp: () => NOW,
     increment: (by: number) => ({ sentinel: 'increment', by }),
@@ -124,6 +143,12 @@ vi.mock('firebase/firestore', async (importOriginal) => {
       run: (transaction: unknown) => Promise<unknown>,
     ): Promise<unknown> => {
       const writes: Array<[string, DocumentData | null, 'delete' | 'set' | 'update']> = [];
+      const failure = failures.shift();
+
+      if (failure) {
+        throw failure;
+      }
+
       const result = await run({
         get: (ref: { id: string; path: string }) =>
           Promise.resolve({
@@ -342,6 +367,74 @@ describe('player operations', () => {
       const id = await createMatch(owner, newMatch);
 
       expect(store.get(`matches/${id}`)?.players.u9).toMatchObject({ name: 'Ana', photoURL: null });
+    });
+
+    it('gives the match a code that leads back to it', async () => {
+      const id = await createMatch(owner, newMatch);
+      const code = store.get(`matches/${id}`)?.code;
+
+      expect(isMatchCode(code)).toBe(true);
+      expect(store.get(`matchCodes/${code}`)).toEqual({ matchId: id });
+    });
+
+    it('tries another code when the first is refused', async () => {
+      failures.push(DENIED);
+
+      const id = await createMatch(owner, newMatch);
+
+      expect(store.has(`matches/${id}`)).toBe(true);
+    });
+
+    it('gives up when every code is refused', async () => {
+      failures.push(DENIED, DENIED, DENIED);
+
+      await expect(createMatch(owner, newMatch)).rejects.toBe(DENIED);
+    });
+
+    it('does not try again after another failure', async () => {
+      failures.push(OFFLINE);
+
+      await expect(createMatch(owner, newMatch)).rejects.toBe(OFFLINE);
+    });
+  });
+
+  describe('assignMatchCode', () => {
+    it('gives a code to a match without one', async () => {
+      await assignMatchCode('match-1');
+
+      expect(store.get(`matchCodes/${storedMatch().code}`)).toEqual({ matchId: 'match-1' });
+    });
+
+    it('keeps the code a match already has', async () => {
+      store.set('matches/match-1', { ...storedMatch(), code: 'K7M2QX' });
+
+      await assignMatchCode('match-1');
+
+      expect(storedMatch().code).toBe('K7M2QX');
+    });
+  });
+
+  describe('findMatchByCode', () => {
+    it('finds the match the code opens', async () => {
+      store.set('matchCodes/K7M2QX', { matchId: 'match-1' });
+
+      expect(await findMatchByCode('K7M2QX')).toEqual({ status: 'found', matchId: 'match-1' });
+    });
+
+    it('says when no match has the code', async () => {
+      expect(await findMatchByCode('K7M2QX')).toEqual({ status: 'notFound' });
+    });
+
+    it('says the match is not accepting players when the read is refused', async () => {
+      failures.push(DENIED);
+
+      expect(await findMatchByCode('K7M2QX')).toEqual({ status: 'notJoining' });
+    });
+
+    it('passes on any other failure', async () => {
+      failures.push(OFFLINE);
+
+      await expect(findMatchByCode('K7M2QX')).rejects.toBe(OFFLINE);
     });
   });
 
