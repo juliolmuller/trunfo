@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { moveSeat, setGuestAvatar } from '~/data/matches';
+import { moveSeat, renamePlayer, setGuestAvatar } from '~/data/matches';
 import { MatchStatus } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
@@ -18,7 +18,7 @@ vi.mock('~/data/matches', () => ({
   PlayersNotJoiningError: class extends Error {},
   rejoinPlayer: vi.fn(),
   removePlayer: vi.fn(),
-  renamePlayer: vi.fn(),
+  renamePlayer: vi.fn(() => Promise.resolve()),
   SeatMoveInProgressError: class extends Error {},
   setGuestAvatar: vi.fn(() => Promise.resolve()),
   setStartingScore: vi.fn(),
@@ -132,6 +132,19 @@ describe('PlayersSection', () => {
     fireEvent.click(button);
 
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
+  });
+
+  it('saves a new name with Enter', async () => {
+    renderWithTheme(<PlayersSection view={view} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Mais opções: Bia' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Renomear' }));
+
+    const field = within(screen.getByRole('dialog')).getByRole('textbox');
+
+    await userEvent.clear(field);
+    await userEvent.type(field, 'Beatriz{Enter}');
+
+    expect(renamePlayer).toHaveBeenCalledExactlyOnceWith('match-1', bia, 'Beatriz');
   });
 
   describe('adding a player with J', () => {

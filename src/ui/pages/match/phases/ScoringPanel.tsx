@@ -10,12 +10,18 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { closeHand, reportTricks } from '~/data/matches';
 import { biddingOrder } from '~/domain/bidding';
 import { canReportOwnTricks } from '~/domain/permissions';
-import { nextToReport, scoringProblem, tricksWonSum } from '~/domain/reporting';
+import {
+  hasReported,
+  nextToReport,
+  scoringProblem,
+  stepToReport,
+  tricksWonSum,
+} from '~/domain/reporting';
 import { entryScore, isBidHit } from '~/domain/scoring';
 import { type Hand, type MatchPlayer } from '~/domain/types';
 
@@ -27,6 +33,7 @@ import { useAction } from '../../../components/useAction';
 import { useDialog } from '../../../components/useDialog';
 import { t } from '../../../i18n/t';
 import { EnterButton } from '../../../keyboard/EnterButton';
+import { useKeyTarget } from '../../../keyboard/KeyboardProvider';
 import { type MatchView } from '../types';
 import { type EntryHandover, useEntryHandover } from './entryHandover';
 import { HandHeader } from './HandHeader';
@@ -145,6 +152,7 @@ function ResultRow({
 
   return (
     <ListItem
+      data-collecting={collecting || undefined}
       disableGutters
       divider
       sx={{
@@ -285,14 +293,42 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   const problem = scoringProblem(hand);
   const sum = tricksWonSum(hand);
   const canReport = canReportOwnTricks(view.match, hand, view.user?.id);
-  // The owner collects the results one at a time, in table order from the lead
-  // player, right in that player's row.
-  const collectingId = view.canManage ? nextToReport(hand) : null;
+  // The owner collects the results one at a time, right in that player's row: in
+  // table order from the lead player, unless they chose someone else.
+  const [chosenId, setChosenId] = useState<null | string>(null);
+  const chosen = chosenId !== null && hand.players.includes(chosenId) ? chosenId : null;
+  const collectingId = view.canManage
+    ? chosen !== null && !hasReported(hand, chosen)
+      ? chosen
+      : nextToReport(hand)
+    : null;
   const registeredFor = (playerId: string): null | number =>
     hand.entries[playerId]?.tricksWon ?? null;
   const handover = useEntryHandover(view, collectingId, registeredFor);
   const recordAction = useAction();
   const cardRef = useRef<HTMLDivElement>(null);
+
+  // Only chooses whose result comes next: nothing is saved, and a number being
+  // entered for the player left behind is dropped.
+  useKeyTarget(cardRef, 'page', (event) => {
+    const direction = event.key === 'PageDown' ? 1 : event.key === 'PageUp' ? -1 : null;
+    const next = direction && collectingId ? stepToReport(hand, collectingId, direction) : null;
+
+    if (next === null) {
+      return false;
+    }
+
+    setChosenId(next);
+
+    return true;
+  });
+
+  useEffect(() => {
+    if (chosenId !== null) {
+      cardRef.current?.querySelector('[data-collecting]')?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [chosenId]);
+
   const lastRecord = useLastRecord({
     canCorrect: view.canManage,
     element: cardRef,

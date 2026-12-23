@@ -1,7 +1,7 @@
 import { bidsProblem } from '~/domain/bidding';
 import { canPlaceOwnBid, canReportOwnTricks } from '~/domain/permissions';
 import { activePlayers, hasRoomForPlayer } from '~/domain/players';
-import { nextToReport, scoringProblem } from '~/domain/reporting';
+import { nextToReport, scoringProblem, stepToReport } from '~/domain/reporting';
 import { MIN_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
 
@@ -92,6 +92,15 @@ function backspaceOf(view: MatchView, entry: Entry): Shortcut[] {
 }
 
 /**
+ * Whether the owner can choose whose result comes next.
+ */
+function choosesResult({ canManage, currentHand: hand, match }: MatchView): boolean {
+  const next = canManage && hand && match.status === MatchStatus.SCORING && nextToReport(hand);
+
+  return !!next && stepToReport(hand, next, 1) !== null;
+}
+
+/**
  * The letters. Most also show beside the menu item or button they run.
  */
 function lettersOf(view: MatchView, tableShown: boolean): Shortcut[] {
@@ -135,6 +144,9 @@ export function shortcutsFor(
           { does: 'keyboard.does.step', keys: ['←', '→', '↑', '↓'] },
           { does: 'keyboard.does.ends', keys: ['Home', 'End'] },
         ] satisfies Shortcut[])
+      : []),
+    ...(tableShown && choosesResult(view)
+      ? [{ does: 'keyboard.does.choosePlayer', keys: ['Page Up', 'Page Down'] } satisfies Shortcut]
       : []),
     ...(tableShown ? backspaceOf(view, entry) : []),
     ...lettersOf(view, tableShown),

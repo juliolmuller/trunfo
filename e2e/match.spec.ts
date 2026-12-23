@@ -374,6 +374,19 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toBeHidden();
 
+  // Past hands are corrected by typing too: Caio had bid 3.
+  await openTab(page, 'Histórico');
+  await page.getByRole('button', { name: /Partida 1/ }).click();
+  await page.getByRole('button', { name: 'Corrigir' }).click();
+  await expect(page.getByRole('textbox', { name: 'Palpite' }).first()).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('3');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeHidden();
+  await openTab(page, 'Placar');
+  await expect(scoreRow(page, 'Caio')).toContainText('−10');
+
   // Letters, right after the window closes: a new player, then the end.
   await openTab(page, 'Mesa');
   await page.keyboard.press('j');

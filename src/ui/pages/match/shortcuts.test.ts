@@ -62,6 +62,14 @@ describe('shortcutsFor', () => {
     );
   });
 
+  it('lists choosing the next result only while more than one is missing', () => {
+    const scoring = (tricksWon: Array<null | number>): string[] =>
+      texts(buildView(MatchStatus.SCORING, true, { bids: [1, 1, 1], tricksWon }));
+
+    expect(scoring([1])).toContain('keyboard.does.choosePlayer');
+    expect(scoring([1, 1])).not.toContain('keyboard.does.choosePlayer');
+  });
+
   it('lists only the general keys for who is just watching', () => {
     expect(texts(buildView(MatchStatus.BIDDING, false, { playerTurn: 'p1' }))).toEqual([
       'keyboard.does.share',

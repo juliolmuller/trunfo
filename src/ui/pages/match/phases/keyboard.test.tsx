@@ -258,6 +258,55 @@ describe('running a hand from the keyboard', () => {
     });
   });
 
+  describe('choosing whose result comes next', () => {
+    const asked = (): string => screen.getByRole('radiogroup').getAttribute('aria-label') ?? '';
+
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    it('goes to the next and the previous player without a result', async () => {
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [null, 1] }));
+      await user.keyboard('{PageDown}');
+
+      expect(asked()).toBe('Quantas rodadas Player 3 fez?');
+
+      await user.keyboard('{PageUp}');
+
+      expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+    });
+
+    it('drops the number typed for the player left behind', async () => {
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+      await user.keyboard('2{PageDown}');
+
+      expect(checked()).toBeNull();
+      expect(reportTricks).not.toHaveBeenCalled();
+    });
+
+    it('waits for a result being saved', async () => {
+      vi.mocked(reportTricks).mockReturnValueOnce(new Promise(() => undefined));
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+      await user.keyboard('2{Enter}{PageDown}');
+
+      expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+    });
+
+    it('goes back to the table order once the chosen result is recorded', async () => {
+      const view = show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+
+      await user.keyboard('{PageUp}2{Enter}');
+
+      expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p3', 2);
+
+      view.rerender(
+        screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [null, null, 2] })),
+      );
+
+      expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+    });
+  });
+
   describe('correcting the last value with Backspace', () => {
     it('opens the last bid the owner recorded and saves the new number', async () => {
       const view = show(MatchStatus.BIDDING, bidding([], 'p1'));

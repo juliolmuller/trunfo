@@ -274,3 +274,14 @@ Follows [D24](#d24-the-owner-runs-a-hand-from-the-keyboard), for what isn't part
 - Transferring ownership and removing a player have no letter: they are rare, and hard to undo.
 - Backspace corrects only what this device's owner recorded in the current phase, and opens a window instead of undoing: the match has no history of single values to go back to, and an undo could overwrite what a player submitted since.
 - The home page follows the same switch, which is on the match page.
+
+## D26. Past hands are typed, and results come in any order
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+Completes the plan started in [D24](#d24-the-owner-runs-a-hand-from-the-keyboard):
+
+- Correcting a past hand uses number fields where there is a keyboard. A hand of 20 players has 40 values, and a list for each takes a click, a search and another click. Phones keep the lists, which are easier to tap.
+- A number above the cards per hand stays in its field with the reason, instead of being cut to the maximum, so a typo is never saved as another number.
+- Page Down and Page Up move the entry between the players without a result. Digits and arrows were taken by the number itself, and Tab must keep moving the focus.
+- After a result entered out of order, the entry goes back to the first player missing in table order, so nobody is skipped.

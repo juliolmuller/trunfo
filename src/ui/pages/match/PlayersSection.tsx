@@ -22,7 +22,15 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type ReactNode,
+  type Ref,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   addGuest,
@@ -159,10 +167,37 @@ function PlayerActions({
   const [name, setName] = useState(player.name);
   const [score, setScore] = useState(String(player.startingScore));
   const scoreValid = isWholeNumber(score);
+  const formId = useId();
   // The record the owner saw on opening a dialog, which the save is bound to.
   const [target, setTarget] = useState(player);
   // Once a hand was closed, a removed player's record stays (removePlayer).
   const keepsRecord = view.match.handsPlayed > 0;
+
+  const saveName = (event: FormEvent): void => {
+    event.preventDefault();
+
+    if (!name.trim() || pending) {
+      return;
+    }
+
+    const closeThis = dialogs.closer();
+
+    run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
+  };
+
+  const saveScore = (event: FormEvent): void => {
+    event.preventDefault();
+
+    if (!scoreValid || pending) {
+      return;
+    }
+
+    const closeThis = dialogs.closer();
+
+    run(() => setStartingScore(view.match.id, target, Number(score))).then(
+      (ok) => ok && closeThis(),
+    );
+  };
 
   return (
     <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
@@ -274,26 +309,25 @@ function PlayerActions({
       <Dialog open={dialogs.dialog === 'rename'} onClose={dialogs.close} fullWidth maxWidth="xs">
         <DialogTitle>{t('players.rename.title')}</DialogTitle>
         <DialogContent>
-          <TextField
-            autoFocus
-            label={t('players.addGuest.label')}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
-            sx={{ mt: 1 }}
-          />
+          <Box component="form" id={`${formId}-name`} onSubmit={saveName}>
+            <TextField
+              autoFocus
+              label={t('players.addGuest.label')}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
+              sx={{ mt: 1 }}
+            />
+          </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
           <Button
+            type="submit"
+            form={`${formId}-name`}
             variant="contained"
             disabled={!name.trim()}
             loading={pending}
-            onClick={() => {
-              const closeThis = dialogs.closer();
-
-              run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
-            }}
           >
             {t('common.save')}
           </Button>
@@ -317,31 +351,28 @@ function PlayerActions({
         <DialogTitle>{t('players.startingScore.title', { name: player.name })}</DialogTitle>
         <DialogContent>
           <DialogContentText>{t('players.startingScore.body')}</DialogContentText>
-          <TextField
-            autoFocus
-            type="number"
-            label={t('players.startingScore.label')}
-            value={score}
-            onChange={(event) => setScore(event.target.value)}
-            error={!scoreValid}
-            helperText={scoreValid ? undefined : t('players.startingScore.invalid')}
-            slotProps={{ htmlInput: { inputMode: 'numeric', step: 1 } }}
-            sx={{ mt: 2 }}
-          />
+          <Box component="form" id={`${formId}-score`} noValidate onSubmit={saveScore}>
+            <TextField
+              autoFocus
+              type="number"
+              label={t('players.startingScore.label')}
+              value={score}
+              onChange={(event) => setScore(event.target.value)}
+              error={!scoreValid}
+              helperText={scoreValid ? undefined : t('players.startingScore.invalid')}
+              slotProps={{ htmlInput: { inputMode: 'numeric', step: 1 } }}
+              sx={{ mt: 2 }}
+            />
+          </Box>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2 }}>
           <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
           <Button
+            type="submit"
+            form={`${formId}-score`}
             variant="contained"
             disabled={!scoreValid}
             loading={pending}
-            onClick={() => {
-              const closeThis = dialogs.closer();
-
-              run(() => setStartingScore(view.match.id, target, Number(score))).then(
-                (ok) => ok && closeThis(),
-              );
-            }}
           >
             {t('common.save')}
           </Button>
