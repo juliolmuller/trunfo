@@ -15,7 +15,7 @@ import { type ReactNode, useState } from 'react';
 import { closeHand, reportTricks } from '~/data/matches';
 import { biddingOrder } from '~/domain/bidding';
 import { canReportOwnTricks } from '~/domain/permissions';
-import { hasReported, nextToReport, scoringProblem, tricksWonSum } from '~/domain/reporting';
+import { nextToReport, scoringProblem, tricksWonSum } from '~/domain/reporting';
 import { entryScore, isBidHit } from '~/domain/scoring';
 import { type Hand, type MatchPlayer } from '~/domain/types';
 
@@ -69,6 +69,7 @@ function ReportEntry({
           run(() => reportTricks(view.match.id, hand.id, player.id, tricksWon))
         }
         playerId={player.id}
+        registeredFor={(playerId) => hand.entries[playerId]?.tricksWon ?? null}
         submitLabel={t('scoring.submit')}
         suit="blue"
       />
@@ -245,7 +246,11 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   // The owner collects the results one at a time, in table order from the lead
   // player, right in that player's row.
   const collectingId = view.canManage ? nextToReport(hand) : null;
-  const handover = useEntryHandover(view, collectingId, (playerId) => hasReported(hand, playerId));
+  const handover = useEntryHandover(
+    view,
+    collectingId,
+    (playerId) => hand.entries[playerId]?.tricksWon ?? null,
+  );
 
   return (
     <Card>

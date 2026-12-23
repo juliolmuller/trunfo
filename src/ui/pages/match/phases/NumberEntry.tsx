@@ -43,6 +43,10 @@ export interface NumberEntryProps {
    */
   onSubmit: (value: number) => Promise<boolean>;
   playerId: string;
+  /**
+   * The number registered for a player, if any.
+   */
+  registeredFor: (playerId: string) => null | number;
   submitLabel: string;
   suit: Suit;
 }
@@ -80,12 +84,15 @@ export function NumberEntry({
   nextId,
   onSubmit,
   playerId,
+  registeredFor,
   submitLabel,
   suit,
 }: NumberEntryProps): ReactNode {
   const { notify } = useFeedback();
   const range = { allowed, max, min: 0 };
-  const [started] = useState(() => start(handover.heldFor(playerId), initial, range));
+  const [started] = useState(() =>
+    start(handover.heldFor(playerId, registeredFor), initial, range),
+  );
   const [value, setValue] = useState(started.value);
   // Stays on once saved, until the match shows the number and the entry leaves,
   // so it can't be sent twice.
@@ -98,7 +105,7 @@ export function NumberEntry({
 
     setSaving(true);
 
-    const sent = handover.send(playerId, nextId);
+    const sent = handover.send(playerId, nextId, value);
 
     onSubmit(value).then((ok) => {
       if (!ok) {

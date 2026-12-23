@@ -11,7 +11,9 @@ import { PlayingPanel } from './PlayingPanel';
 import { ScoringPanel } from './ScoringPanel';
 
 /**
- * What the table is doing right now, following the match status.
+ * What the table is doing right now, following the match status. Bidding and
+ * scoring start over with each hand, so nothing typed for a canceled hand
+ * reaches the one dealt in its place.
  */
 export function PhasePanel({ view }: { view: MatchView }): ReactNode {
   const { status } = view.match;
@@ -19,7 +21,11 @@ export function PhasePanel({ view }: { view: MatchView }): ReactNode {
 
   switch (status) {
     case MatchStatus.BIDDING:
-      return hand ? <BiddingPanel view={view} hand={hand} /> : <AwaitingPanel view={view} />;
+      return hand ? (
+        <BiddingPanel key={hand.id} view={view} hand={hand} />
+      ) : (
+        <AwaitingPanel view={view} />
+      );
     case MatchStatus.CLOSED:
       return <ClosedPanel view={view} />;
     case MatchStatus.PLAYERS_JOINING:
@@ -27,7 +33,11 @@ export function PhasePanel({ view }: { view: MatchView }): ReactNode {
     case MatchStatus.PLAYING:
       return hand ? <PlayingPanel view={view} hand={hand} /> : <AwaitingPanel view={view} />;
     case MatchStatus.SCORING:
-      return hand ? <ScoringPanel view={view} hand={hand} /> : <AwaitingPanel view={view} />;
+      return hand ? (
+        <ScoringPanel key={hand.id} view={view} hand={hand} />
+      ) : (
+        <AwaitingPanel view={view} />
+      );
     default:
       return <AwaitingPanel view={view} />;
   }

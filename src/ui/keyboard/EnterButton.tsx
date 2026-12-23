@@ -1,7 +1,7 @@
 import Button, { type ButtonProps } from '@mui/material/Button';
 import { type ReactNode, useEffect, useRef } from 'react';
 
-import { useKeyTarget } from './KeyboardProvider';
+import { isCombination, useKeyTarget } from './KeyboardProvider';
 import { useEnterHint } from './KeyCap';
 import { ENTER_GUARD_MS } from './useNumberKeys';
 
@@ -55,7 +55,7 @@ export function EnterButton({ disabled, loading, onClick, ...props }: EnterButto
       onClick={() => onClick()}
       onKeyDown={(event) => {
         // With the focus here, the browser turns Enter into a click.
-        if (event.key === 'Enter' && !accepts(event)) {
+        if (event.key === 'Enter' && !isCombination(event) && !accepts(event)) {
           event.preventDefault();
         }
       }}

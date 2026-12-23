@@ -15,14 +15,7 @@ import Typography from '@mui/material/Typography';
 import { type ReactNode, useState } from 'react';
 
 import { givePlayerTurn, placeBid, startPlaying } from '~/data/matches';
-import {
-  allowedBids,
-  biddingOrder,
-  bidsProblem,
-  bidSum,
-  hasBid,
-  nextPlayerTurn,
-} from '~/domain/bidding';
+import { allowedBids, biddingOrder, bidsProblem, bidSum, nextPlayerTurn } from '~/domain/bidding';
 import { canPlaceOwnBid } from '~/domain/permissions';
 import { BidSumRule, type Hand, type MatchPlayer } from '~/domain/types';
 
@@ -141,6 +134,7 @@ function BidEntry({
         nextId={nextPlayerTurn(hand, player.id)}
         onSubmit={(bid) => run(() => placeBid(view.match.id, hand.id, player.id, bid))}
         playerId={player.id}
+        registeredFor={(playerId) => hand.entries[playerId]?.bid ?? null}
         submitLabel={t('bidding.submit')}
         suit="orange"
       />
@@ -283,8 +277,10 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   const turnPlayer = hand.playerTurn ? view.playerById(hand.playerTurn) : undefined;
   const problem = bidsProblem(hand, view.match.settings);
   const sum = bidSum(hand);
-  const handover = useEntryHandover(view, view.canManage ? hand.playerTurn : null, (playerId) =>
-    hasBid(hand, playerId),
+  const handover = useEntryHandover(
+    view,
+    view.canManage ? hand.playerTurn : null,
+    (playerId) => hand.entries[playerId]?.bid ?? null,
   );
   const myTurn = canPlaceOwnBid(view.match, hand, view.user?.id);
 

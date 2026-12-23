@@ -20,6 +20,7 @@ export interface HeldDigit {
 export interface SentEntry {
   from: string;
   to: null | string;
+  value: number;
 }
 
 /**
@@ -41,11 +42,11 @@ export class EntryHandover {
   }
 
   /**
-   * The number of `from` is being saved, and the entry is expected to pass to
+   * `value` is being saved for `from`, and the entry is expected to pass to
    * `to`. Returns what to give `fail` if it isn't saved.
    */
-  public send(from: string, to: null | string): SentEntry {
-    const sent = { from, to };
+  public send(from: string, to: null | string, value: number): SentEntry {
+    const sent = { from, to, value };
 
     this.#sent = sent;
     this.#held = [];
@@ -75,24 +76,33 @@ export class EntryHandover {
   }
 
   /**
-   * The digits already typed for the player.
+   * The digits already typed for the player, unless the entry passed to them
+   * because of someone else's value.
    */
-  public heldFor(playerId: string): readonly HeldDigit[] {
-    return this.#sent?.to === playerId ? this.#held : [];
+  public heldFor(
+    playerId: string,
+    registeredFor: (playerId: string) => null | number,
+  ): readonly HeldDigit[] {
+    const sent = this.#sent;
+
+    return sent?.to === playerId && registeredFor(sent.from) === sent.value ? this.#held : [];
   }
 
   /**
-   * The entry left `from`. When their value came from someone else, the keys
-   * are dropped for a moment. Returns whether that interrupted a number.
+   * The entry left `from`, with `registered` as their value. When it isn't the
+   * one sent from here, it came from someone else, even with a save on its way,
+   * and the keys are dropped for a moment. Returns whether that interrupted a
+   * number.
    */
-  public pass(from: string, registered: boolean, message: string, now: number): boolean {
-    const ours = this.#sent?.from === from;
-    const interrupted = !ours && registered && this.#drafting === from;
+  public pass(from: string, registered: null | number, message: string, now: number): boolean {
+    const theirs =
+      registered !== null && !(this.#sent?.from === from && this.#sent.value === registered);
+    const interrupted = theirs && this.#drafting === from;
 
     this.#sent = null;
     this.#held = [];
 
-    if (!ours && registered) {
+    if (theirs) {
       this.#paused = { message, told: interrupted, until: now + HANDOVER_PAUSE_MS };
     }
 
@@ -121,7 +131,7 @@ export class EntryHandover {
 export function useEntryHandover(
   view: MatchView,
   targetId: null | string,
-  isRegistered: (playerId: string) => boolean,
+  registeredFor: (playerId: string) => null | number,
 ): EntryHandover {
   const { notify } = useFeedback();
   const [handover] = useState(() => new EntryHandover());
@@ -144,7 +154,7 @@ export function useEntryHandover(
       ? t('keyboard.interrupted', { name, next })
       : t('keyboard.interruptedLast', { name });
 
-    if (handover.pass(from, isRegistered(from), message, Date.now())) {
+    if (handover.pass(from, registeredFor(from), message, Date.now())) {
       notify(message);
     }
   });

@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { act, render, type RenderResult, screen } from '@testing-library/react';
+import { act, fireEvent, render, type RenderResult, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -185,6 +185,25 @@ describe('running a hand from the keyboard', () => {
       expect(startPlaying).toHaveBeenCalledOnce();
     });
 
+    it('leaves combinations to the browser with the focus on the button', () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+
+      const button = screen.getByRole('button', { name: 'Começar as rodadas' });
+
+      // `fireEvent` returns false when the default action was prevented.
+      expect(fireEvent.keyDown(button, { ctrlKey: true, key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(false);
+    });
+
+    it('does not carry a number over to the hand dealt in place of a canceled one', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}2');
+      view.rerender(screenOf(MatchStatus.BIDDING, { ...bidding([3], 'p2'), id: 'another-hand' }));
+
+      expect(checked()).toBeNull();
+    });
+
     it('moves on at once with a click', async () => {
       show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
       await user.click(screen.getByRole('button', { name: 'Começar as rodadas' }));
@@ -206,6 +225,7 @@ describe('running a hand from the keyboard', () => {
 
       await user.keyboard('3{Enter}');
       view.rerender(screenOf(MatchStatus.BIDDING, bidding([5], 'p2')));
+      pass(1000);
       await user.keyboard('4{Enter}2');
       await act(async () => failFirst());
       view.rerender(screenOf(MatchStatus.BIDDING, bidding([5, 4], 'p3')));
@@ -220,6 +240,20 @@ describe('running a hand from the keyboard', () => {
       await user.keyboard('2{Enter}');
 
       expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p2', 2);
+    });
+
+    it('drops what was typed when the player reports another number during the save', async () => {
+      const scoring = (tricksWon: number[]): ReactElement =>
+        screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon }));
+      const view = render(scoring([]));
+
+      await user.keyboard('1{Enter}2');
+      view.rerender(scoring([0]));
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByText('Player 1 já registrou. Agora é Player 2.')).toBeInTheDocument();
+      expect(checked()).toBeNull();
+      expect(reportTricks).toHaveBeenCalledOnce();
     });
   });
 
@@ -246,6 +280,19 @@ describe('running a hand from the keyboard', () => {
 
       expect(screen.getByText('O mínimo é 1.')).toBeInTheDocument();
       expect(startHand).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('when the shortcuts are turned off in another tab', () => {
+    it('stops hearing the page', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      localStorage.setItem('trunfo.keyboard.shortcuts', 'false');
+      act(() => {
+        window.dispatchEvent(new StorageEvent('storage', { key: 'trunfo.keyboard.shortcuts' }));
+      });
+      await user.keyboard('3');
+
+      expect(checked()).toBeNull();
     });
   });
 
