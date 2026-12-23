@@ -188,4 +188,18 @@ describe('HomePage', () => {
       expect(findMatchByCode).not.toHaveBeenCalled();
     });
   });
+
+  it('starts a match with N', async () => {
+    renderWithTheme(
+      <MemoryRouter>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/matches/new" element="Novo jogo aberto" />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.keyboard('n');
+
+    expect(screen.getByText('Novo jogo aberto')).toBeInTheDocument();
+  });
 });

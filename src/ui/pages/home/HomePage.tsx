@@ -16,7 +16,7 @@ import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
@@ -32,6 +32,9 @@ import { StatusChip } from '../../components/StatusChip';
 import { useAction } from '../../components/useAction';
 import { formatDate } from '../../i18n/format';
 import { t, tp } from '../../i18n/t';
+import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
+import { useKeyHint } from '../../keyboard/KeyCap';
+import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { useSignIn } from '../../layout/AccountMenu';
 
 const heroCards = [
@@ -186,7 +189,10 @@ function MatchCard({
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        ...(offered && { borderColor: 'secondary.main', borderStyle: 'dashed' }),
+        ...(offered && {
+          borderColor: 'secondary.main',
+          borderStyle: 'dashed',
+        }),
       }}
     >
       <CardActionArea component={RouterLink} to={`/matches/${match.id}`} sx={{ p: 2, flexGrow: 1 }}>
@@ -305,6 +311,31 @@ function MyMatches({ userId }: { userId: string }): ReactNode {
   );
 }
 
+/**
+ * Starts a match, also with the letter N.
+ */
+function NewMatchButton(): ReactNode {
+  const ref = useRef<HTMLAnchorElement>(null);
+  const navigate = useNavigate();
+  const hint = useKeyHint('N');
+
+  useLetterKeys(ref, { N: () => navigate('/matches/new') });
+
+  return (
+    <Button
+      ref={ref}
+      component={RouterLink}
+      to="/matches/new"
+      variant="contained"
+      size="large"
+      startIcon={<Add />}
+      {...hint}
+    >
+      {t('home.newMatch')}
+    </Button>
+  );
+}
+
 export function HomePage(): ReactNode {
   const { user } = useAuth();
   const signIn = useSignIn();
@@ -346,15 +377,9 @@ export function HomePage(): ReactNode {
           {t('home.greeting', { name: user.name.split(' ')[0] ?? user.name })}
         </Typography>
         <Box>
-          <Button
-            component={RouterLink}
-            to="/matches/new"
-            variant="contained"
-            size="large"
-            startIcon={<Add />}
-          >
-            {t('home.newMatch')}
-          </Button>
+          <KeyboardProvider>
+            <NewMatchButton />
+          </KeyboardProvider>
         </Box>
         <OpenByCode />
       </Hero>

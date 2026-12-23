@@ -262,6 +262,19 @@ Ju asked for easier data entry on a computer, mainly for the owner: typing the n
 - The hints show only on devices with a mouse or a touchpad, or once a key or the switch below was used, so phones stay as they were. While the keys are off, the button that opens their list shows everywhere, so they can be turned back on.
 - The keys can be turned off on each device, which [WCAG 2.1.4](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html) requires of single-character shortcuts.
 
+## D25. One letter for each less frequent action
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+Follows [D24](#d24-the-owner-runs-a-hand-from-the-keyboard), for what isn't part of running a hand:
+
+- One letter each, without Ctrl or Alt, which belong to the browser. The letters come from the words on the screen: `J`ogador, `C`onfigurações, `S`tatus, `E`ncerrar, `L`ink, `N`ovo jogo. `X` cancels the hand, since `C` was taken.
+- The letters show in the menus, at the right of each item, and work there while the menu is open.
+- `X` and `E` only open the confirmation, which starts with the focus on Cancelar, so a letter followed by Enter never discards anything.
+- Transferring ownership and removing a player have no letter: they are rare, and hard to undo.
+- Backspace corrects only what this device's owner recorded in the current phase, and opens a window instead of undoing: the match has no history of single values to go back to, and an undo could overwrite what a player submitted since.
+- The home page follows the same switch, which is on the match page.
+
 ## D26. A match has a code to join it
 
 **Date:** 2026-12-23 · **Status:** accepted
