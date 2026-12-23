@@ -24,6 +24,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Vez (de palpitar) | `playerTurn` | The player whose turn it is to bid. Not used in scoring, when every player reports tricks won at the same time. |
 | Pontuação da partida | `handScore` | Points a player earned or lost in one hand. |
 | Placar acumulado | `totalScore` | Sum of a player's hand scores over the match. |
+| Código do jogo | `code` | The 6 characters that open a match from the home page while it is accepting players. |
 | Status do jogo | `MatchStatus` | The state the match is in. See [requirements](./requirements.md#match-status). |
 | Coleta de palpites | `bidding` | The hand phase in which players bid, one at a time. |
 | Coleta de resultados | `scoring` | The hand phase in which players report their tricks won, all at once. |

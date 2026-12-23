@@ -1,11 +1,13 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { moveSeat, setGuestAvatar } from '~/data/matches';
+import { moveSeat, renamePlayer, setGuestAvatar } from '~/data/matches';
 import { MatchStatus } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
+import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { PlayersSection } from './PlayersSection';
 import { type MatchView } from './types';
 
@@ -16,7 +18,7 @@ vi.mock('~/data/matches', () => ({
   PlayersNotJoiningError: class extends Error {},
   rejoinPlayer: vi.fn(),
   removePlayer: vi.fn(),
-  renamePlayer: vi.fn(),
+  renamePlayer: vi.fn(() => Promise.resolve()),
   SeatMoveInProgressError: class extends Error {},
   setGuestAvatar: vi.fn(() => Promise.resolve()),
   setStartingScore: vi.fn(),
@@ -45,6 +47,7 @@ describe('PlayersSection', () => {
 
   beforeEach(() => {
     vi.mocked(moveSeat).mockClear();
+    vi.mocked(renamePlayer).mockClear();
   });
 
   it('moves a player with the menu actions, without dragging', async () => {
@@ -63,6 +66,94 @@ describe('PlayersSection', () => {
     );
   });
 
+  describe('the menu of a player', () => {
+    const openMenu = (name: string): HTMLElement[] => {
+      fireEvent.click(screen.getByRole('button', { name: `Mais opções: ${name}` }));
+
+      return Array.from(screen.getByRole('menu').children) as HTMLElement[];
+    };
+    const labels = (entries: HTMLElement[]): Array<null | string> =>
+      entries.map((entry) => (entry.matches('[role="menuitem"]') ? entry.textContent : '---'));
+
+    it('groups editing, moving and removing', () => {
+      renderWithTheme(<PlayersSection view={view} />);
+
+      expect(labels(openMenu('Bia'))).toEqual([
+        'Renomear',
+        'Mudar avatar',
+        '---',
+        'Mover para cima',
+        'Mover para baixo',
+        '---',
+        'Tirar da mesa',
+      ]);
+    });
+
+    it('keeps the starting score of a late joiner with the editing actions', () => {
+      const duda = buildPlayer({ id: 'duda', lateJoiner: true, name: 'Duda', seat: 4 });
+
+      renderWithTheme(
+        <PlayersSection
+          view={{ ...view, match: { ...match, players: [...match.players, duda] } }}
+        />,
+      );
+
+      const entries = openMenu('Duda');
+
+      expect(labels(entries).slice(0, 4)).toEqual([
+        'Renomear',
+        'Mudar avatar',
+        'Ajustar pontuação inicial',
+        '---',
+      ]);
+    });
+
+    it('shows an icon on every action', () => {
+      const duda = buildPlayer({ id: 'duda', lateJoiner: true, name: 'Duda', seat: 4 });
+
+      renderWithTheme(
+        <PlayersSection
+          view={{ ...view, match: { ...match, players: [...match.players, duda] } }}
+        />,
+      );
+      openMenu('Duda');
+
+      for (const item of screen.getAllByRole('menuitem')) {
+        expect(item.querySelector('svg')).toBeInTheDocument();
+      }
+    });
+
+    it('explains why a player cannot leave during a hand', () => {
+      renderWithTheme(
+        <PlayersSection
+          view={{
+            ...view,
+            match: { ...match, currentHandId: 'hand-1', status: MatchStatus.BIDDING },
+          }}
+        />,
+      );
+      openMenu('Bia');
+
+      const remove = screen.getByRole('menuitem', { name: /^Tirar da mesa/ });
+
+      expect(remove).toHaveAttribute('aria-disabled', 'true');
+      expect(remove).toHaveTextContent('Só dá para tirar alguém entre uma partida e outra.');
+    });
+
+    it('only offers to bring back a player who left, without dividers', () => {
+      const duda = buildPlayer({ active: false, id: 'duda', name: 'Duda', seat: 4 });
+
+      renderWithTheme(
+        <PlayersSection
+          view={{ ...view, match: { ...match, players: [...match.players, duda] } }}
+        />,
+      );
+
+      expect(labels(openMenu('Duda'))).toEqual(['Voltar para a mesa']);
+      expect(screen.getByRole('menuitem').querySelector('svg')).toBeInTheDocument();
+    });
+  });
+
   it('disables the move actions at the ends of the list', async () => {
     renderWithTheme(<PlayersSection view={view} />);
 
@@ -75,6 +166,52 @@ describe('PlayersSection', () => {
       'aria-disabled',
       'true',
     );
+  });
+
+  describe('renaming a player', () => {
+    const openDialog = async (): Promise<HTMLElement> => {
+      renderWithTheme(<PlayersSection view={view} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Mais opções: Bia' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Renomear' }));
+
+      return screen.findByRole('dialog');
+    };
+
+    it('saves the typed name with Enter, then closes', async () => {
+      const user = userEvent.setup();
+      const dialog = await openDialog();
+      const field = within(dialog).getByRole('textbox', { name: 'Nome do jogador' });
+
+      await user.clear(field);
+      await user.type(field, 'Beatriz{Enter}');
+
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(renamePlayer).toHaveBeenCalledExactlyOnceWith('match-1', bia, 'Beatriz');
+    });
+
+    it('ignores Enter while the name is blank', async () => {
+      const user = userEvent.setup();
+      const dialog = await openDialog();
+      const field = within(dialog).getByRole('textbox', { name: 'Nome do jogador' });
+
+      await user.clear(field);
+      await user.type(field, ' {Enter}');
+
+      expect(renamePlayer).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+    });
+
+    it('counts a held Enter as one press, in the dialog and back on the menu button', async () => {
+      const dialog = await openDialog();
+      const field = within(dialog).getByRole('textbox', { name: 'Nome do jogador' });
+      const button = screen.getByRole('button', { name: 'Mais opções: Bia', hidden: true });
+
+      // `fireEvent` returns false when the browser is kept from acting on the key.
+      for (const element of [field, button]) {
+        expect(fireEvent.keyDown(element, { key: 'Enter' })).toBe(true);
+        expect(fireEvent.keyDown(element, { key: 'Enter', repeat: true })).toBe(false);
+      }
+    });
   });
 
   describe("changing a guest's avatar", () => {
@@ -130,5 +267,33 @@ describe('PlayersSection', () => {
     fireEvent.click(button);
 
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
+  });
+
+  describe('adding a player with J', () => {
+    const show = (): void => {
+      Element.prototype.scrollIntoView = vi.fn();
+      renderWithTheme(
+        <KeyboardProvider>
+          <PlayersSection view={view} collapsible />
+        </KeyboardProvider>,
+      );
+    };
+
+    it('unfolds the section and goes to the name, without typing the letter', async () => {
+      show();
+      await userEvent.keyboard('j');
+
+      const field = screen.getByRole('textbox', { name: 'Nome do jogador' });
+
+      expect(field).toHaveFocus();
+      expect(field).toHaveValue('');
+    });
+
+    it('leaves the field with Escape', async () => {
+      show();
+      await userEvent.keyboard('jJoana{Escape}');
+
+      expect(screen.getByRole('textbox', { name: 'Nome do jogador' })).not.toHaveFocus();
+    });
   });
 });

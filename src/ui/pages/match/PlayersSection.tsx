@@ -1,6 +1,12 @@
+import ArrowDownward from '@mui/icons-material/ArrowDownward';
+import ArrowUpward from '@mui/icons-material/ArrowUpward';
+import EditOutlined from '@mui/icons-material/EditOutlined';
 import ExpandMore from '@mui/icons-material/ExpandMore';
+import FaceOutlined from '@mui/icons-material/FaceOutlined';
 import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import PersonAddAlt1Outlined from '@mui/icons-material/PersonAddAlt1Outlined';
+import PersonRemoveAlt1Outlined from '@mui/icons-material/PersonRemoveAlt1Outlined';
+import ScoreboardOutlined from '@mui/icons-material/ScoreboardOutlined';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
@@ -13,16 +19,26 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   addGuest,
@@ -54,6 +70,7 @@ import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
+import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { GuestAvatarDialog } from './GuestAvatarDialog';
 import { type PlayerReorder, SortablePlayers } from './SortablePlayers';
 import { useTableOrder } from './TableOrder';
@@ -66,7 +83,23 @@ function isWholeNumber(value: string): boolean {
   return value.trim() !== '' && Number.isInteger(Number(value));
 }
 
-function AddGuestForm({ view }: { view: MatchView }): ReactNode {
+/**
+ * Makes holding Enter count as one press. Otherwise its repeats would save a
+ * dialog as it opens or, once it closed, press the button that got the focus.
+ */
+function ignoreHeldEnter(event: KeyboardEvent): void {
+  if (event.key === 'Enter' && event.repeat) {
+    event.preventDefault();
+  }
+}
+
+function AddGuestForm({
+  inputRef,
+  view,
+}: {
+  inputRef: Ref<HTMLInputElement>;
+  view: MatchView;
+}): ReactNode {
   const { pending, run } = useAction();
   const [name, setName] = useState('');
   // The same rule the save applies: a late join once a hand was closed.
@@ -109,9 +142,16 @@ function AddGuestForm({ view }: { view: MatchView }): ReactNode {
       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
         <TextField
           size="small"
+          inputRef={inputRef}
           label={t('players.addGuest.label')}
           value={name}
           onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            // Back to the shortcuts, which a text field keeps off.
+            if (event.key === 'Escape' && event.target instanceof HTMLElement) {
+              event.target.blur();
+            }
+          }}
           helperText={late ? t('players.addGuest.lateHint') : t('players.addGuest.hint')}
           slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
         />
@@ -150,38 +190,25 @@ function PlayerActions({
   // Once a hand was closed, a removed player's record stays (removePlayer).
   const keepsRecord = view.match.handsPlayed > 0;
 
+  const rename = (event: FormEvent): void => {
+    event.preventDefault();
+
+    const closeThis = dialogs.closer();
+
+    run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
+  };
+
   return (
     <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
       <IconButton
         size="small"
         aria-label={`${t('common.more')}: ${player.name}`}
         onClick={(event) => setAnchor(event.currentTarget)}
+        onKeyDown={ignoreHeldEnter}
       >
         <MoreHoriz fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} {...BELOW_END_OF_ROW}>
-        {reorder && (
-          <MenuItem
-            disabled={!reorder.canMoveUp}
-            onClick={() => {
-              setAnchor(null);
-              reorder.moveUp();
-            }}
-          >
-            {t('players.moveUp')}
-          </MenuItem>
-        )}
-        {reorder && (
-          <MenuItem
-            disabled={!reorder.canMoveDown}
-            onClick={() => {
-              setAnchor(null);
-              reorder.moveDown();
-            }}
-          >
-            {t('players.moveDown')}
-          </MenuItem>
-        )}
         {player.active && (
           <MenuItem
             onClick={() => {
@@ -191,6 +218,9 @@ function PlayerActions({
               dialogs.open('rename');
             }}
           >
+            <ListItemIcon>
+              <EditOutlined fontSize="small" />
+            </ListItemIcon>
             {t('players.rename')}
           </MenuItem>
         )}
@@ -202,6 +232,9 @@ function PlayerActions({
               dialogs.open('avatar');
             }}
           >
+            <ListItemIcon>
+              <FaceOutlined fontSize="small" />
+            </ListItemIcon>
             {t('players.avatar')}
           </MenuItem>
         )}
@@ -214,9 +247,42 @@ function PlayerActions({
               dialogs.open('startingScore');
             }}
           >
+            <ListItemIcon>
+              <ScoreboardOutlined fontSize="small" />
+            </ListItemIcon>
             {t('players.startingScore')}
           </MenuItem>
         )}
+        {reorder && <Divider />}
+        {reorder && (
+          <MenuItem
+            disabled={!reorder.canMoveUp}
+            onClick={() => {
+              setAnchor(null);
+              reorder.moveUp();
+            }}
+          >
+            <ListItemIcon>
+              <ArrowUpward fontSize="small" />
+            </ListItemIcon>
+            {t('players.moveUp')}
+          </MenuItem>
+        )}
+        {reorder && (
+          <MenuItem
+            disabled={!reorder.canMoveDown}
+            onClick={() => {
+              setAnchor(null);
+              reorder.moveDown();
+            }}
+          >
+            <ListItemIcon>
+              <ArrowDownward fontSize="small" />
+            </ListItemIcon>
+            {t('players.moveDown')}
+          </MenuItem>
+        )}
+        {player.active && <Divider />}
         {player.active ? (
           <MenuItem
             sx={{ color: 'error.main' }}
@@ -227,7 +293,11 @@ function PlayerActions({
               dialogs.open('remove');
             }}
           >
+            <ListItemIcon sx={{ color: 'inherit' }}>
+              <PersonRemoveAlt1Outlined fontSize="small" />
+            </ListItemIcon>
             <ListItemText
+              sx={{ whiteSpace: 'normal' }}
               primary={t('players.remove')}
               secondary={
                 canRemovePlayers(view.match) ? undefined : t('players.remove.betweenHands')
@@ -247,7 +317,11 @@ function PlayerActions({
               });
             }}
           >
+            <ListItemIcon>
+              <PersonAddAlt1Outlined fontSize="small" />
+            </ListItemIcon>
             <ListItemText
+              sx={{ whiteSpace: 'normal' }}
               primary={t('players.rejoin')}
               secondary={
                 canBringBackPlayers(view.match) ? undefined : t('players.rejoin.whileJoining')
@@ -258,32 +332,31 @@ function PlayerActions({
       </Menu>
 
       <Dialog open={dialogs.dialog === 'rename'} onClose={dialogs.close} fullWidth maxWidth="xs">
-        <DialogTitle>{t('players.rename.title')}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            label={t('players.addGuest.label')}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
-          <Button
-            variant="contained"
-            disabled={!name.trim()}
-            loading={pending}
-            onClick={() => {
-              const closeThis = dialogs.closer();
-
-              run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
-            }}
-          >
-            {t('common.save')}
-          </Button>
-        </DialogActions>
+        {/* A form, so Enter saves too. It has no box: the dialog lays out its parts. */}
+        <Box
+          component="form"
+          onKeyDown={ignoreHeldEnter}
+          onSubmit={rename}
+          sx={{ display: 'contents' }}
+        >
+          <DialogTitle>{t('players.rename.title')}</DialogTitle>
+          <DialogContent>
+            <TextField
+              autoFocus
+              label={t('players.addGuest.label')}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
+              sx={{ mt: 1 }}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
+            <Button type="submit" variant="contained" disabled={!name.trim()} loading={pending}>
+              {t('common.save')}
+            </Button>
+          </DialogActions>
+        </Box>
       </Dialog>
 
       <GuestAvatarDialog
@@ -448,6 +521,33 @@ export function PlayersSection({
   view: MatchView;
 }): ReactNode {
   const count = activePlayers(view.match.players).length;
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const guestNameRef = useRef<HTMLInputElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const focusOnUnfoldRef = useRef(false);
+
+  // The field can take the focus as soon as the section starts to unfold, so
+  // the name can be typed right away. The page scrolls to it once unfolded.
+  useLayoutEffect(() => {
+    if (expanded && focusOnUnfoldRef.current) {
+      focusOnUnfoldRef.current = false;
+      guestNameRef.current?.focus({ preventScroll: true });
+    }
+  }, [expanded]);
+
+  const addPlayer = (): void => {
+    if (collapsible && !expanded) {
+      focusOnUnfoldRef.current = true;
+      setExpanded(true);
+    } else {
+      guestNameRef.current?.focus();
+    }
+  };
+
+  useLetterKeys(sectionRef, {
+    J: view.canManage && hasRoomForPlayer(view.match) ? addPlayer : undefined,
+  });
+
   const content = (
     <Stack spacing={2}>
       {view.canManage && (
@@ -456,7 +556,7 @@ export function PlayersSection({
         </Typography>
       )}
       <PlayersList view={view} />
-      {view.canManage && <AddGuestForm view={view} />}
+      {view.canManage && <AddGuestForm view={view} inputRef={guestNameRef} />}
     </Stack>
   );
 
@@ -464,8 +564,23 @@ export function PlayersSection({
     return (
       // The card draws the border and the corners. An accordion styles its own
       // corners by its position among siblings, which leaves them uneven.
-      <Card>
-        <Accordion disableGutters square sx={{ '&::before': { display: 'none' } }}>
+      <Card ref={sectionRef}>
+        <Accordion
+          disableGutters
+          square
+          expanded={expanded}
+          onChange={(_, open) => setExpanded(open)}
+          slotProps={{
+            transition: {
+              onEntered: () => {
+                if (document.activeElement === guestNameRef.current) {
+                  guestNameRef.current?.scrollIntoView({ block: 'center' });
+                }
+              },
+            },
+          }}
+          sx={{ '&::before': { display: 'none' } }}
+        >
           <AccordionSummary expandIcon={<ExpandMore />} sx={{ py: 0.5 }}>
             <Typography variant="h5" component="h2">
               {t('players.manage')}{' '}
@@ -481,11 +596,15 @@ export function PlayersSection({
   }
 
   return (
-    <Card>
+    <Card ref={sectionRef}>
       <CardContent>
         <Stack
           direction="row"
-          sx={{ justifyContent: 'space-between', alignItems: 'baseline', mb: 1 }}
+          sx={{
+            justifyContent: 'space-between',
+            alignItems: 'baseline',
+            mb: 1,
+          }}
         >
           <Typography variant="h4" component="h2">
             {t('players.title')}

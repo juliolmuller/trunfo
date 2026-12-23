@@ -88,13 +88,40 @@ service cloud.firestore {
         && player.joinedAt is timestamp;
     }
 
+    // Six capital letters and digits, without the ones easily mistaken for each
+    // other. Kept in step with src/domain/matchCode.ts.
+    function isMatchCode(code) {
+      return code is string && code.matches('[A-HJKMNP-Z2-9]{6}');
+    }
+
+    // The match each code opens (D26). A code is taken in the same write that
+    // gives it to a match, by the match's owner, and never changes hands, so no
+    // two matches share one. It opens its match only while players are joining:
+    // otherwise reading it is refused, whoever asks. No one can list them.
+    match /matchCodes/{code} {
+      function matchPath(matchId) {
+        return /databases/$(database)/documents/matches/$(matchId);
+      }
+
+      allow get: if resource == null
+        || get(matchPath(resource.data.matchId)).data.status == 'players joining';
+      allow list: if false;
+      allow create: if signedIn()
+        && isMatchCode(code)
+        && request.resource.data.keys().hasOnly(['matchId'])
+        && request.resource.data.matchId is string
+        && getAfter(matchPath(request.resource.data.matchId)).data.owner == uid()
+        && getAfter(matchPath(request.resource.data.matchId)).data.code == code;
+      allow update, delete: if false;
+    }
+
     match /matches/{matchId} {
       function isOwner() {
         return signedIn() && resource.data.owner == uid();
       }
 
       function validMatchShape(data) {
-        return data.keys().hasOnly(['name', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName', 'seatMove', 'seatMoveAt', 'seatMoveBy'])
+        return data.keys().hasOnly(['name', 'code', 'owner', 'createdBy', 'createdAt', 'status', 'settings', 'players', 'memberIds', 'currentHandId', 'handsPlayed', 'activePlayerIds', 'lastSeat', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName', 'seatMove', 'seatMoveAt', 'seatMoveBy'])
           && validName(data.name)
           && validOffer(data)
           && isStatus(data.status)
@@ -176,7 +203,7 @@ service cloud.firestore {
       function allowsSeatMoveUpdate() {
         let changed = changedKeys();
         let before = resource.data.get('seatMove', null);
-        return !changed.hasAny(['createdBy', 'createdAt', 'owner', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
+        return !changed.hasAny(['code', 'createdBy', 'createdAt', 'owner', 'offerId', 'offeredAt', 'offeredTo', 'offeredToName'])
           && (changed.hasAny(['seatMove', 'seatMoveAt', 'seatMoveBy'])
             ? (changed.hasOnly(['players', 'seatMoveAt'])
               ? (before != null
@@ -367,8 +394,19 @@ service cloud.firestore {
       allow list: if signedIn()
         && (uid() in resource.data.memberIds || resource.data.offeredTo == uid());
 
+      // The code is this match's own: its record in `matchCodes` is written
+      // along with it (D26).
+      function takesCode() {
+        let code = request.resource.data.code;
+        return isMatchCode(code)
+          && getAfter(/databases/$(database)/documents/matchCodes/$(code)).data.matchId == matchId;
+      }
+
+      // The previous app version creates matches without a code: they are still
+      // accepted, and get one later (below).
       allow create: if signedIn()
         && validMatchShape(request.resource.data)
+        && (request.resource.data.get('code', null) == null || takesCode())
         && request.resource.data.owner == uid()
         && request.resource.data.createdBy == uid()
         && request.resource.data.createdAt == request.time
@@ -617,6 +655,12 @@ service cloud.firestore {
         && validOffer(request.resource.data)
         && isNewOfferStamped();
 
+      // The owner gives a code to a match that has none, created before codes
+      // existed. Once given, it never changes.
+      allow update: if isOwner()
+        && changedKeys() == ['code'].toSet()
+        && resource.data.get('code', null) == null
+        && takesCode();
 
       allow update: if changesAtMostTwoPlayers()
         && (isSelfJoin() || isSelfReturn() || isOfferAccepted() || isOfferDeclined()

@@ -148,7 +148,11 @@ export function MatchPage(): ReactNode {
     <KeyboardProvider>
       <TableOrderProvider>
         <Stack spacing={2}>
-          <MatchHeader view={view} onManagePlayers={() => openTab('table')} />
+          <MatchHeader
+            tableShown={wide || shownTab === 'table'}
+            view={view}
+            onManagePlayers={() => openTab('table')}
+          />
           {error && <Alert severity="error">{t('match.syncError')}</Alert>}
           {stale && (
             <Alert severity="info" variant="outlined">

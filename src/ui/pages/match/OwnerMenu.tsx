@@ -19,7 +19,7 @@ import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 
 import { useMyMatches } from '~/data/hooks';
 import {
@@ -34,6 +34,7 @@ import {
   updateMatchDetails,
 } from '~/data/matches';
 import { ownershipCandidates } from '~/domain/ownership';
+import { hasRoomForPlayer } from '~/domain/players';
 import { areSettingsLocked, MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
 
@@ -43,6 +44,8 @@ import { SettingsFields } from '../../components/SettingsFields';
 import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { t } from '../../i18n/t';
+import { MenuKey } from '../../keyboard/KeyCap';
+import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { type MatchView } from './types';
 
 type DialogKey = 'close' | 'settings' | 'status' | 'transfer';
@@ -296,12 +299,15 @@ export function OwnerMenu({
   view: MatchView;
 }): ReactNode {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const dialogs = useDialog<DialogKey>();
   const { dialog } = dialogs;
   const { pending, run } = useAction();
   const reopening = useAction();
   const betweenHands = view.match.status === MatchStatus.AWAITING;
   const closed = view.match.status === MatchStatus.CLOSED;
+  // J is for adding a player, so a full table has no use for it.
+  const managesByKey = betweenHands && hasRoomForPlayer(view.match);
   // The state the owner saw on asking to close, which closing is bound to.
   const [closingSeen, setClosingSeen] = useState(() => seenState(view));
 
@@ -327,9 +333,22 @@ export function OwnerMenu({
       .then((ok) => ok && onManagePlayers());
   };
 
+  const onLetter = useLetterKeys(
+    buttonRef,
+    closed
+      ? {}
+      : {
+          C: () => open('settings'),
+          E: () => open('close'),
+          J: managesByKey && !reopening.pending ? managePlayers : undefined,
+          S: () => open('status'),
+        },
+  );
+
   return (
     <>
       <IconButton
+        ref={buttonRef}
         aria-label={t('owner.menu')}
         aria-haspopup="menu"
         aria-expanded={anchor ? 'true' : undefined}
@@ -342,6 +361,7 @@ export function OwnerMenu({
         anchorEl={anchor}
         open={!!anchor}
         onClose={() => setAnchor(null)}
+        onKeyDownCapture={onLetter}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
@@ -351,6 +371,7 @@ export function OwnerMenu({
               <TuneOutlined fontSize="small" />
             </ListItemIcon>
             {t('owner.editSettings')}
+            <MenuKey>C</MenuKey>
           </MenuItem>
         )}
         {betweenHands && (
@@ -359,6 +380,7 @@ export function OwnerMenu({
               <GroupOutlined fontSize="small" />
             </ListItemIcon>
             {t('players.manage')}
+            {managesByKey && <MenuKey>J</MenuKey>}
           </MenuItem>
         )}
         {!closed && (
@@ -367,6 +389,7 @@ export function OwnerMenu({
               <SyncAltOutlined fontSize="small" />
             </ListItemIcon>
             {t('owner.changeStatus')}
+            <MenuKey>S</MenuKey>
           </MenuItem>
         )}
         <MenuItem onClick={() => open('transfer')}>
@@ -381,6 +404,7 @@ export function OwnerMenu({
               <FlagOutlined fontSize="small" />
             </ListItemIcon>
             {t('owner.close')}
+            <MenuKey>E</MenuKey>
           </MenuItem>
         )}
       </Menu>

@@ -2,24 +2,25 @@ import ShareOutlined from '@mui/icons-material/ShareOutlined';
 import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 
 import { useFeedback } from '../../components/Feedback';
 import { StatusChip } from '../../components/StatusChip';
 import { t } from '../../i18n/t';
+import { useKeyHint } from '../../keyboard/KeyCap';
+import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { OwnerMenu } from './OwnerMenu';
-import { ShortcutsButton } from './ShortcutsButton';
-import { type MatchView } from './types';
+import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
 export function MatchHeader({
-  view,
   onManagePlayers,
-}: {
-  onManagePlayers: () => void;
-  view: MatchView;
-}): ReactNode {
+  tableShown,
+  view,
+}: ShortcutsButtonProps & { onManagePlayers: () => void }): ReactNode {
   const { match } = view;
   const { notify } = useFeedback();
+  const shareButtonRef = useRef<HTMLButtonElement>(null);
+  const shareHint = useKeyHint('L');
 
   const share = async (): Promise<void> => {
     const url = `${window.location.origin}/matches/${match.id}`;
@@ -42,6 +43,8 @@ export function MatchHeader({
     await navigator.clipboard.writeText(url);
     notify(t('match.share.copied'), 'success');
   };
+
+  useLetterKeys(shareButtonRef, { L: () => share() });
 
   return (
     <Stack
@@ -67,8 +70,14 @@ export function MatchHeader({
         </Typography>
       </Stack>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexShrink: 0 }}>
-        <ShortcutsButton view={view} />
-        <Button variant="outlined" startIcon={<ShareOutlined />} onClick={() => share()}>
+        <ShortcutsButton tableShown={tableShown} view={view} />
+        <Button
+          ref={shareButtonRef}
+          variant="outlined"
+          startIcon={<ShareOutlined />}
+          onClick={() => share()}
+          {...shareHint}
+        >
           {t('match.share')}
         </Button>
         {view.isOwner && <OwnerMenu view={view} onManagePlayers={onManagePlayers} />}

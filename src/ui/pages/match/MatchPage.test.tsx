@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('~/data/hooks', () => ({
+  useEnsureMatchCode: () => undefined,
   useAuth: () => ({ user: { id: 'u2', name: 'Bruno Lima' } }),
   useMatch: () => state.match,
 }));

@@ -17,7 +17,7 @@ import {
 /**
  * Converts between Firestore documents and domain entities.
  *
- * Matches/{matchId}: name, owner, createdBy, createdAt, status, settings,
+ * Matches/{matchId}: name, code, owner, createdBy, createdAt, status, settings,
  * players: { [playerId]: player }, memberIds, currentHandId, handsPlayed,
  * activePlayerIds, lastSeat, offerId, offeredAt, offeredTo, offeredToName,
  * seatMove, seatMoveAt (a move saved in hops holding the table, renewed by each
@@ -26,7 +26,8 @@ import {
  * playerTurn, players, entries: { [playerId]: { bid, tricksWon } }, bidSum,
  * createdAt, closedAt. `bidSum` is kept for the security rules only; the app
  * adds up the bids from `entries`. users/{userId}: name, photoURL, updatedAt,
- * the user's public profile.
+ * the user's public profile. matchCodes/{code}: matchId, the match a code
+ * opens.
  */
 
 function toDate(value: unknown): Date | null {
@@ -99,6 +100,7 @@ export function matchFromDoc(id: string, data: DocumentData): Match {
 
   return {
     id,
+    code: typeof data.code === 'string' ? data.code : null,
     name: String(data.name ?? ''),
     owner: String(data.owner ?? ''),
     createdBy: String(data.createdBy ?? ''),

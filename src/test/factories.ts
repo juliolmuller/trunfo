@@ -44,6 +44,7 @@ export function buildMatch(overrides: { playerCount?: number } & Partial<Match> 
 
   return {
     id: 'match-1',
+    code: 'K7M2QX',
     name: 'Natal na casa da vó',
     owner: 'owner-uid',
     createdBy: 'owner-uid',

@@ -41,7 +41,10 @@ export function ConfirmDialog({
         <DialogContentText component="div">{body}</DialogContentText>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose}>{t('common.cancel')}</Button>
+        {/* Enter right after opening must not run something that can't be undone. */}
+        <Button autoFocus={destructive} onClick={onClose}>
+          {t('common.cancel')}
+        </Button>
         <Button
           variant="contained"
           color={destructive ? 'error' : 'primary'}
