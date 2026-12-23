@@ -49,6 +49,11 @@ function setScreen(size: 'phone' | 'wide'): void {
     Object.defineProperty(realMatchMedia(query), 'matches', { value: size === 'wide' });
 }
 
+beforeEach(() => {
+  // jsdom has no layout, so it can't scroll.
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+});
+
 afterEach(() => {
   window.matchMedia = realMatchMedia;
 });
@@ -209,6 +214,15 @@ describe('MatchPage', () => {
       await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
 
       expect(screen.getByRole('table', { name: 'Placar acumulado do jogo' })).toBeInTheDocument();
+    });
+
+    it('starts a section at its top when its tab is opened', async () => {
+      setScreen('phone');
+      renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
+
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
     });
 
     it('keeps the history out of wide screens until a hand is closed', () => {

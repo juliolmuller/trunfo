@@ -1,10 +1,12 @@
+import EmojiEventsOutlined from '@mui/icons-material/EmojiEventsOutlined';
+import History from '@mui/icons-material/History';
+import StyleOutlined from '@mui/icons-material/StyleOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import Tab from '@mui/material/Tab';
-import Tabs from '@mui/material/Tabs';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useParams } from 'react-router';
@@ -20,6 +22,7 @@ import { OfferActions } from '../../components/OfferActions';
 import { PageLoader } from '../../components/PageLoader';
 import { SidePanelLayout } from '../../components/SidePanelLayout';
 import { t } from '../../i18n/t';
+import { BottomTabs } from '../../layout/BottomTabs';
 import { PageContainer } from '../../layout/PageContainer';
 import { NotFoundPage } from '../not-found/NotFoundPage';
 import { HistoryPanel } from './HistoryPanel';
@@ -128,6 +131,13 @@ export function MatchPage(): ReactNode {
   const shownTab =
     (tab === 'scoreboard' && !hasHands) || (tab === 'history' && !hasHistory) ? 'table' : tab;
 
+  // The bar is in reach however far down the page is, and each section starts at
+  // its top.
+  const openTab = (next: TabKey): void => {
+    setTab(next);
+    window.scrollTo(0, 0);
+  };
+
   return withOffer(
     <TableOrderProvider>
       <Stack spacing={2}>
@@ -142,41 +152,12 @@ export function MatchPage(): ReactNode {
           <Alert severity="info">{t('match.readOnly')}</Alert>
         )}
 
-        {/* Phones: one section at a time, in tabs. Before the first hand there is
-            only the table, so there are no tabs. The table keeps its place either
-            way, so nothing the owner was doing resets when the first hand starts. */}
+        {/* Phones: one section at a time, with the tabs in a bar at the bottom
+            of the screen. Before the first hand there is only the table, so there
+            are no tabs. The table keeps its place either way, so nothing the owner
+            was doing resets when the first hand starts. */}
         {!wide && (
           <Box>
-            {hasHands && (
-              <Tabs
-                value={shownTab}
-                onChange={(_, value: TabKey) => setTab(value)}
-                variant="fullWidth"
-                aria-label={t('match.tabs.label')}
-                sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
-              >
-                <Tab
-                  value="table"
-                  label={t('match.tabs.table')}
-                  id="tab-table"
-                  aria-controls="panel-table"
-                />
-                <Tab
-                  value="scoreboard"
-                  label={t('match.tabs.scoreboard')}
-                  id="tab-scoreboard"
-                  aria-controls="panel-scoreboard"
-                />
-                {hasHistory && (
-                  <Tab
-                    value="history"
-                    label={t('match.tabs.history')}
-                    id="tab-history"
-                    aria-controls="panel-history"
-                  />
-                )}
-              </Tabs>
-            )}
             <Box
               {...(hasHands && {
                 'role': 'tabpanel',
@@ -188,6 +169,33 @@ export function MatchPage(): ReactNode {
               {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
               {shownTab === 'history' && history}
             </Box>
+            {hasHands && (
+              <BottomTabs value={shownTab} onChange={openTab} label={t('match.tabs.label')}>
+                <Tab
+                  value="table"
+                  label={t('match.tabs.table')}
+                  icon={<StyleOutlined />}
+                  id="tab-table"
+                  aria-controls="panel-table"
+                />
+                <Tab
+                  value="scoreboard"
+                  label={t('match.tabs.scoreboard')}
+                  icon={<EmojiEventsOutlined />}
+                  id="tab-scoreboard"
+                  aria-controls="panel-scoreboard"
+                />
+                {hasHistory && (
+                  <Tab
+                    value="history"
+                    label={t('match.tabs.history')}
+                    icon={<History />}
+                    id="tab-history"
+                    aria-controls="panel-history"
+                  />
+                )}
+              </BottomTabs>
+            )}
           </Box>
         )}
 

@@ -213,3 +213,14 @@ Twice, a pull request changed the Firestore security rules and nobody published 
 - Only the release branch publishes. Every deployment uses the same Firebase project, so a preview that published its rules would put unreviewed permissions in front of everyone.
 - The build signs in with a service account that can only manage rules, kept in a Vercel variable limited to the release branch.
 - Indexes are still deployed by hand: they seldom change, and the CLI doesn't wait for a new one to finish building.
+
+## D22. Phones show the match tabs at the bottom of the screen
+
+**Date:** 2026-12-22 · **Status:** accepted
+
+Ju asked for the _Mesa_, _Placar_ and _Histórico_ tabs to sit at the bottom of small screens, so the app feels like a native Android one. So:
+
+- Wherever the match shows tabs (below the `md` breakpoint), they are a bar fixed at the bottom edge of the screen, above the phone's safe area, each with an icon and its label. When each tab shows is unchanged ([D17](#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens)), and so are wide screens.
+- They stay tabs for assistive technology: only their place and look changed.
+- Opening a tab starts its section at the top of the page, since the bar can be reached from anywhere down the page.
+- The end of the page and the messages at the bottom of the screen always stay clear of the bar.

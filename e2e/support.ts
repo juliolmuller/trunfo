@@ -196,3 +196,31 @@ export async function openTab(page: Page, name: 'Histórico' | 'Mesa' | 'Placar'
     await expect(tab).toHaveAttribute('aria-selected', 'true');
   }
 }
+
+/**
+ * On phones the tabs sit at the bottom edge of the screen, and the end of the
+ * page scrolls clear of them. Wide screens have no tabs.
+ */
+export async function expectTabsAtBottom(page: Page): Promise<void> {
+  const tabs = page.getByRole('tablist', { name: 'Seções do jogo' });
+  const screen = page.viewportSize()!;
+
+  if (screen.width >= 900) {
+    await expect(tabs).toHaveCount(0);
+
+    return;
+  }
+
+  // Short enough for the page to scroll, however few players are in it.
+  await page.setViewportSize({ width: screen.width, height: 400 });
+  await expect(tabs).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+
+  const bar = (await tabs.boundingBox())!;
+  const panel = (await page.getByRole('tabpanel').boundingBox())!;
+
+  expect(bar.y + bar.height).toBeCloseTo(400, 0);
+  expect(panel.y + panel.height).toBeLessThanOrEqual(bar.y);
+
+  await page.setViewportSize(screen);
+}
