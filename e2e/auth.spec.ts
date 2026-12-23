@@ -19,6 +19,21 @@ test('a person signs in and signs out @desktop', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Chega de placar no papel.' })).toBeVisible();
 });
 
+test('on a phone, the sign-in icon in the header is large enough for a thumb', async ({ page }) => {
+  await page.goto('/');
+
+  const button = page.getByRole('banner').getByRole('button', { name: 'Entrar com Google' });
+
+  await expect(button).toBeVisible();
+  await expect(button).toHaveText('');
+
+  // As rendered, so a scaled-down button would fail too.
+  const target = (await button.boundingBox())!;
+
+  expect(target.width).toBeGreaterThanOrEqual(48);
+  expect(target.height).toBeGreaterThanOrEqual(48);
+});
+
 test('a player changes their public name and avatar, and the open match shows them', async ({
   page,
 }) => {
