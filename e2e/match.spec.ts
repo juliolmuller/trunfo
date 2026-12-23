@@ -200,6 +200,39 @@ test('a player joins by the link while the match is accepting players', async ({
   await expect(bruno.getByRole('button', { name: 'Entrar no jogo' })).toBeHidden();
 });
 
+test('a player opens a match by its code, only while it is accepting players', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Domingo');
+  const code = await page.getByLabel('Código do jogo').innerText();
+
+  expect(code).toMatch(/^[A-Z2-9]{6}$/);
+
+  const bruno = await newPerson(browser, baseURL);
+  const field = bruno.getByRole('textbox', { name: 'Entrar com o código do jogo' });
+
+  await signIn(bruno, 'Bruno');
+  await field.fill(code.toLowerCase());
+  await field.press('Enter');
+  await expect(bruno).toHaveURL(url);
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(bruno.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
+
+  // The match started: its code no longer opens it.
+  await bruno.goto('/');
+  await field.fill(code);
+  await field.press('Enter');
+  await expect(bruno.getByText('Esse jogo não está recebendo jogadores agora.')).toBeVisible();
+  await expect(bruno).toHaveURL(new URL('/', url).href);
+});
+
 test('a full hand: bids in turn, the bid sum rule, results and scores for everyone @desktop', async ({
   page,
   browser,
@@ -387,8 +420,11 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await openTab(page, 'Placar');
   await expect(scoreRow(page, 'Caio')).toContainText('−10');
 
-  // Letters, right after the window closes: a new player, then the end.
+  // Letters, right after the window closes: to the players, a new one, then the
+  // end.
   await openTab(page, 'Mesa');
+  await page.keyboard.press('j');
+  await expect(page.getByRole('heading', { name: 'Recebendo jogadores' })).toBeVisible();
   await page.keyboard.press('j');
   await page.keyboard.type('Duda');
   await page.keyboard.press('Enter');
@@ -541,7 +577,12 @@ test('the owner sets the starting score the table agreed on for a late joiner', 
 
   // Primo Léo sits down after the first hand and starts at 0.
   await openTab(page, 'Mesa');
-  await page.getByRole('button', { name: /Gerenciar jogadores/ }).click();
+  await expect(page.getByText('Gerenciar jogadores')).toHaveCount(0);
+  // From another tab, the menu brings the owner to the table.
+  await openTab(page, 'Placar');
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Gerenciar jogadores' }).click();
+  await expect(page.getByRole('heading', { name: 'Recebendo jogadores' })).toBeVisible();
   await expect(
     page.getByText('Entra no meio do jogo com 0 pontos.', { exact: false }),
   ).toBeVisible();
@@ -566,6 +607,10 @@ test('the owner sets the starting score the table agreed on for a late joiner', 
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toBeHidden();
   await expect(leo).toContainText('Entrou no meio com −10 pontos');
+
+  // The match goes on from the second hand.
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(page.getByText('Partida 2', { exact: true })).toBeVisible();
 
   await openTab(page, 'Placar');
   await expect(scoreRow(page, 'Primo Léo')).toContainText('−10');

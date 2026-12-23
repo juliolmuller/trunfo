@@ -51,7 +51,7 @@ describe('shortcutsFor', () => {
   });
 
   it('lists adding a player only while there is room', () => {
-    const view = buildView(MatchStatus.AWAITING, true);
+    const view = buildView(MatchStatus.PLAYERS_JOINING, true);
     const players = Array.from({ length: MAX_PLAYERS }, (_, seat) =>
       buildPlayer({ id: `p${seat}`, seat }),
     );
@@ -68,6 +68,13 @@ describe('shortcutsFor', () => {
 
     expect(scoring([1])).toContain('keyboard.does.choosePlayer');
     expect(scoring([1, 1])).not.toContain('keyboard.does.choosePlayer');
+  });
+
+  it('lists managing the players between hands, in any section', () => {
+    const shown = shortcutsFor(buildView(MatchStatus.AWAITING, true), { tableShown: false });
+
+    expect(shown).toContainEqual({ does: 'players.manage', keys: ['J'] });
+    expect(shown.map(({ does }) => does)).not.toContain('keyboard.does.addPlayer');
   });
 
   it('lists only the general keys for who is just watching', () => {

@@ -9,6 +9,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { type ReactNode } from 'react';
 
+import { useEnsureMatchCode } from '~/data/hooks';
 import { joinMatch, startMatch } from '~/data/matches';
 import { canJoin } from '~/domain/permissions';
 import { activePlayers, hasRoomForPlayer } from '~/domain/players';
@@ -20,6 +21,7 @@ import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
 import { EnterButton } from '../../../keyboard/EnterButton';
 import { useSignIn } from '../../../layout/AccountMenu';
+import { MatchCode } from '../MatchCode';
 import { PlayersSection } from '../PlayersSection';
 import { type MatchView } from '../types';
 
@@ -28,6 +30,9 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
   const signIn = useSignIn();
   const { match, user } = view;
   const players = activePlayers(match.players);
+
+  useEnsureMatchCode(match, view.isOwner);
+
   const missing = Math.max(0, MIN_PLAYERS - players.length);
 
   const start = (): void => {
@@ -104,6 +109,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
               <Typography variant="h3" component="h2">
                 {t('status.players joining')}
               </Typography>
+              {match.code && <MatchCode code={match.code} />}
               {view.me?.active && (
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                   <CheckCircleOutline fontSize="small" />

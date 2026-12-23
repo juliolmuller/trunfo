@@ -1,4 +1,5 @@
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
+import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import MoreVert from '@mui/icons-material/MoreVert';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import SyncAltOutlined from '@mui/icons-material/SyncAltOutlined';
@@ -33,6 +34,7 @@ import {
   updateMatchDetails,
 } from '~/data/matches';
 import { ownershipCandidates } from '~/domain/ownership';
+import { hasRoomForPlayer } from '~/domain/players';
 import { areSettingsLocked, MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
 
@@ -285,16 +287,27 @@ function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
 }
 
 /**
- * The owner's less frequent actions: status by hand, settings, ownership and
- * closing.
+ * The owner's less frequent actions: settings, the players between hands,
+ * status by hand, ownership and closing. `onManagePlayers` runs once the match
+ * is receiving players again.
  */
-export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
+export function OwnerMenu({
+  view,
+  onManagePlayers,
+}: {
+  onManagePlayers: () => void;
+  view: MatchView;
+}): ReactNode {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dialogs = useDialog<DialogKey>();
   const { dialog } = dialogs;
   const { pending, run } = useAction();
+  const reopening = useAction();
+  const betweenHands = view.match.status === MatchStatus.AWAITING;
   const closed = view.match.status === MatchStatus.CLOSED;
+  // J is for adding a player, so a full table has no use for it.
+  const managesByKey = betweenHands && hasRoomForPlayer(view.match);
   // The state the owner saw on asking to close, which closing is bound to.
   const [closingSeen, setClosingSeen] = useState(() => seenState(view));
 
@@ -308,6 +321,18 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
     dialogs.open(key);
   };
 
+  // The players are managed on the page the match started from, so the match
+  // goes back to it until the owner resumes.
+  const managePlayers = (): void => {
+    setAnchor(null);
+    reopening
+      .run(() => setStatus(view.match.id, MatchStatus.PLAYERS_JOINING, seenState(view)), {
+        error: (error) =>
+          error instanceof StaleHandError ? t('players.manage.stale') : t('match.actionError'),
+      })
+      .then((ok) => ok && onManagePlayers());
+  };
+
   const onLetter = useLetterKeys(
     buttonRef,
     closed
@@ -315,6 +340,7 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
       : {
           C: () => open('settings'),
           E: () => open('close'),
+          J: managesByKey && !reopening.pending ? managePlayers : undefined,
           S: () => open('status'),
         },
   );
@@ -346,6 +372,15 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
             </ListItemIcon>
             {t('owner.editSettings')}
             <MenuKey>C</MenuKey>
+          </MenuItem>
+        )}
+        {betweenHands && (
+          <MenuItem disabled={reopening.pending} onClick={managePlayers}>
+            <ListItemIcon>
+              <GroupOutlined fontSize="small" />
+            </ListItemIcon>
+            {t('players.manage')}
+            {managesByKey && <MenuKey>J</MenuKey>}
           </MenuItem>
         )}
         {!closed && (

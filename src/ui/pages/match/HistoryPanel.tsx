@@ -32,6 +32,7 @@ import { ScoreValue } from '../../components/ScoreValue';
 import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { t, tp } from '../../i18n/t';
+import { ignoreHeldEnter } from '../../keyboard/ignoreHeldEnter';
 import { useKeyboard } from '../../keyboard/KeyboardProvider';
 import { type MatchView } from './types';
 
@@ -125,7 +126,14 @@ function EditHandDialog({
       <DialogTitle>{t('history.editTitle', { number: hand.index + 1 })}</DialogTitle>
       <DialogContent>
         <DialogContentText sx={{ mb: 2 }}>{t('history.editHint')}</DialogContentText>
-        <Stack component="form" id={formId} noValidate onSubmit={save} spacing={2}>
+        <Stack
+          component="form"
+          id={formId}
+          noValidate
+          onKeyDown={ignoreHeldEnter}
+          onSubmit={save}
+          spacing={2}
+        >
           {hand.players.map((playerId, index) => {
             const player = view.playerById(playerId);
             const entry = entries[playerId];
@@ -314,6 +322,7 @@ export function HistoryPanel({ view }: { view: MatchView }): ReactNode {
                       setEditing(hand);
                       dialogs.open('edit');
                     }}
+                    onKeyDown={ignoreHeldEnter}
                     sx={{ mt: 1 }}
                   >
                     {t('history.edit')}

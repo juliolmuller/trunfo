@@ -116,11 +116,16 @@ export function MatchPage(): ReactNode {
     );
   }
 
-  const joining = view.match.status === MatchStatus.PLAYERS_JOINING;
+  // The joining page has its own list of players, and between hands the owner
+  // goes back to it from the menu.
+  const showsPlayers =
+    view.canManage
+    && view.match.status !== MatchStatus.PLAYERS_JOINING
+    && view.match.status !== MatchStatus.AWAITING;
   const table = (
     <Stack spacing={2}>
       <PhasePanel view={view} />
-      {!joining && view.canManage && <PlayersSection view={view} collapsible />}
+      {showsPlayers && <PlayersSection view={view} collapsible />}
     </Stack>
   );
   const history = <HistoryPanel view={view} />;
@@ -143,7 +148,11 @@ export function MatchPage(): ReactNode {
     <KeyboardProvider>
       <TableOrderProvider>
         <Stack spacing={2}>
-          <MatchHeader tableShown={wide || shownTab === 'table'} view={view} />
+          <MatchHeader
+            tableShown={wide || shownTab === 'table'}
+            view={view}
+            onManagePlayers={() => openTab('table')}
+          />
           {error && <Alert severity="error">{t('match.syncError')}</Alert>}
           {stale && (
             <Alert severity="info" variant="outlined">
