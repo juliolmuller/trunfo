@@ -136,7 +136,6 @@ function ResultRow({
   recordAction: RecordAction;
   view: MatchView;
 }): ReactNode {
-  const { run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const dialogs = useDialog<'record'>();
   const entry = hand.entries[player.id];
@@ -238,10 +237,10 @@ function ResultRow({
                 {t('scoring.record')}
               </MenuItem>
               <MenuItem
-                disabled={tricksWon === null}
+                disabled={tricksWon === null || recordAction.pending}
                 onClick={() => {
                   setAnchor(null);
-                  run(() => reportTricks(view.match.id, hand.id, player.id, null));
+                  recordAction.run(() => reportTricks(view.match.id, hand.id, player.id, null));
                 }}
               >
                 {t('scoring.clear')}

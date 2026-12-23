@@ -17,8 +17,9 @@ export type RecordAction = ReturnType<typeof useAction>;
 
 export interface RecordDialogProps {
   /**
-   * Runs the save. It belongs to the panel, so a save still on its way holds
-   * the next one even after this dialog was closed and opened again.
+   * Runs the save. It belongs to the panel, which also runs the row menus'
+   * writes with it, so a write still on its way holds the next one even after
+   * this dialog was closed and opened again.
    */
   action: RecordAction;
   allowed?: readonly number[];

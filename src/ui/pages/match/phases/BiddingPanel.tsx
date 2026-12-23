@@ -199,7 +199,6 @@ function BidRow({
   recordAction: RecordAction;
   view: MatchView;
 }): ReactNode {
-  const { run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const dialogs = useDialog<'record'>();
   const bid = hand.entries[player.id]?.bid ?? null;
@@ -270,10 +269,10 @@ function BidRow({
                 {t('bidding.record')}
               </MenuItem>
               <MenuItem
-                disabled={onTurn}
+                disabled={onTurn || recordAction.pending}
                 onClick={() => {
                   setAnchor(null);
-                  run(() => givePlayerTurn(view.match.id, hand.id, player.id));
+                  recordAction.run(() => givePlayerTurn(view.match.id, hand.id, player.id));
                 }}
               >
                 {t('bidding.giveTurn')}

@@ -369,6 +369,48 @@ describe('running a hand from the keyboard', () => {
 
       expect(screen.getByRole('dialog', { name: 'Palpite de Player 1' })).toBeInTheDocument();
       expect(placeBid).toHaveBeenCalledTimes(2);
+
+      // Nor does the turn change under it.
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 3' }));
+
+      expect(screen.getByRole('menuitem', { name: 'Dar a vez' })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
+    });
+
+    it('holds a correction while the result is being cleared, and the reverse', async () => {
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [2] }));
+
+      const pick = async (name: string): Promise<void> => {
+        await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
+        await user.click(screen.getByRole('menuitem', { name }));
+      };
+      let cleared = (): void => undefined;
+
+      vi.mocked(reportTricks).mockReturnValueOnce(
+        new Promise((resolve) => {
+          cleared = resolve;
+        }),
+      );
+      await pick('Liberar para informar de novo');
+      await pick('Registrar resultado');
+      await user.keyboard('1{Enter}');
+
+      expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p1', null);
+
+      await act(async () => cleared());
+      vi.mocked(reportTricks).mockReturnValueOnce(new Promise(() => undefined));
+      await user.keyboard('1{Enter}{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
+
+      expect(reportTricks).toHaveBeenLastCalledWith('match-1', 'hand-0', 'p1', 1);
+      expect(
+        screen.getByRole('menuitem', { name: 'Liberar para informar de novo' }),
+      ).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('does nothing when the owner recorded no bid', async () => {
