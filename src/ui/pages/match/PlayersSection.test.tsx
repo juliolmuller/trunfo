@@ -111,6 +111,18 @@ describe('PlayersSection', () => {
       expect(renamePlayer).not.toHaveBeenCalled();
       expect(dialog).toBeInTheDocument();
     });
+
+    it('counts a held Enter as one press, in the dialog and back on the menu button', async () => {
+      const dialog = await openDialog();
+      const field = within(dialog).getByRole('textbox', { name: 'Nome do jogador' });
+      const button = screen.getByRole('button', { name: 'Mais opções: Bia', hidden: true });
+
+      // `fireEvent` returns false when the browser is kept from acting on the key.
+      for (const element of [field, button]) {
+        expect(fireEvent.keyDown(element, { key: 'Enter' })).toBe(true);
+        expect(fireEvent.keyDown(element, { key: 'Enter', repeat: true })).toBe(false);
+      }
+    });
   });
 
   describe("changing a guest's avatar", () => {

@@ -22,7 +22,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from 'react';
 
 import {
   addGuest,
@@ -64,6 +64,16 @@ import { type MatchView } from './types';
  */
 function isWholeNumber(value: string): boolean {
   return value.trim() !== '' && Number.isInteger(Number(value));
+}
+
+/**
+ * Makes holding Enter count as one press. Otherwise its repeats would save a
+ * dialog as it opens or, once it closed, press the button that got the focus.
+ */
+function ignoreHeldEnter(event: KeyboardEvent): void {
+  if (event.key === 'Enter' && event.repeat) {
+    event.preventDefault();
+  }
 }
 
 function AddGuestForm({ view }: { view: MatchView }): ReactNode {
@@ -164,6 +174,7 @@ function PlayerActions({
         size="small"
         aria-label={`${t('common.more')}: ${player.name}`}
         onClick={(event) => setAnchor(event.currentTarget)}
+        onKeyDown={ignoreHeldEnter}
       >
         <MoreHoriz fontSize="small" />
       </IconButton>
@@ -267,7 +278,12 @@ function PlayerActions({
 
       <Dialog open={dialogs.dialog === 'rename'} onClose={dialogs.close} fullWidth maxWidth="xs">
         {/* A form, so Enter saves too. It has no box: the dialog lays out its parts. */}
-        <Box component="form" onSubmit={rename} sx={{ display: 'contents' }}>
+        <Box
+          component="form"
+          onKeyDown={ignoreHeldEnter}
+          onSubmit={rename}
+          sx={{ display: 'contents' }}
+        >
           <DialogTitle>{t('players.rename.title')}</DialogTitle>
           <DialogContent>
             <TextField
