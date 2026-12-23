@@ -316,7 +316,13 @@ export function OwnerMenu({ view }: { view: MatchView }): ReactNode {
       >
         <MoreVert />
       </IconButton>
-      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+      <Menu
+        anchorEl={anchor}
+        open={!!anchor}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
         {!closed && (
           <MenuItem onClick={() => open('settings')}>
             <ListItemIcon>
