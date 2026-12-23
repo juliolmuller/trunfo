@@ -1,0 +1,316 @@
+import { ThemeProvider } from '@mui/material/styles';
+import { act, fireEvent, render, type RenderResult, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { type ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { placeBid, reportTricks, startHand, startPlaying } from '~/data/matches';
+import { type Hand, MatchStatus } from '~/domain/types';
+import { buildHand, buildMatch } from '~/test/factories';
+import { FeedbackProvider } from '~/ui/components/Feedback';
+import { KeyboardProvider } from '~/ui/keyboard/KeyboardProvider';
+import { theme } from '~/ui/theme/theme';
+
+import { type MatchView } from '../types';
+import { PhasePanel } from './PhasePanel';
+
+vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
+vi.mock('~/data/matches', async (original) => ({
+  ...(await original<typeof import('~/data/matches')>()),
+  placeBid: vi.fn(() => Promise.resolve()),
+  reportTricks: vi.fn(() => Promise.resolve()),
+  startHand: vi.fn(() => Promise.resolve()),
+  startPlaying: vi.fn(() => Promise.resolve()),
+}));
+
+function screenOf(status: MatchStatus, hand: Hand | null): ReactElement {
+  const match = buildMatch({ currentHandId: hand?.id ?? null, status });
+  const view: MatchView = {
+    canManage: true,
+    currentHand: hand,
+    hands: hand ? [hand] : [],
+    isOwner: true,
+    match,
+    me: null,
+    playerById: (playerId) => match.players.find((player) => player.id === playerId),
+    rows: [],
+    user: null,
+  };
+
+  return (
+    <ThemeProvider theme={theme}>
+      <FeedbackProvider>
+        <KeyboardProvider>
+          <PhasePanel view={view} />
+          <input aria-label="Nome" />
+        </KeyboardProvider>
+      </FeedbackProvider>
+    </ThemeProvider>
+  );
+}
+
+const show = (status: MatchStatus, hand: Hand | null = null): RenderResult =>
+  render(screenOf(status, hand));
+
+const checked = (): null | string =>
+  screen.queryByRole('radio', { checked: true })?.getAttribute('aria-label') ?? null;
+
+const bidding = (bids: Array<null | number>, playerTurn: null | string): Hand =>
+  buildHand({ bids, cardsPerHand: 12, playerTurn });
+
+describe('running a hand from the keyboard', () => {
+  let user: ReturnType<typeof userEvent.setup>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    user = userEvent.setup({ delay: null });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.clearAllMocks();
+    localStorage.clear();
+  });
+
+  const pass = (ms: number): void => {
+    vi.setSystemTime(Date.now() + ms);
+  };
+
+  describe('while bidding', () => {
+    it('records the number typed for the player on turn, with nothing focused', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      await user.keyboard('10');
+
+      expect(checked()).toBe('10');
+      expect(placeBid).not.toHaveBeenCalled();
+
+      await user.keyboard('{Enter}');
+
+      expect(placeBid).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p1', 10);
+    });
+
+    it('explains why Enter does nothing without a number', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByText('Digite um número primeiro.')).toBeInTheDocument();
+      expect(placeBid).not.toHaveBeenCalled();
+    });
+
+    it('does not record the last selection after a number that is too high', async () => {
+      const hand = buildHand({ cardsPerHand: 8, playerTurn: 'p1' });
+
+      show(MatchStatus.BIDDING, hand);
+      await user.keyboard('39{Enter}');
+
+      expect(screen.getByText('O máximo é 8.')).toBeInTheDocument();
+      expect(placeBid).not.toHaveBeenCalled();
+    });
+
+    it('leaves the keys to a text field', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      await user.type(screen.getByRole('textbox', { name: 'Nome' }), '3{Enter}');
+
+      expect(checked()).toBeNull();
+    });
+
+    it('leaves combinations to the browser', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      await user.keyboard('{Control>}3{/Control}');
+
+      expect(checked()).toBeNull();
+    });
+
+    it('gives the keys only to an open dialog', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 3' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Registrar palpite' }));
+      await user.keyboard('4{Enter}');
+
+      expect(placeBid).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p3', 4);
+    });
+
+    it('keeps a number typed while saving for the next player', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}2');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([3], 'p2')));
+
+      expect(checked()).toBe('2');
+
+      await user.keyboard('{Enter}');
+
+      expect(placeBid).toHaveBeenLastCalledWith('match-1', 'hand-0', 'p2', 2);
+    });
+
+    it('drops the number when the player bids by themselves meanwhile', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('1');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([5], 'p2')));
+      await user.keyboard('0{Enter}');
+
+      expect(screen.getByText('Player 1 já registrou. Agora é Player 2.')).toBeInTheDocument();
+      expect(checked()).toBeNull();
+      expect(placeBid).not.toHaveBeenCalled();
+
+      pass(1000);
+      await user.keyboard('2');
+
+      expect(checked()).toBe('2');
+    });
+
+    it('moves on with Enter only a moment after the last bid', async () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      await user.keyboard('{Enter}');
+
+      expect(startPlaying).not.toHaveBeenCalled();
+
+      pass(1000);
+      await user.keyboard('{Enter}');
+
+      expect(startPlaying).toHaveBeenCalledOnce();
+    });
+
+    it('waits the same moment with the focus on the button', async () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      act(() => screen.getByRole('button', { name: 'Começar as rodadas' }).focus());
+      await user.keyboard('{Enter}');
+
+      expect(startPlaying).not.toHaveBeenCalled();
+
+      pass(1000);
+      await user.keyboard('{Enter}');
+
+      expect(startPlaying).toHaveBeenCalledOnce();
+    });
+
+    it('leaves combinations to the browser with the focus on the button', () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+
+      const button = screen.getByRole('button', { name: 'Começar as rodadas' });
+
+      // `fireEvent` returns false when the default action was prevented.
+      expect(fireEvent.keyDown(button, { ctrlKey: true, key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(false);
+    });
+
+    it('does not carry a number over to the hand dealt in place of a canceled one', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}2');
+      view.rerender(screenOf(MatchStatus.BIDDING, { ...bidding([3], 'p2'), id: 'another-hand' }));
+
+      expect(checked()).toBeNull();
+    });
+
+    it('moves on at once with a click', async () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      await user.click(screen.getByRole('button', { name: 'Começar as rodadas' }));
+
+      expect(startPlaying).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the number typed for a later player when an old save fails', async () => {
+      let failFirst = (): void => undefined;
+
+      vi.mocked(placeBid).mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            failFirst = () => reject(new Error('offline'));
+          }),
+      );
+
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([5], 'p2')));
+      pass(1000);
+      await user.keyboard('4{Enter}2');
+      await act(async () => failFirst());
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([5, 4], 'p3')));
+
+      expect(checked()).toBe('2');
+    });
+  });
+
+  describe('while scoring', () => {
+    it('records the number typed for the next player', async () => {
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [1] }));
+      await user.keyboard('2{Enter}');
+
+      expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p2', 2);
+    });
+
+    it('drops what was typed when the player reports another number during the save', async () => {
+      const scoring = (tricksWon: number[]): ReactElement =>
+        screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon }));
+      const view = render(scoring([]));
+
+      await user.keyboard('1{Enter}2');
+      view.rerender(scoring([0]));
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByText('Player 1 já registrou. Agora é Player 2.')).toBeInTheDocument();
+      expect(checked()).toBeNull();
+      expect(reportTricks).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('between hands', () => {
+    it('deals the number of cards typed', async () => {
+      show(MatchStatus.AWAITING);
+      pass(1000);
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      await user.keyboard('12{Enter}');
+
+      expect(startHand).toHaveBeenCalledExactlyOnceWith(
+        'match-1',
+        expect.objectContaining({ cardsPerHand: 12, leadPlayer: 'p1' }),
+      );
+    });
+
+    it('does not deal zero cards', async () => {
+      show(MatchStatus.AWAITING);
+      pass(1000);
+      await user.keyboard('{Enter}0{Enter}');
+
+      expect(screen.getByText('O mínimo é 1.')).toBeInTheDocument();
+      expect(startHand).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('when the shortcuts are turned off in another tab', () => {
+    it('stops hearing the page', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      localStorage.setItem('trunfo.keyboard.shortcuts', 'false');
+      act(() => {
+        window.dispatchEvent(new StorageEvent('storage', { key: 'trunfo.keyboard.shortcuts' }));
+      });
+      await user.keyboard('3');
+
+      expect(checked()).toBeNull();
+    });
+  });
+
+  describe('when the shortcuts are off', () => {
+    beforeEach(() => {
+      localStorage.setItem('trunfo.keyboard.shortcuts', 'false');
+    });
+
+    it('works only with the focus on the cards', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      await user.keyboard('3');
+
+      expect(checked()).toBeNull();
+
+      act(() => screen.getByRole('radio', { name: '0' }).focus());
+      await user.keyboard('3');
+
+      expect(checked()).toBe('3');
+    });
+  });
+});

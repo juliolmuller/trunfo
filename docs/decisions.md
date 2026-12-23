@@ -246,3 +246,18 @@ With avatars now identifying every player ([D21](#d21-players-are-identified-by-
 - The avatar is the guest's `photoURL`, kept in the match like their name, so it shows wherever a player is shown, to everyone, and only in that match.
 - Like a rename, it can change in any phase until the match is closed, while the guest is at the table.
 - The owner can't change a user player's photo: it comes from that person's profile. The security rules enforce both, and accept only a generated avatar or none for a guest, never a photo from an account.
+
+## D24. The owner runs a hand from the keyboard
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+Ju asked for easier data entry on a computer, mainly for the owner: typing the numbers, using the arrows, and shortcuts to run the match. So:
+
+- The match page hears the keyboard wherever the focus is, and gives each key to the number being entered, then to the main action of the phase. Moving the focus to the cards at each turn was considered: a click anywhere else would break it, and the focus would jump whenever a player submits from their phone.
+- Typing only selects. Enter records, so the app never guesses whether a number is complete. A second digit joins the first within 1.5 seconds, when the result is within the hand.
+- Up and right increase, down and left decrease, as in a [slider](https://www.w3.org/WAI/ARIA/apg/patterns/slider/).
+- Enter also moves the match to its next phase, but only one second after that becomes possible, so a double tap on the last bid doesn't.
+- When someone else's submission moves the entry to another player, the number being typed is dropped, the owner is told, and the keys are ignored for one second.
+- Text fields, open menus and dialogs, and combinations with Ctrl, Alt or Cmd keep their keys.
+- The hints show only on devices with a mouse or a touchpad, or once a key or the switch below was used, so phones stay as they were. While the keys are off, the button that opens their list shows everywhere, so they can be turned back on.
+- The keys can be turned off on each device, which [WCAG 2.1.4](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html) requires of single-character shortcuts.

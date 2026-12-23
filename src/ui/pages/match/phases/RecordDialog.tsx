@@ -3,10 +3,14 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
+import Stack from '@mui/material/Stack';
 import { type ReactNode, useState } from 'react';
 
 import { NumberPicker } from '../../../components/NumberPicker';
 import { t } from '../../../i18n/t';
+import { useEnterHint } from '../../../keyboard/KeyCap';
+import { NumberKeysHint, TypedNumber } from '../../../keyboard/NumberKeysHint';
+import { useNumberKeys } from '../../../keyboard/useNumberKeys';
 
 export interface RecordDialogProps {
   allowed?: readonly number[];
@@ -31,22 +35,38 @@ export function RecordDialog({
   onClose,
 }: RecordDialogProps): ReactNode {
   const [value, setValue] = useState<null | number>(initial);
-  // A value picked before the allowed ones changed can't be saved.
-  const valid = value !== null && (!allowed || allowed.includes(value));
+  const save = (): void => {
+    if (value !== null && !pending) {
+      onSave(value);
+    }
+  };
+  const keys = useNumberKeys({
+    onChange: setValue,
+    onConfirm: save,
+    range: { allowed, max, min: 0 },
+    saving: pending,
+    value,
+  });
+  const enterHint = useEnterHint(keys.canConfirm);
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="sm">
       <DialogTitle>{title}</DialogTitle>
       <DialogContent>
-        <NumberPicker label={title} max={max} value={value} onChange={setValue} allowed={allowed} />
+        <Stack direction="row" sx={{ justifyContent: 'flex-end' }}>
+          <TypedNumber keys={keys} />
+        </Stack>
+        <NumberPicker label={title} keys={keys} />
+        <NumberKeysHint keys={keys} />
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
         <Button
           variant="contained"
-          disabled={!valid}
+          disabled={!keys.canConfirm}
           loading={pending}
-          onClick={() => valid && onSave(value)}
+          onClick={save}
+          {...enterHint}
         >
           {t('common.save')}
         </Button>

@@ -29,12 +29,18 @@ export function allTricksReported(hand: Pick<Hand, 'entries' | 'players'>): bool
 /**
  * The next player whose result the owner collects: the first one in bidding
  * order, from the lead player, who has not reported yet. `null` when everyone
- * has reported.
+ * has reported. `exceptPlayerId` leaves one player out, such as the one whose
+ * result is being saved.
  */
 export function nextToReport(
   hand: Pick<Hand, 'entries' | 'leadPlayer' | 'players'>,
+  exceptPlayerId?: string,
 ): null | string {
-  return biddingOrder(hand).find((playerId) => !hasReported(hand, playerId)) ?? null;
+  return (
+    biddingOrder(hand).find(
+      (playerId) => playerId !== exceptPlayerId && !hasReported(hand, playerId),
+    ) ?? null
+  );
 }
 
 export type ScoringProblem = 'missingResults' | 'sumMismatch';

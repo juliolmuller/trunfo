@@ -18,6 +18,7 @@ import { CardFan } from '../../../cards/CardFan';
 import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
+import { EnterButton } from '../../../keyboard/EnterButton';
 import { useSignIn } from '../../../layout/AccountMenu';
 import { PlayersSection } from '../PlayersSection';
 import { type MatchView } from '../types';
@@ -152,7 +153,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
           spacing={1}
           sx={{ gridArea: 'start', alignItems: { xs: 'stretch', sm: 'flex-end' } }}
         >
-          <Button
+          <EnterButton
             variant="contained"
             size="large"
             disabled={missing > 0}
@@ -160,7 +161,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
             onClick={start}
           >
             {t('players.start')}
-          </Button>
+          </EnterButton>
           {missing > 0 && (
             <Typography
               variant="body2"

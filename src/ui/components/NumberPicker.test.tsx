@@ -5,7 +5,28 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { renderWithTheme } from '~/test/render';
 
-import { NumberPicker } from './NumberPicker';
+import { useNumberKeys } from '../keyboard/useNumberKeys';
+import { NumberPicker as Picker } from './NumberPicker';
+
+function NumberPicker({
+  allowed,
+  label,
+  max,
+  onChange,
+  onConfirm = () => undefined,
+  value,
+}: {
+  allowed?: number[];
+  label: string;
+  max: number;
+  onChange: (value: null | number) => void;
+  onConfirm?: () => void;
+  value: null | number;
+}) {
+  const keys = useNumberKeys({ onChange, onConfirm, range: { allowed, max, min: 0 }, value });
+
+  return <Picker label={label} keys={keys} />;
+}
 
 function cardOf(radio: HTMLElement): HTMLElement {
   return radio.firstElementChild as HTMLElement;
@@ -162,6 +183,34 @@ describe('NumberPicker', () => {
 
       expect(screen.getByRole('radio', { name: '0' })).toHaveAttribute('tabindex', '0');
       expect(screen.getByRole('radio', { name: '2' })).toHaveAttribute('tabindex', '-1');
+    });
+  });
+
+  describe('with the focus in it', () => {
+    it('increases with the up arrow and decreases with the down arrow', async () => {
+      const onChange = vi.fn();
+
+      renderWithTheme(<NumberPicker label="Palpite" max={3} value={1} onChange={onChange} />);
+      screen.getByRole('radio', { name: '1' }).focus();
+      await userEvent.keyboard('{ArrowUp}');
+
+      expect(onChange).toHaveBeenLastCalledWith(2);
+
+      await userEvent.keyboard('{ArrowDown}');
+
+      expect(onChange).toHaveBeenLastCalledWith(0);
+    });
+
+    it('confirms with Enter instead of selecting again', async () => {
+      const onConfirm = vi.fn();
+
+      renderWithTheme(
+        <NumberPicker label="Palpite" max={3} value={1} onChange={vi.fn()} onConfirm={onConfirm} />,
+      );
+      await userEvent.click(screen.getByRole('radio', { name: '1' }));
+      await userEvent.keyboard('{Enter}');
+
+      expect(onConfirm).toHaveBeenCalledOnce();
     });
   });
 });

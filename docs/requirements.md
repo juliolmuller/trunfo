@@ -141,6 +141,16 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
   - in bidding, by setting `playerTurn` back to that player, which unlocks their bid so they can submit it again;
   - in scoring, by clearing the player's value back to `null`.
 
+### Keyboard
+
+Whoever has a keyboard can enter their numbers and, as the owner, run a whole hand without a mouse ([D24](./decisions.md#d24-the-owner-runs-a-hand-from-the-keyboard)):
+
+- Digits and arrow keys select a bid, a result or the cards per hand, and Enter records it. Selecting never saves anything.
+- Two digits typed one after the other make one number when it exists in the hand: `1` `0` is 10 with 10 cards or more, and 0 with fewer.
+- Enter also runs the main action of the phase: start the match, deal, start playing, collect the results and close the hand.
+- A number typed for a player who submits it themselves meanwhile is dropped, never recorded for the next player.
+- `?` lists the keys that work at the moment. The same list has a switch, kept on each device, that limits the keys to the control in focus.
+
 ### History
 
 - While the match is not closed, the owner can open any past hand and correct its bids and tricks won. Scores are recomputed from the corrected values.

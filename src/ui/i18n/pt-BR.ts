@@ -56,6 +56,29 @@ export const ptBR = {
   'profile.note':
     'A mudança aparece também nas partidas em andamento. Partidas encerradas ficam como foram jogadas.',
 
+  // Keyboard
+  'keyboard.typed': 'Digitado: {value}',
+  'keyboard.numberHint': 'Digite o número ou use as setas. Backspace apaga.',
+  'keyboard.oneMoreDigit': 'Digite mais um número.',
+  'keyboard.empty': 'Digite um número primeiro.',
+  'keyboard.notAllowed': 'Pela regra da soma, não dá para escolher {value}.',
+  'keyboard.tooHigh': 'O máximo é {max}.',
+  'keyboard.tooLow': 'O mínimo é {min}.',
+  'keyboard.interrupted': '{name} já registrou. Agora é {next}.',
+  'keyboard.interruptedLast': '{name} já registrou.',
+  'keyboard.shortcuts': 'Atalhos',
+  'keyboard.title': 'Atalhos do teclado',
+  'keyboard.enable': 'Usar o teclado em qualquer lugar da tela',
+  'keyboard.enableHint':
+    'Vale só neste aparelho. Desligado, os números e as setas funcionam depois de entrar nas cartas com Tab.',
+  'keyboard.does.bid': 'Escolher o palpite',
+  'keyboard.does.tricks': 'Escolher as rodadas feitas',
+  'keyboard.does.step': 'Aumentar ou diminuir o número',
+  'keyboard.does.ends': 'Ir para o menor ou o maior número',
+  'keyboard.does.erase': 'Apagar o que foi digitado',
+  'keyboard.does.close': 'Fechar a janela sem salvar',
+  'keyboard.does.help': 'Mostrar estes atalhos',
+
   // Avatar picker
   'avatar.photo': 'Foto',
   'avatar.photo.account': 'Foto da conta',

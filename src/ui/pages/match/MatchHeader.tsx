@@ -8,6 +8,7 @@ import { useFeedback } from '../../components/Feedback';
 import { StatusChip } from '../../components/StatusChip';
 import { t } from '../../i18n/t';
 import { OwnerMenu } from './OwnerMenu';
+import { ShortcutsButton } from './ShortcutsButton';
 import { type MatchView } from './types';
 
 export function MatchHeader({ view }: { view: MatchView }): ReactNode {
@@ -59,7 +60,8 @@ export function MatchHeader({ view }: { view: MatchView }): ReactNode {
           {match.name}
         </Typography>
       </Stack>
-      <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+      <Stack direction="row" spacing={1} useFlexGap sx={{ flexShrink: 0 }}>
+        <ShortcutsButton view={view} />
         <Button variant="outlined" startIcon={<ShareOutlined />} onClick={() => share()}>
           {t('match.share')}
         </Button>
