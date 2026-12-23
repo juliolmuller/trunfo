@@ -14,24 +14,24 @@ The whole codebase is in English, including entities, fields and the database sc
 
 **Date:** 2026-12-14 · **Status:** accepted · **Supersedes:** the `Game` > `Match` > `Round` naming in the README and current code
 
-| Português            | Before  | Now     |
-| -------------------- | ------- | ------- |
-| Jogo                 | `Game`  | `Match` |
-| Partida              | `Match` | `Hand`  |
+| Português | Before | Now |
+|---|---|---|
+| Jogo | `Game` | `Match` |
+| Partida | `Match` | `Hand` |
 | Rodada (de descarte) | `Round` | `Trick` |
 
 Reasoning:
 
-- **`Trick`** is the standard English name for a pass where each player plays one card and one player takes it (_vaza_ in Portuguese). Trunfo is a _trick-taking game_, like Hearts, Spades, Bridge and Oh Hell, its closest relative.
-- **`Hand`** is the standard card-game term for one deal played to the end. It doesn't clash with _rodada_ or _jogo_.
-- **`Round` was dropped** because it sounds like _rodada_ (a trick) but in English usually means a whole deal. Either reading would confuse someone.
+- **`Trick`** is the standard English name for a pass where each player plays one card and one player takes it (*vaza* in Portuguese). Trunfo is a *trick-taking game*, like Hearts, Spades, Bridge and Oh Hell, its closest relative.
+- **`Hand`** is the standard card-game term for one deal played to the end. It doesn't clash with *rodada* or *jogo*.
+- **`Round` was dropped** because it sounds like *rodada* (a trick) but in English usually means a whole deal. Either reading would confuse someone.
 - **`Match` instead of `Game`** for the whole session, because `Game` can also be read as "the game of Trunfo" itself. `Match` makes it clear that it is one specific session, with those players and that scoreboard.
 
 ## D3. Name the per-hand player records `bid` and `tricksWon`
 
 **Date:** 2026-12-14 · **Status:** accepted · **Supersedes:** `betsCount` and `hitsCount`
 
-Each hand records, per player, a `bid` (_palpite_, `a`) and the number of `tricksWon` (_rodadas feitas_, `g`). `bid` is the established term in trick-taking games, and `tricksWon` says exactly what is counted. The app does not need a `Trick` entity, since it never records individual tricks, only these totals.
+Each hand records, per player, a `bid` (*palpite*, `a`) and the number of `tricksWon` (*rodadas feitas*, `g`). `bid` is the established term in trick-taking games, and `tricksWon` says exactly what is counted. The app does not need a `Trick` entity, since it never records individual tricks, only these totals.
 
 Related names: `cardsPerHand` (`r`), `leadPlayer`, `handScore`, `totalScore`.
 
@@ -56,9 +56,9 @@ The match keeps one `MatchStatus`, which covers both the match lifecycle and the
 
 The two hand phases are renamed to the glossary terms:
 
-| Before                                  | Now                   |
-| --------------------------------------- | --------------------- |
-| `PLAYERS_BIDDING` (`players bidding`)   | `BIDDING` (`bidding`) |
+| Before | Now |
+|---|---|
+| `PLAYERS_BIDDING` (`players bidding`) | `BIDDING` (`bidding`) |
 | `REPORTING_TRICKS` (`reporting tricks`) | `SCORING` (`scoring`) |
 
 Matches already saved with the old values must be converted when the code changes.
@@ -132,7 +132,7 @@ The rewrite first picked provisional answers for some open questions in the [rul
 - **Settings after the start:** once the first hand has started, only the match name and its players can change. The other settings are fixed.
 - **Ownership transfer:** only a `user` can own a match. The owner offers the match to any `user` who played in any of the owner's matches, so the choice is limited to people they already know. The offer waits until the recipient accepts; meanwhile the match goes on normally and still belongs to the current owner, who can cancel the offer. The recipient sees the offered match at the top of the list where their own matches appear, marked as pending, and may get an in-app notice. This is the one way a match they haven't joined reaches their list: it stays there only as a pending offer, which they accept or decline, and leaves the list if the offer is declined or cancelled.
 - **Players leaving:** only the owner removes a player, and only between hands. A removed player becomes inactive: they don't count toward the cards per hand or similar limits. They come back only when the owner reopens the match to players (`PLAYERS_JOINING`).
-- **Showing inactive players:** a hand lists only the players dealt into it, and marks one who has since left. The scoreboard for the whole match hides inactive players, shown dimmed only when an _incluir inativos_ switch is on (a local, per-device choice).
+- **Showing inactive players:** a hand lists only the players dealt into it, and marks one who has since left. The scoreboard for the whole match hides inactive players, shown dimmed only when an *incluir inativos* switch is on (a local, per-device choice).
 - **`mustEqual` with earlier bids:** each bid is limited to what still fits in `r`, so the sum can never go over. Bids that are forced (every player still to bid must bid 0, or the last player must bid `r − Σa`) are filled in by the app, without asking those players. In every case the last player's bid is automatic.
 - **Cards per hand:** there is no cards sequence setting; this supersedes `cardsSequence` in [D4](#d4-group-the-agreed-variants-in-matchsettings). The owner picks the number of cards for each hand, and the app suggests one: 1 for the first hand; then the previous number plus the step between the last two hands (+1 when there is only one). When the last two hands had the same number, the step is −1 at the maximum for the players at the table and +1 otherwise, so the suggestion stays at the maximum once and then turns back (for example 7, 8 → 8 and 7, 8, 8 → 7), and the same at 1. The suggestion is always kept between 1 and the maximum for the players at the table now, so after players join it never goes over the lower maximum (for example 7, 8 with a maximum that dropped to 6 → 6).
 - **Last hand:** there is no last hand. Only the owner closes the match, deliberately.
