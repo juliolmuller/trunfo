@@ -22,7 +22,15 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, type KeyboardEvent, type ReactNode, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   addGuest,
@@ -54,6 +62,7 @@ import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
+import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { GuestAvatarDialog } from './GuestAvatarDialog';
 import { type PlayerReorder, SortablePlayers } from './SortablePlayers';
 import { useTableOrder } from './TableOrder';
@@ -76,7 +85,13 @@ function ignoreHeldEnter(event: KeyboardEvent): void {
   }
 }
 
-function AddGuestForm({ view }: { view: MatchView }): ReactNode {
+function AddGuestForm({
+  inputRef,
+  view,
+}: {
+  inputRef: Ref<HTMLInputElement>;
+  view: MatchView;
+}): ReactNode {
   const { pending, run } = useAction();
   const [name, setName] = useState('');
   // The same rule the save applies: a late join once a hand was closed.
@@ -119,9 +134,16 @@ function AddGuestForm({ view }: { view: MatchView }): ReactNode {
       <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
         <TextField
           size="small"
+          inputRef={inputRef}
           label={t('players.addGuest.label')}
           value={name}
           onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            // Back to the shortcuts, which a text field keeps off.
+            if (event.key === 'Escape' && event.target instanceof HTMLElement) {
+              event.target.blur();
+            }
+          }}
           helperText={late ? t('players.addGuest.lateHint') : t('players.addGuest.hint')}
           slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
         />
@@ -466,6 +488,33 @@ export function PlayersSection({
   view: MatchView;
 }): ReactNode {
   const count = activePlayers(view.match.players).length;
+  const sectionRef = useRef<HTMLDivElement>(null);
+  const guestNameRef = useRef<HTMLInputElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const focusOnUnfoldRef = useRef(false);
+
+  // The field can take the focus as soon as the section starts to unfold, so
+  // the name can be typed right away. The page scrolls to it once unfolded.
+  useLayoutEffect(() => {
+    if (expanded && focusOnUnfoldRef.current) {
+      focusOnUnfoldRef.current = false;
+      guestNameRef.current?.focus({ preventScroll: true });
+    }
+  }, [expanded]);
+
+  const addPlayer = (): void => {
+    if (collapsible && !expanded) {
+      focusOnUnfoldRef.current = true;
+      setExpanded(true);
+    } else {
+      guestNameRef.current?.focus();
+    }
+  };
+
+  useLetterKeys(sectionRef, {
+    J: view.canManage && hasRoomForPlayer(view.match) ? addPlayer : undefined,
+  });
+
   const content = (
     <Stack spacing={2}>
       {view.canManage && (
@@ -474,7 +523,7 @@ export function PlayersSection({
         </Typography>
       )}
       <PlayersList view={view} />
-      {view.canManage && <AddGuestForm view={view} />}
+      {view.canManage && <AddGuestForm view={view} inputRef={guestNameRef} />}
     </Stack>
   );
 
@@ -482,8 +531,23 @@ export function PlayersSection({
     return (
       // The card draws the border and the corners. An accordion styles its own
       // corners by its position among siblings, which leaves them uneven.
-      <Card>
-        <Accordion disableGutters square sx={{ '&::before': { display: 'none' } }}>
+      <Card ref={sectionRef}>
+        <Accordion
+          disableGutters
+          square
+          expanded={expanded}
+          onChange={(_, open) => setExpanded(open)}
+          slotProps={{
+            transition: {
+              onEntered: () => {
+                if (document.activeElement === guestNameRef.current) {
+                  guestNameRef.current?.scrollIntoView({ block: 'center' });
+                }
+              },
+            },
+          }}
+          sx={{ '&::before': { display: 'none' } }}
+        >
           <AccordionSummary expandIcon={<ExpandMore />} sx={{ py: 0.5 }}>
             <Typography variant="h5" component="h2">
               {t('players.manage')}{' '}
@@ -499,11 +563,15 @@ export function PlayersSection({
   }
 
   return (
-    <Card>
+    <Card ref={sectionRef}>
       <CardContent>
         <Stack
           direction="row"
-          sx={{ justifyContent: 'space-between', alignItems: 'baseline', mb: 1 }}
+          sx={{
+            justifyContent: 'space-between',
+            alignItems: 'baseline',
+            mb: 1,
+          }}
         >
           <Typography variant="h4" component="h2">
             {t('players.title')}

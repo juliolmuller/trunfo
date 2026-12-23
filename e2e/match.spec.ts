@@ -325,6 +325,18 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   ).toBeVisible();
   await expect(page.getByText('Vez de Caio', { exact: true })).toBeVisible();
 
+  // Backspace corrects the last bid: 10, then 9, then 10 again.
+  for (const bid of ['9', '10']) {
+    await page.keyboard.press('Backspace');
+    await expect(page.getByRole('dialog', { name: 'Palpite de Bia' })).toBeVisible();
+    await page.keyboard.type(bid);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(
+      total('Palpites', 'Bia').getByRole('img', { name: `Palpite de Bia: ${bid}` }),
+    ).toBeVisible();
+  }
+
   // Arrows, starting at zero.
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowUp');
@@ -353,10 +365,27 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await expect(scoreRow(page, 'Bia')).toContainText('+100');
   await expect(scoreRow(page, 'Caio')).toContainText('+20');
 
+  // The list has the keys of the table only while the table is on the screen.
+  await openTab(page, 'Mesa');
   await page.keyboard.press('Shift+?');
   await expect(page.getByRole('dialog', { name: 'Atalhos do teclado' })).toContainText(
     'Dar as cartas',
   );
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toBeHidden();
+
+  // Letters, right after the window closes: a new player, then the end.
+  await openTab(page, 'Mesa');
+  await page.keyboard.press('j');
+  await page.keyboard.type('Duda');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('list', { name: 'Jogadores na mesa' })).toContainText('Duda');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('e');
+  await expect(page.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Jogo encerrado').first()).toBeVisible();
 });
 
 test('a spectator without an account follows a match live', async ({ page, browser, baseURL }) => {
