@@ -10,7 +10,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
 import { closeHand, reportTricks } from '~/data/matches';
 import { biddingOrder } from '~/domain/bidding';
@@ -30,9 +30,10 @@ import { EnterButton } from '../../../keyboard/EnterButton';
 import { type MatchView } from '../types';
 import { type EntryHandover, useEntryHandover } from './entryHandover';
 import { HandHeader } from './HandHeader';
+import { type OnRecord, useLastRecord } from './lastRecord';
 import { NumberEntry } from './NumberEntry';
 import { OwnerHandMenu } from './OwnerHandMenu';
-import { RecordDialog } from './RecordDialog';
+import { type RecordAction, RecordDialog } from './RecordDialog';
 
 /**
  * The card where tricks won are entered: by a player for themselves, or by the
@@ -42,10 +43,12 @@ function ReportEntry({
   view,
   hand,
   handover,
+  onRecord,
   player,
 }: {
   hand: Hand;
   handover: EntryHandover;
+  onRecord?: OnRecord;
   player: MatchPlayer;
   view: MatchView;
 }): ReactNode {
@@ -66,7 +69,10 @@ function ReportEntry({
         max={hand.cardsPerHand}
         nextId={nextToReport(hand, player.id)}
         onSubmit={(tricksWon) =>
-          run(() => reportTricks(view.match.id, hand.id, player.id, tricksWon))
+          run(async () => {
+            await reportTricks(view.match.id, hand.id, player.id, tricksWon);
+            onRecord?.(player.id, tricksWon);
+          })
         }
         playerId={player.id}
         registeredFor={(playerId) => hand.entries[playerId]?.tricksWon ?? null}
@@ -77,12 +83,47 @@ function ReportEntry({
   );
 }
 
+/**
+ * The owner records or corrects a player's result, in any order.
+ */
+function ResultDialog({
+  action,
+  view,
+  hand,
+  player,
+  onClose,
+  onRecord,
+}: {
+  action: RecordAction;
+  hand: Hand;
+  onClose: () => void;
+  onRecord: OnRecord;
+  player: MatchPlayer;
+  view: MatchView;
+}): ReactNode {
+  return (
+    <RecordDialog
+      action={action}
+      title={t('scoring.pickFor', { name: player.name })}
+      max={hand.cardsPerHand}
+      initial={hand.entries[player.id]?.tricksWon ?? null}
+      onClose={onClose}
+      onSave={async (value) => {
+        await reportTricks(view.match.id, hand.id, player.id, value);
+        onRecord(player.id, value);
+      }}
+    />
+  );
+}
+
 function ResultRow({
   view,
   hand,
   handover,
+  onRecord,
   player,
   collecting,
+  recordAction,
 }: {
   /**
    * Whether the owner enters this player's result now, in this row.
@@ -90,10 +131,11 @@ function ResultRow({
   collecting: boolean;
   hand: Hand;
   handover: EntryHandover;
+  onRecord: OnRecord;
   player: MatchPlayer;
+  recordAction: RecordAction;
   view: MatchView;
 }): ReactNode {
-  const { pending, run } = useAction();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const dialogs = useDialog<'record'>();
   const entry = hand.entries[player.id];
@@ -127,7 +169,9 @@ function ResultRow({
                 ? t('scoring.pending')
                 : hit
                   ? t('scoring.hit')
-                  : t('scoring.missed', { diff: Math.abs((entry?.bid ?? 0) - tricksWon) })
+                  : t('scoring.missed', {
+                      diff: Math.abs((entry?.bid ?? 0) - tricksWon),
+                    })
             }
           />
         </Box>
@@ -136,7 +180,10 @@ function ResultRow({
             width={32}
             value={entry?.bid ?? 0}
             suit="orange"
-            label={t('bidding.bidOf', { name: player.name, bid: entry?.bid ?? 0 })}
+            label={t('bidding.bidOf', {
+              name: player.name,
+              bid: entry?.bid ?? 0,
+            })}
           />
           <PlayingCard
             key={hand.id}
@@ -190,29 +237,23 @@ function ResultRow({
                 {t('scoring.record')}
               </MenuItem>
               <MenuItem
-                disabled={tricksWon === null}
+                disabled={tricksWon === null || recordAction.pending}
                 onClick={() => {
                   setAnchor(null);
-                  run(() => reportTricks(view.match.id, hand.id, player.id, null));
+                  recordAction.run(() => reportTricks(view.match.id, hand.id, player.id, null));
                 }}
               >
                 {t('scoring.clear')}
               </MenuItem>
             </Menu>
             {dialogs.dialog === 'record' && (
-              <RecordDialog
-                title={t('scoring.pickFor', { name: player.name })}
-                max={hand.cardsPerHand}
-                initial={tricksWon}
-                pending={pending}
+              <ResultDialog
+                action={recordAction}
+                view={view}
+                hand={hand}
+                player={player}
                 onClose={dialogs.close}
-                onSave={(value) => {
-                  const closeThis = dialogs.closer();
-
-                  run(() => reportTricks(view.match.id, hand.id, player.id, value)).then(
-                    (ok) => ok && closeThis(),
-                  );
-                }}
+                onRecord={onRecord}
               />
             )}
           </>
@@ -224,6 +265,7 @@ function ResultRow({
           view={view}
           hand={hand}
           handover={handover}
+          onRecord={onRecord}
           player={player}
         />
       )}
@@ -246,14 +288,20 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   // The owner collects the results one at a time, in table order from the lead
   // player, right in that player's row.
   const collectingId = view.canManage ? nextToReport(hand) : null;
-  const handover = useEntryHandover(
-    view,
-    collectingId,
-    (playerId) => hand.entries[playerId]?.tricksWon ?? null,
-  );
+  const registeredFor = (playerId: string): null | number =>
+    hand.entries[playerId]?.tricksWon ?? null;
+  const handover = useEntryHandover(view, collectingId, registeredFor);
+  const recordAction = useAction();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const lastRecord = useLastRecord({
+    canCorrect: view.canManage,
+    element: cardRef,
+    registeredFor,
+  });
+  const correcting = lastRecord.correctingId ? view.playerById(lastRecord.correctingId) : undefined;
 
   return (
-    <Card>
+    <Card ref={cardRef}>
       <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack spacing={2}>
           <HandHeader hand={hand} title={t('scoring.title')} />
@@ -267,7 +315,9 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 view={view}
                 hand={hand}
                 handover={handover}
+                onRecord={lastRecord.onRecord}
                 player={player}
+                recordAction={recordAction}
                 collecting={player.id === collectingId}
               />
             ))}
@@ -283,7 +333,10 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
           </Typography>
           {problem === 'sumMismatch' && (
             <Alert severity="warning">
-              {t('scoring.problem.sumMismatch', { sum, tricks: hand.cardsPerHand })}
+              {t('scoring.problem.sumMismatch', {
+                sum,
+                tricks: hand.cardsPerHand,
+              })}
             </Alert>
           )}
           {view.canManage && (
@@ -307,6 +360,16 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
           )}
         </Stack>
       </CardContent>
+      {correcting && (
+        <ResultDialog
+          action={recordAction}
+          view={view}
+          hand={hand}
+          player={correcting}
+          onClose={lastRecord.stop}
+          onRecord={lastRecord.onRecord}
+        />
+      )}
     </Card>
   );
 }

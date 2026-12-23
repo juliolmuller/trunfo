@@ -27,7 +27,7 @@ const show = (): RenderResult =>
   render(
     <ThemeProvider theme={theme}>
       <KeyboardProvider>
-        <ShortcutsButton view={view} />
+        <ShortcutsButton tableShown view={view} />
       </KeyboardProvider>
     </ThemeProvider>,
   );

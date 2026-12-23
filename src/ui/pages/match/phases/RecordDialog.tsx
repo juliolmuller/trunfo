@@ -4,40 +4,59 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Stack from '@mui/material/Stack';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { NumberPicker } from '../../../components/NumberPicker';
+import { type useAction } from '../../../components/useAction';
 import { t } from '../../../i18n/t';
 import { useEnterHint } from '../../../keyboard/KeyCap';
 import { NumberKeysHint, TypedNumber } from '../../../keyboard/NumberKeysHint';
 import { useNumberKeys } from '../../../keyboard/useNumberKeys';
 
+export type RecordAction = ReturnType<typeof useAction>;
+
 export interface RecordDialogProps {
+  /**
+   * Runs the save. It belongs to the panel, which also runs the row menus'
+   * writes with it, so a write still on its way holds the next one even after
+   * this dialog was closed and opened again.
+   */
+  action: RecordAction;
   allowed?: readonly number[];
   initial: null | number;
   max: number;
   onClose: () => void;
-  onSave: (value: number) => void;
-  pending: boolean;
+  onSave: (value: number) => Promise<void>;
   title: string;
 }
 
 /**
- * The owner records a bid or a result on behalf of a player.
+ * The owner records a bid or a result on behalf of a player. Closes once saved,
+ * unless it was closed before that.
  */
 export function RecordDialog({
+  action: { pending, run },
   title,
   max,
   initial,
   allowed,
-  pending,
   onSave,
   onClose,
 }: RecordDialogProps): ReactNode {
   const [value, setValue] = useState<null | number>(initial);
+  const openRef = useRef(true);
+
+  useEffect(() => {
+    openRef.current = true;
+
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
+
   const save = (): void => {
     if (value !== null && !pending) {
-      onSave(value);
+      run(() => onSave(value)).then((ok) => ok && openRef.current && onClose());
     }
   };
   const keys = useNumberKeys({
