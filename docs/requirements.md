@@ -22,7 +22,7 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 
 The scoreboard is public so that anyone at the table can audit the match, even without an account.
 
-A match is reached only by its link. The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`, or in `offeredTo` for a pending offer.
+A match is reached by its link, at any time, or by its code, while it is accepting players ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)). The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`, or in `offeredTo` for a pending offer.
 
 ## Match owner
 
@@ -96,6 +96,7 @@ The owner can set any status by hand. The rules below say what the app checks wh
 
 ### Joining
 
+- Each match has a unique code of 6 characters, shown on its page while it is `PLAYERS_JOINING`. Typing it on the home page opens the match, signed in or not. In any other status the code opens nothing, and the app says the match is not accepting players; it works again if the owner reopens the match to players. The security rules enforce this ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)).
 - Users can join a match by themselves only while it is `PLAYERS_JOINING`.
 - At most 20 players can be at the table; players who left don't count. Joining, adding a player or bringing one back is refused while 20 are at the table, and the security rules enforce this.
 - The owner can add `guest` players in any status before `CLOSED`. A `user` player always joins by themselves, so no one is put in a match without agreeing ([D14](./decisions.md#d14-users-join-matches-by-themselves)). A player added or joining after the first hand is a late joiner. They start with `0` points, and the owner can then set the starting score the players agreed on ([D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).

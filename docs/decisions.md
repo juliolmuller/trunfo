@@ -274,3 +274,15 @@ Follows [D24](#d24-the-owner-runs-a-hand-from-the-keyboard), for what isn't part
 - Transferring ownership and removing a player have no letter: they are rare, and hard to undo.
 - Backspace corrects only what this device's owner recorded in the current phase, and opens a window instead of undoing: the match has no history of single values to go back to, and an undo could overwrite what a player submitted since.
 - The home page follows the same switch, which is on the match page.
+
+## D26. A match has a code to join it
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+The home page had a field to paste a match link. Ju pointed out that whoever has the link can open it in the browser, and asked for the original idea instead: a unique code of 6 characters per match, which opens it only while it is accepting players. So:
+
+- The code has capital letters and digits, without `0`, `O`, `1`, `I` and `L`, which are easily mistaken for each other when read across the table. Case, spaces and hyphens don't matter when typing it.
+- `matchCodes/{code}` holds the id of the match the code opens, and the match keeps its `code`. Both are written at once, and the security rules never let a code be replaced, so no two matches share one. A query on the matches was considered: it would need them to be listable, and nothing would keep codes unique.
+- The rules let a code be read only while its match is `PLAYERS_JOINING`, so the limit holds outside the app too, for the owner as well. The match itself stays public to whoever has its link, in any status.
+- A match keeps its code for good, so reopening it to players makes the same code work again.
+- A match created before this gets its code when its owner opens it while it is accepting players.

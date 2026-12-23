@@ -16,10 +16,12 @@ import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type FormEvent, type ReactNode, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
 import { useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
+import { findMatchByCode } from '~/data/matches';
+import { isMatchCode, MATCH_CODE_LENGTH, normalizeMatchCode } from '~/domain/matchCode';
 import { activePlayers } from '~/domain/players';
 import { type Match } from '~/domain/types';
 
@@ -27,13 +29,13 @@ import { CardFan } from '../../cards/CardFan';
 import { EmptyState } from '../../components/EmptyState';
 import { OfferActions } from '../../components/OfferActions';
 import { StatusChip } from '../../components/StatusChip';
+import { useAction } from '../../components/useAction';
 import { formatDate } from '../../i18n/format';
 import { t, tp } from '../../i18n/t';
 import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { useKeyHint } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { useSignIn } from '../../layout/AccountMenu';
-import { parseMatchLink } from './matchLink';
 
 const heroCards = [
   { value: 7, suit: 'blue' as const },
@@ -93,41 +95,85 @@ function Hero({ children, hideArtWhenStacked = false }: HeroProps): ReactNode {
   );
 }
 
-function OpenByLink(): ReactNode {
+/**
+ * Opens a match by its code, only while it is accepting players
+ * (docs/decisions.md#d26-a-match-has-a-code-to-join-it).
+ */
+function OpenByCode(): ReactNode {
   const navigate = useNavigate();
+  const { pending, run } = useAction();
   const [value, setValue] = useState('');
-  const [invalid, setInvalid] = useState(false);
+  const [problem, setProblem] = useState<null | string>(null);
+  const openRef = useRef(true);
+
+  useEffect(() => {
+    openRef.current = true;
+
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
 
   const submit = (event: FormEvent): void => {
     event.preventDefault();
 
-    const id = parseMatchLink(value);
-
-    if (id) {
-      navigate(`/matches/${id}`);
-    } else {
-      setInvalid(true);
+    // Enter submits the form even while its button is loading.
+    if (pending) {
+      return;
     }
+
+    if (!isMatchCode(value)) {
+      setProblem(t('home.code.invalid', { length: MATCH_CODE_LENGTH }));
+
+      return;
+    }
+
+    run(
+      async () => {
+        const result = await findMatchByCode(value);
+
+        // Whoever left this page meanwhile stays where they went.
+        if (!openRef.current) {
+          return;
+        }
+
+        if (result.status === 'found') {
+          navigate(`/matches/${result.matchId}`);
+        } else {
+          setProblem(t(`home.code.${result.status}`));
+        }
+      },
+      { error: t('home.code.error') },
+    );
   };
 
   return (
     <Box component="form" onSubmit={submit} noValidate>
       <TextField
-        label={t('home.open.label')}
-        placeholder={t('home.open.placeholder')}
+        label={t('home.code.label')}
+        placeholder={t('home.code.placeholder')}
         value={value}
         onChange={(event) => {
-          setValue(event.target.value);
-          setInvalid(false);
+          setValue(normalizeMatchCode(event.target.value));
+          setProblem(null);
         }}
-        error={invalid}
-        helperText={invalid ? t('home.open.invalid') : ' '}
+        error={problem !== null}
+        helperText={problem ?? ' '}
         size="small"
         slotProps={{
+          formHelperText: { role: 'status' },
+          htmlInput: { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false },
           input: {
+            autoComplete: 'off',
+            readOnly: pending,
             endAdornment: (
               <InputAdornment position="end">
-                <IconButton type="submit" edge="end" aria-label={t('home.open.submit')}>
+                <IconButton
+                  type="submit"
+                  edge="end"
+                  loading={pending}
+                  aria-label={t('home.code.submit')}
+                >
                   <ArrowForward />
                 </IconButton>
               </InputAdornment>
@@ -330,7 +376,7 @@ export function HomePage(): ReactNode {
         <Typography variant="body2" sx={{ color: 'text.secondary' }}>
           {t('home.watchHint')}
         </Typography>
-        <OpenByLink />
+        <OpenByCode />
       </Hero>
     );
   }
@@ -349,7 +395,7 @@ export function HomePage(): ReactNode {
             <NewMatchButton />
           </KeyboardProvider>
         </Box>
-        <OpenByLink />
+        <OpenByCode />
       </Hero>
       <Stack component="section" spacing={2} aria-labelledby="my-matches">
         <Typography id="my-matches" variant="h3" component="h2">
