@@ -286,6 +286,16 @@ describe('MatchPage', () => {
       expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
     });
 
+    it('takes the Tab key from the open tab into its section on phones', async () => {
+      setScreen('phone');
+      renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+      await userEvent.tab();
+
+      expect(screen.getByRole('tabpanel')).toContainElement(document.activeElement as HTMLElement);
+    });
+
     it('shows the history in its own tab on phones', async () => {
       setScreen('phone');
       renderMatch();

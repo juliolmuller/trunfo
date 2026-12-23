@@ -155,20 +155,10 @@ export function MatchPage(): ReactNode {
         {/* Phones: one section at a time, with the tabs in a bar at the bottom
             of the screen. Before the first hand there is only the table, so there
             are no tabs. The table keeps its place either way, so nothing the owner
-            was doing resets when the first hand starts. */}
+            was doing resets when the first hand starts. The tabs come first in the
+            document, so the Tab key goes from the open tab into its section. */}
         {!wide && (
           <Box>
-            <Box
-              {...(hasHands && {
-                'role': 'tabpanel',
-                'id': `panel-${shownTab}`,
-                'aria-labelledby': `tab-${shownTab}`,
-              })}
-            >
-              {shownTab === 'table' && table}
-              {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
-              {shownTab === 'history' && history}
-            </Box>
             {hasHands && (
               <BottomTabs value={shownTab} onChange={openTab} label={t('match.tabs.label')}>
                 <Tab
@@ -196,6 +186,17 @@ export function MatchPage(): ReactNode {
                 )}
               </BottomTabs>
             )}
+            <Box
+              {...(hasHands && {
+                'role': 'tabpanel',
+                'id': `panel-${shownTab}`,
+                'aria-labelledby': `tab-${shownTab}`,
+              })}
+            >
+              {shownTab === 'table' && table}
+              {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
+              {shownTab === 'history' && history}
+            </Box>
           </Box>
         )}
 
