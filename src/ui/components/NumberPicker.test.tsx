@@ -7,6 +7,10 @@ import { renderWithTheme } from '~/test/render';
 
 import { NumberPicker } from './NumberPicker';
 
+function cardOf(radio: HTMLElement): HTMLElement {
+  return radio.firstElementChild as HTMLElement;
+}
+
 describe('NumberPicker', () => {
   it('offers every value from zero to the maximum', () => {
     renderWithTheme(<NumberPicker label="Palpite" max={3} value={null} onChange={vi.fn()} />);
@@ -32,6 +36,72 @@ describe('NumberPicker', () => {
     renderWithTheme(<NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} />);
 
     expect(screen.getByRole('radio', { name: '1' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  describe('presentation', () => {
+    it('shows the selected value at full opacity and full size', () => {
+      renderWithTheme(<NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} />);
+
+      const card = cardOf(screen.getByRole('radio', { name: '1' }));
+
+      expect(card).toHaveStyle({ opacity: '1', transform: 'scale(1)' });
+    });
+
+    it('dims and shrinks the values that are not selected', () => {
+      renderWithTheme(<NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} />);
+
+      for (const name of ['0', '2']) {
+        expect(cardOf(screen.getByRole('radio', { name }))).toHaveStyle({
+          opacity: '0.7',
+          transform: 'scale(0.88)',
+        });
+      }
+    });
+
+    it('does not outline the selected value', () => {
+      renderWithTheme(<NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} />);
+
+      const selected = screen.getByRole('radio', { name: '1' });
+      const unselected = screen.getByRole('radio', { name: '0' });
+
+      expect(getComputedStyle(selected).outlineStyle).toBe('none');
+      expect(getComputedStyle(selected).outlineStyle).toBe(
+        getComputedStyle(unselected).outlineStyle,
+      );
+    });
+
+    it('dims disallowed values further', () => {
+      renderWithTheme(
+        <NumberPicker label="Palpite" max={3} value={1} onChange={vi.fn()} allowed={[0, 1, 3]} />,
+      );
+
+      expect(cardOf(screen.getByRole('radio', { name: '2' }))).toHaveStyle({
+        opacity: '0.25',
+        transform: 'scale(0.88)',
+      });
+    });
+
+    it('dims a selected value that is no longer allowed', () => {
+      renderWithTheme(
+        <NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} allowed={[0, 2]} />,
+      );
+
+      expect(cardOf(screen.getByRole('radio', { name: '1' }))).toHaveStyle({
+        opacity: '0.25',
+        transform: 'scale(1)',
+      });
+    });
+
+    it('transitions opacity and transform smoothly', () => {
+      renderWithTheme(<NumberPicker label="Palpite" max={2} value={1} onChange={vi.fn()} />);
+
+      for (const name of ['0', '1']) {
+        const transition = getComputedStyle(cardOf(screen.getByRole('radio', { name }))).transition;
+
+        expect(transition).toContain('transform 0.16s');
+        expect(transition).toContain('opacity 0.16s');
+      }
+    });
   });
 
   describe('with disallowed values', () => {

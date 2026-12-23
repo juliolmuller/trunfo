@@ -29,9 +29,9 @@ export interface PlayingCardProps extends Omit<BoxProps, 'children'> {
 }
 
 /**
- * An Elfer Raus card that can flip between its back and its face, used for
- * bids, avatars and decoration. The flip respects `prefers-reduced-motion`
- * through the theme's global rule.
+ * An Elfer Raus card that can flip between its back and its face, used for bids
+ * and decoration. The flip respects `prefers-reduced-motion` through the
+ * theme's global rule.
  */
 export function PlayingCard({
   value = '',

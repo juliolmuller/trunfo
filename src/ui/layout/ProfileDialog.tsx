@@ -1,5 +1,4 @@
 import Refresh from '@mui/icons-material/Refresh';
-import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
@@ -26,6 +25,7 @@ import {
 import { MAX_NAME_LENGTH } from '~/domain/settings';
 import { type User } from '~/domain/types';
 
+import { PlayerAvatar } from '../components/PlayerAvatar';
 import { useAction } from '../components/useAction';
 import { type MessageKey, t, tp } from '../i18n/t';
 
@@ -51,8 +51,8 @@ function initialSeeds(current: null | string): string[] {
 interface PhotoOptionProps {
   disabled: boolean;
   label: string;
-  name: string;
   onSelect: () => void;
+  person: { id: string; name: string };
   photoURL: null | string;
   selected: boolean;
   size?: number;
@@ -64,7 +64,7 @@ interface PhotoOptionProps {
 function PhotoOption({
   disabled,
   label,
-  name,
+  person,
   photoURL,
   selected,
   onSelect,
@@ -86,14 +86,7 @@ function PhotoOption({
         transition: 'border-color 120ms',
       }}
     >
-      <Avatar
-        src={photoURL ?? undefined}
-        alt=""
-        slotProps={{ img: { referrerPolicy: 'no-referrer' } }}
-        sx={{ width: size, height: size, bgcolor: photoURL ? 'action.hover' : undefined }}
-      >
-        {name.charAt(0)}
-      </Avatar>
+      <PlayerAvatar person={{ ...person, photoURL }} size={size} />
     </ButtonBase>
   );
 }
@@ -137,7 +130,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
       ? [generated.seed, ...seeds.slice(0, CANDIDATES - 1)]
       : seeds;
   const nameValid = isValidProfileName(name);
-  const shownName = name.trim() || user.name;
+  const person = { id: user.id, name: name.trim() || user.name };
 
   // A save finishing after this form was closed, maybe while a new one is
   // open, must not close that one.
@@ -192,19 +185,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
         <DialogContentText>{t('profile.body')}</DialogContentText>
 
         <Stack direction="row" spacing={2} sx={{ alignItems: 'center', mt: 2 }}>
-          <Avatar
-            src={photoURL ?? undefined}
-            alt=""
-            slotProps={{ img: { referrerPolicy: 'no-referrer' } }}
-            sx={{
-              width: 64,
-              height: 64,
-              fontSize: 28,
-              bgcolor: photoURL ? 'action.hover' : undefined,
-            }}
-          >
-            {shownName.charAt(0)}
-          </Avatar>
+          <PlayerAvatar person={{ ...person, photoURL }} size={64} />
           <TextField
             autoFocus
             fullWidth
@@ -231,7 +212,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
             <PhotoOption
               disabled={pending}
               label={t('profile.photo.account')}
-              name={shownName}
+              person={person}
               photoURL={user.accountPhotoURL}
               selected={photoURL === user.accountPhotoURL}
               onSelect={() => setPhotoDraft({ url: user.accountPhotoURL })}
@@ -240,7 +221,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
           <PhotoOption
             disabled={pending}
             label={t('profile.photo.none')}
-            name={shownName}
+            person={person}
             photoURL={null}
             selected={photoURL === null}
             onSelect={() => setPhotoDraft({ url: null })}
@@ -286,7 +267,7 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
                 disabled={pending}
                 key={seed}
                 label={t('profile.avatar', { number: index + 1 })}
-                name={shownName}
+                person={person}
                 photoURL={url}
                 selected={photoURL === url}
                 onSelect={() => setPhotoDraft({ url })}
