@@ -162,7 +162,7 @@ export interface User {
 export interface Profile {
   name: string;
   /**
-   * `null` shows no photo, only the player's seat card and initial.
+   * `null` shows no photo, only the player's initials.
    */
   photoURL: null | string;
 }

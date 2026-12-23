@@ -172,7 +172,7 @@ export function ScoreboardPanel({
                     },
                   }}
                 >
-                  <Box component="td" sx={{ textAlign: 'left !important' }}>
+                  <Box component="td" sx={{ textAlign: 'left !important', pr: 1.25 }}>
                     <Typography
                       variant="numeral"
                       sx={{
