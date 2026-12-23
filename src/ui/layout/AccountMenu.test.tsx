@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,14 +15,28 @@ vi.mock('./ProfileDialog', () => ({ ProfileDialog: () => null }));
 
 const realMatchMedia = window.matchMedia;
 
+let size: 'phone' | 'wide';
+let listeners: Set<() => void>;
+
 /**
- * Answers the "below `sm`" query the way a phone or a wide screen would.
+ * Answers the "below `sm`" query the way a phone or a wide screen would, and
+ * tells the listeners when the size changes.
  */
-function setScreen(size: 'phone' | 'wide'): void {
-  window.matchMedia = (query: string) =>
-    Object.defineProperty(realMatchMedia(query), 'matches', {
-      value: size === 'phone' && query.includes('max-width'),
-    });
+function setScreen(next: 'phone' | 'wide'): void {
+  size = next;
+  act(() => listeners.forEach((listener) => listener()));
+}
+
+function matchScreen(query: string): MediaQueryList {
+  return Object.defineProperties(realMatchMedia(query), {
+    matches: { get: () => size === 'phone' && query.includes('max-width') },
+    addEventListener: {
+      value: (_type: string, listener: () => void) => listeners.add(listener),
+    },
+    removeEventListener: {
+      value: (_type: string, listener: () => void) => listeners.delete(listener),
+    },
+  });
 }
 
 function renderMenu(): void {
@@ -37,6 +51,8 @@ function renderMenu(): void {
 
 describe('AccountMenu', () => {
   beforeEach(() => {
+    listeners = new Set();
+    window.matchMedia = matchScreen;
     vi.mocked(signInWithGoogle).mockReset().mockResolvedValue();
   });
 
@@ -69,6 +85,35 @@ describe('AccountMenu', () => {
       renderMenu();
 
       expect(screen.getByText('Entrar com Google')).toBeVisible();
+    });
+  });
+
+  it('keeps the focus on the sign-in button when the screen changes size', () => {
+    setScreen('wide');
+    renderMenu();
+
+    const button = screen.getByRole('button', { name: 'Entrar com Google' });
+
+    button.focus();
+
+    setScreen('phone');
+
+    expect(screen.queryByText('Entrar com Google')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+
+    setScreen('wide');
+
+    expect(screen.getByText('Entrar com Google')).toBeVisible();
+    expect(button).toHaveFocus();
+  });
+
+  it('gives the icon a touch target of at least 48 px', () => {
+    setScreen('phone');
+    renderMenu();
+
+    expect(screen.getByRole('button', { name: 'Entrar com Google' })).toHaveStyle({
+      minWidth: '48px',
+      minHeight: '48px',
     });
   });
 });

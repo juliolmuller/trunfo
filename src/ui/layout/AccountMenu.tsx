@@ -57,32 +57,26 @@ export function useSignIn(): () => Promise<void> {
 
 /**
  * The sign-in button of the top bar. On a phone its text would fill the bar and
- * crowd the brand, so it is an icon there.
+ * crowd the brand, so it is an icon there. It is the same button at every
+ * width, so it keeps the keyboard focus when the screen is resized or turned.
  */
 function SignInButton(): ReactNode {
   const signIn = useSignIn();
   const compact = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
 
-  if (compact) {
-    return (
-      <Tooltip title={t('auth.signIn')}>
-        <IconButton color="primary" aria-label={t('auth.signIn')} onClick={() => signIn()}>
-          <Login />
-        </IconButton>
-      </Tooltip>
-    );
-  }
-
   return (
-    <Button
-      variant="contained"
-      color="primary"
-      size="small"
-      onClick={() => signIn()}
-      sx={{ mr: 0.5 }}
-    >
-      {t('auth.signIn')}
-    </Button>
+    <Tooltip title={compact ? t('auth.signIn') : ''}>
+      <Button
+        variant={compact ? 'text' : 'contained'}
+        color="primary"
+        size="small"
+        aria-label={t('auth.signIn')}
+        onClick={() => signIn()}
+        sx={compact ? { minWidth: 48, minHeight: 48, p: 0 } : { mr: 0.5 }}
+      >
+        {compact ? <Login /> : t('auth.signIn')}
+      </Button>
+    </Tooltip>
   );
 }
 
