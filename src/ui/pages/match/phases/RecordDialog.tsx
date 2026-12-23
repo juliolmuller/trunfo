@@ -7,13 +7,20 @@ import Stack from '@mui/material/Stack';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { NumberPicker } from '../../../components/NumberPicker';
-import { useAction } from '../../../components/useAction';
+import { type useAction } from '../../../components/useAction';
 import { t } from '../../../i18n/t';
 import { useEnterHint } from '../../../keyboard/KeyCap';
 import { NumberKeysHint, TypedNumber } from '../../../keyboard/NumberKeysHint';
 import { useNumberKeys } from '../../../keyboard/useNumberKeys';
 
+export type RecordAction = ReturnType<typeof useAction>;
+
 export interface RecordDialogProps {
+  /**
+   * Runs the save. It belongs to the panel, so a save still on its way holds
+   * the next one even after this dialog was closed and opened again.
+   */
+  action: RecordAction;
   allowed?: readonly number[];
   initial: null | number;
   max: number;
@@ -27,6 +34,7 @@ export interface RecordDialogProps {
  * unless it was closed before that.
  */
 export function RecordDialog({
+  action: { pending, run },
   title,
   max,
   initial,
@@ -35,7 +43,6 @@ export function RecordDialog({
   onClose,
 }: RecordDialogProps): ReactNode {
   const [value, setValue] = useState<null | number>(initial);
-  const { pending, run } = useAction();
   const openRef = useRef(true);
 
   useEffect(() => {

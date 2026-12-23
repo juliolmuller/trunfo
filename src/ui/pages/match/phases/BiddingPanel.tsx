@@ -15,14 +15,7 @@ import Typography from '@mui/material/Typography';
 import { type ReactNode, useRef, useState } from 'react';
 
 import { givePlayerTurn, placeBid, startPlaying } from '~/data/matches';
-import {
-  allowedBids,
-  biddingOrder,
-  bidsProblem,
-  bidSum,
-  hasBid,
-  nextPlayerTurn,
-} from '~/domain/bidding';
+import { allowedBids, biddingOrder, bidsProblem, bidSum, nextPlayerTurn } from '~/domain/bidding';
 import { canPlaceOwnBid } from '~/domain/permissions';
 import { BidSumRule, type Hand, type MatchPlayer } from '~/domain/types';
 
@@ -37,10 +30,10 @@ import { EnterButton } from '../../../keyboard/EnterButton';
 import { type MatchView } from '../types';
 import { type EntryHandover, useEntryHandover } from './entryHandover';
 import { HandHeader } from './HandHeader';
-import { useLastRecord } from './lastRecord';
+import { type OnRecord, useLastRecord } from './lastRecord';
 import { NumberEntry } from './NumberEntry';
 import { OwnerHandMenu } from './OwnerHandMenu';
-import { RecordDialog } from './RecordDialog';
+import { type RecordAction, RecordDialog } from './RecordDialog';
 
 const glow = keyframes`
   0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--mui-palette-secondary-main) 45%, transparent); }
@@ -92,7 +85,7 @@ function BidEntry({
 }: {
   hand: Hand;
   handover: EntryHandover;
-  onRecord?: (playerId: string) => void;
+  onRecord?: OnRecord;
   player: MatchPlayer;
   view: MatchView;
 }): ReactNode {
@@ -142,11 +135,12 @@ function BidEntry({
         label={question}
         max={hand.cardsPerHand}
         nextId={nextPlayerTurn(hand, player.id)}
-        onSubmit={(bid) => {
-          onRecord?.(player.id);
-
-          return run(() => placeBid(view.match.id, hand.id, player.id, bid));
-        }}
+        onSubmit={(bid) =>
+          run(async () => {
+            await placeBid(view.match.id, hand.id, player.id, bid);
+            onRecord?.(player.id, bid);
+          })
+        }
         playerId={player.id}
         registeredFor={(playerId) => hand.entries[playerId]?.bid ?? null}
         submitLabel={t('bidding.submit')}
@@ -160,29 +154,31 @@ function BidEntry({
  * The owner records or corrects a player's bid, whoever is on turn.
  */
 function BidDialog({
+  action,
   view,
   hand,
   player,
   onClose,
   onRecord,
 }: {
+  action: RecordAction;
   hand: Hand;
   onClose: () => void;
-  onRecord: (playerId: string) => void;
+  onRecord: OnRecord;
   player: MatchPlayer;
   view: MatchView;
 }): ReactNode {
   return (
     <RecordDialog
+      action={action}
       title={t('bidding.pickFor', { name: player.name })}
       max={hand.cardsPerHand}
       initial={hand.entries[player.id]?.bid ?? null}
       allowed={allowedBids(hand, view.match.settings, player.id)}
       onClose={onClose}
-      onSave={(value) => {
-        onRecord(player.id);
-
-        return placeBid(view.match.id, hand.id, player.id, value);
+      onSave={async (value) => {
+        await placeBid(view.match.id, hand.id, player.id, value);
+        onRecord(player.id, value);
       }}
     />
   );
@@ -194,11 +190,13 @@ function BidRow({
   handover,
   onRecord,
   player,
+  recordAction,
 }: {
   hand: Hand;
   handover: EntryHandover;
-  onRecord: (playerId: string) => void;
+  onRecord: OnRecord;
   player: MatchPlayer;
+  recordAction: RecordAction;
   view: MatchView;
 }): ReactNode {
   const { run } = useAction();
@@ -283,6 +281,7 @@ function BidRow({
             </Menu>
             {dialogs.dialog === 'record' && (
               <BidDialog
+                action={recordAction}
                 view={view}
                 hand={hand}
                 player={player}
@@ -318,17 +317,15 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   const turnPlayer = hand.playerTurn ? view.playerById(hand.playerTurn) : undefined;
   const problem = bidsProblem(hand, view.match.settings);
   const sum = bidSum(hand);
-  const handover = useEntryHandover(
-    view,
-    view.canManage ? hand.playerTurn : null,
-    (playerId) => hand.entries[playerId]?.bid ?? null,
-  );
+  const registeredFor = (playerId: string): null | number => hand.entries[playerId]?.bid ?? null;
+  const handover = useEntryHandover(view, view.canManage ? hand.playerTurn : null, registeredFor);
   const myTurn = canPlaceOwnBid(view.match, hand, view.user?.id);
+  const recordAction = useAction();
   const cardRef = useRef<HTMLDivElement>(null);
   const lastRecord = useLastRecord({
     canCorrect: view.canManage,
     element: cardRef,
-    isRegistered: (playerId) => hasBid(hand, playerId),
+    registeredFor,
   });
   const correcting = lastRecord.correctingId ? view.playerById(lastRecord.correctingId) : undefined;
 
@@ -373,6 +370,7 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 handover={handover}
                 onRecord={lastRecord.onRecord}
                 player={player}
+                recordAction={recordAction}
               />
             ))}
           </List>
@@ -412,6 +410,7 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
       </CardContent>
       {correcting && (
         <BidDialog
+          action={recordAction}
           view={view}
           hand={hand}
           player={correcting}

@@ -10,10 +10,9 @@ import { t } from '../../i18n/t';
 import { useKeyHint } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { OwnerMenu } from './OwnerMenu';
-import { ShortcutsButton } from './ShortcutsButton';
-import { type MatchView } from './types';
+import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
-export function MatchHeader({ view }: { view: MatchView }): ReactNode {
+export function MatchHeader({ tableShown, view }: ShortcutsButtonProps): ReactNode {
   const { match } = view;
   const { notify } = useFeedback();
   const shareButtonRef = useRef<HTMLButtonElement>(null);
@@ -67,7 +66,7 @@ export function MatchHeader({ view }: { view: MatchView }): ReactNode {
         </Typography>
       </Stack>
       <Stack direction="row" spacing={1} useFlexGap sx={{ flexShrink: 0 }}>
-        <ShortcutsButton view={view} />
+        <ShortcutsButton tableShown={tableShown} view={view} />
         <Button
           ref={shareButtonRef}
           variant="outlined"

@@ -94,7 +94,7 @@ function backspaceOf(view: MatchView, entry: Entry): Shortcut[] {
 /**
  * The letters. Most also show beside the menu item or button they run.
  */
-function lettersOf(view: MatchView): Shortcut[] {
+function lettersOf(view: MatchView, tableShown: boolean): Shortcut[] {
   const share: Shortcut = { does: 'keyboard.does.share', keys: ['L'] };
 
   if (!view.canManage) {
@@ -102,27 +102,30 @@ function lettersOf(view: MatchView): Shortcut[] {
   }
 
   return [
-    ...(hasRoomForPlayer(view.match)
+    ...(tableShown && hasRoomForPlayer(view.match)
       ? [{ does: 'keyboard.does.addPlayer', keys: ['J'] } satisfies Shortcut]
       : []),
     { does: 'owner.editSettings', keys: ['C'] },
     { does: 'owner.changeStatus', keys: ['S'] },
     share,
-    ...(view.currentHand ? [{ does: 'owner.cancelHand', keys: ['X'] } satisfies Shortcut] : []),
+    ...(tableShown && view.currentHand
+      ? [{ does: 'owner.cancelHand', keys: ['X'] } satisfies Shortcut]
+      : []),
     { does: 'owner.close', keys: ['E'] },
   ];
 }
 
 /**
  * The keys that do something for this person right now. `reordering` tells the
- * table order is still being saved, which holds the deal.
+ * table order is still being saved, which holds the deal. `tableShown` is off
+ * when a phone shows another section, where the keys of the table do nothing.
  */
 export function shortcutsFor(
   view: MatchView,
-  { reordering = false }: { reordering?: boolean } = {},
+  { reordering = false, tableShown = true }: { reordering?: boolean; tableShown?: boolean } = {},
 ): Shortcut[] {
-  const entry = entryOf(view);
-  const enter = entry?.confirms ?? phaseActionOf(view, reordering);
+  const entry = tableShown ? entryOf(view) : null;
+  const enter = entry?.confirms ?? (tableShown ? phaseActionOf(view, reordering) : null);
 
   return [
     ...(entry ? [{ does: entry.number, keys: ['0 a 9'] }] : []),
@@ -133,8 +136,8 @@ export function shortcutsFor(
           { does: 'keyboard.does.ends', keys: ['Home', 'End'] },
         ] satisfies Shortcut[])
       : []),
-    ...backspaceOf(view, entry),
-    ...lettersOf(view),
+    ...(tableShown ? backspaceOf(view, entry) : []),
+    ...lettersOf(view, tableShown),
     { does: 'keyboard.does.close', keys: ['Esc'] },
     { does: 'keyboard.does.help', keys: ['?'] },
   ];

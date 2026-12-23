@@ -307,6 +307,70 @@ describe('running a hand from the keyboard', () => {
       ).toBeInTheDocument();
     });
 
+    it('keeps the order when a correction fails', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([3], 'p2')));
+      await user.keyboard('4{Enter}');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([3, 4], 'p3')));
+      vi.mocked(placeBid).mockRejectedValueOnce(new Error('offline'));
+      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Registrar palpite' }));
+      await user.keyboard('5{Enter}');
+      await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await user.keyboard('{Backspace}');
+
+      expect(screen.getByRole('dialog', { name: 'Palpite de Player 2' })).toBeInTheDocument();
+    });
+
+    it('skips a result the player replaced with their own', async () => {
+      const scoring = (tricksWon: Array<null | number>): ReactElement =>
+        screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon }));
+      const view = render(scoring([]));
+
+      await user.keyboard('2{Enter}');
+      view.rerender(scoring([2]));
+      view.rerender(scoring([null]));
+      view.rerender(scoring([1]));
+      pass(1000);
+      await user.keyboard('{Backspace}');
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('clears a number that is too high before reaching the last bid', async () => {
+      const upTo8 = (bids: number[], playerTurn: string): ReactElement =>
+        screenOf(MatchStatus.BIDDING, buildHand({ bids, cardsPerHand: 8, playerTurn }));
+      const view = render(upTo8([], 'p1'));
+
+      await user.keyboard('3{Enter}');
+      view.rerender(upTo8([3], 'p2'));
+      await user.keyboard('9{Backspace}');
+
+      expect(screen.queryByText('O máximo é 8.')).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      await user.keyboard('{Backspace}');
+
+      expect(screen.getByRole('dialog', { name: 'Palpite de Player 1' })).toBeInTheDocument();
+    });
+
+    it('holds another save while the last correction is on its way', async () => {
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([3], 'p2')));
+      vi.mocked(placeBid).mockReturnValueOnce(new Promise(() => undefined));
+      await user.keyboard('{Backspace}5{Enter}{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await user.keyboard('{Backspace}6{Enter}');
+
+      expect(screen.getByRole('dialog', { name: 'Palpite de Player 1' })).toBeInTheDocument();
+      expect(placeBid).toHaveBeenCalledTimes(2);
+    });
+
     it('does nothing when the owner recorded no bid', async () => {
       show(MatchStatus.BIDDING, bidding([3], 'p2'));
       await user.keyboard('{Backspace}');

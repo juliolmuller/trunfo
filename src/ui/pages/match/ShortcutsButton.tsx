@@ -18,7 +18,19 @@ import { shortcutsFor } from './shortcuts';
 import { useTableOrder } from './TableOrder';
 import { type MatchView } from './types';
 
-function ShortcutsDialog({ onClose, view }: { onClose: () => void; view: MatchView }): ReactNode {
+export interface ShortcutsButtonProps {
+  /**
+   * Whether the table is on the screen, and not another section on a phone.
+   */
+  tableShown: boolean;
+  view: MatchView;
+}
+
+function ShortcutsDialog({
+  onClose,
+  tableShown,
+  view,
+}: ShortcutsButtonProps & { onClose: () => void }): ReactNode {
   const { enabled, setEnabled } = useKeyboard();
   const { reordering } = useTableOrder();
   const titleId = useId();
@@ -40,7 +52,7 @@ function ShortcutsDialog({ onClose, view }: { onClose: () => void; view: MatchVi
             mb: 3,
           }}
         >
-          {shortcutsFor(view, { reordering }).map(({ does, keys }) => (
+          {shortcutsFor(view, { reordering, tableShown }).map(({ does, keys }) => (
             <Box key={does} sx={{ display: 'contents' }}>
               <Stack component="dt" direction="row" spacing={0.5}>
                 {keys.map((key) => (
@@ -81,7 +93,7 @@ function ShortcutsDialog({ onClose, view }: { onClose: () => void; view: MatchVi
  * devices that get the keyboard hints, or while the shortcuts are off, when `?`
  * can't open the list to turn them back on.
  */
-export function ShortcutsButton({ view }: { view: MatchView }): ReactNode {
+export function ShortcutsButton({ tableShown, view }: ShortcutsButtonProps): ReactNode {
   const { available, enabled } = useKeyboard();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -107,7 +119,9 @@ export function ShortcutsButton({ view }: { view: MatchView }): ReactNode {
       >
         {t('keyboard.shortcuts')}
       </Button>
-      {open && <ShortcutsDialog view={view} onClose={() => setOpen(false)} />}
+      {open && (
+        <ShortcutsDialog tableShown={tableShown} view={view} onClose={() => setOpen(false)} />
+      )}
     </Box>
   );
 }

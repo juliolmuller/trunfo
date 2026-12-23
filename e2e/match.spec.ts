@@ -365,6 +365,8 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await expect(scoreRow(page, 'Bia')).toContainText('+100');
   await expect(scoreRow(page, 'Caio')).toContainText('+20');
 
+  // The list has the keys of the table only while the table is on the screen.
+  await openTab(page, 'Mesa');
   await page.keyboard.press('Shift+?');
   await expect(page.getByRole('dialog', { name: 'Atalhos do teclado' })).toContainText(
     'Dar as cartas',

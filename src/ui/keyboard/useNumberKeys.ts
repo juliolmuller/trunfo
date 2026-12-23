@@ -161,8 +161,9 @@ export function useNumberKeys({
       return true;
     }
 
-    // With nothing to erase, Backspace is left to whoever else wants it.
-    if (key === 'Backspace' && draft.typed === '' && value === null) {
+    // With nothing to erase, not even a message about what was typed, Backspace
+    // is left to whoever else wants it.
+    if (key === 'Backspace' && draft.typed === '' && draft.problem === null && value === null) {
       return false;
     }
 

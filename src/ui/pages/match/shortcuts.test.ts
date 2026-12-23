@@ -70,6 +70,21 @@ describe('shortcutsFor', () => {
     ]);
   });
 
+  it('leaves out the keys of the table while a phone shows another section', () => {
+    const shown = shortcutsFor(buildView(MatchStatus.BIDDING, true, { playerTurn: 'p1' }), {
+      tableShown: false,
+    });
+
+    expect(shown.map(({ does }) => does)).toEqual([
+      'owner.editSettings',
+      'owner.changeStatus',
+      'keyboard.does.share',
+      'owner.close',
+      'keyboard.does.close',
+      'keyboard.does.help',
+    ]);
+  });
+
   it('lists only Enter to deal, since the cards are chosen in the dialog', () => {
     const shown = texts(buildView(MatchStatus.AWAITING, true));
 
