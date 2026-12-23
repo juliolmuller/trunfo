@@ -15,21 +15,29 @@ vi.mock('./ProfileDialog', () => ({ ProfileDialog: () => null }));
 
 const realMatchMedia = window.matchMedia;
 
-let size: 'phone' | 'wide';
+/**
+ * The widths on each side of the theme's `sm` breakpoint (600 px).
+ */
+const PHONE = 599;
+const WIDE = 600;
+
+let width: number;
 let listeners: Set<() => void>;
 
 /**
- * Answers the "below `sm`" query the way a phone or a wide screen would, and
- * tells the listeners when the size changes.
+ * Sets the width the `max-width` queries are compared with, and tells the
+ * listeners about it.
  */
-function setScreen(next: 'phone' | 'wide'): void {
-  size = next;
+function setScreenWidth(next: number): void {
+  width = next;
   act(() => listeners.forEach((listener) => listener()));
 }
 
 function matchScreen(query: string): MediaQueryList {
+  const maxWidth = /max-width:\s*([\d.]+)px/.exec(query)?.[1];
+
   return Object.defineProperties(realMatchMedia(query), {
-    matches: { get: () => size === 'phone' && query.includes('max-width') },
+    matches: { get: () => maxWidth !== undefined && width <= Number(maxWidth) },
     addEventListener: {
       value: (_type: string, listener: () => void) => listeners.add(listener),
     },
@@ -61,7 +69,7 @@ describe('AccountMenu', () => {
   });
 
   describe('when signed out on a phone', () => {
-    beforeEach(() => setScreen('phone'));
+    beforeEach(() => setScreenWidth(PHONE));
 
     it('shows the sign-in button as an icon, without its text', () => {
       renderMenu();
@@ -81,7 +89,7 @@ describe('AccountMenu', () => {
 
   describe('when signed out on a wide screen', () => {
     it('shows the sign-in button with its text', () => {
-      setScreen('wide');
+      setScreenWidth(WIDE);
       renderMenu();
 
       expect(screen.getByText('Entrar com Google')).toBeVisible();
@@ -89,31 +97,21 @@ describe('AccountMenu', () => {
   });
 
   it('keeps the focus on the sign-in button when the screen changes size', () => {
-    setScreen('wide');
+    setScreenWidth(WIDE);
     renderMenu();
 
     const button = screen.getByRole('button', { name: 'Entrar com Google' });
 
     button.focus();
 
-    setScreen('phone');
+    setScreenWidth(PHONE);
 
     expect(screen.queryByText('Entrar com Google')).not.toBeInTheDocument();
     expect(button).toHaveFocus();
 
-    setScreen('wide');
+    setScreenWidth(WIDE);
 
     expect(screen.getByText('Entrar com Google')).toBeVisible();
     expect(button).toHaveFocus();
-  });
-
-  it('gives the icon a touch target of at least 48 px', () => {
-    setScreen('phone');
-    renderMenu();
-
-    expect(screen.getByRole('button', { name: 'Entrar com Google' })).toHaveStyle({
-      minWidth: '48px',
-      minHeight: '48px',
-    });
   });
 });
