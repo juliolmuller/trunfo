@@ -22,7 +22,15 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from 'react';
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 import {
   addGuest,
@@ -65,6 +73,16 @@ import { type MatchView } from './types';
  */
 function isWholeNumber(value: string): boolean {
   return value.trim() !== '' && Number.isInteger(Number(value));
+}
+
+/**
+ * Makes holding Enter count as one press. Otherwise its repeats would save a
+ * dialog as it opens or, once it closed, press the button that got the focus.
+ */
+function ignoreHeldEnter(event: KeyboardEvent): void {
+  if (event.key === 'Enter' && event.repeat) {
+    event.preventDefault();
+  }
 }
 
 function AddGuestForm({
@@ -164,12 +182,21 @@ function PlayerActions({
   // Once a hand was closed, a removed player's record stays (removePlayer).
   const keepsRecord = view.match.handsPlayed > 0;
 
+  const rename = (event: FormEvent): void => {
+    event.preventDefault();
+
+    const closeThis = dialogs.closer();
+
+    run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
+  };
+
   return (
     <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
       <IconButton
         size="small"
         aria-label={`${t('common.more')}: ${player.name}`}
         onClick={(event) => setAnchor(event.currentTarget)}
+        onKeyDown={ignoreHeldEnter}
       >
         <MoreHoriz fontSize="small" />
       </IconButton>
@@ -272,32 +299,31 @@ function PlayerActions({
       </Menu>
 
       <Dialog open={dialogs.dialog === 'rename'} onClose={dialogs.close} fullWidth maxWidth="xs">
-        <DialogTitle>{t('players.rename.title')}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            label={t('players.addGuest.label')}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
-          <Button
-            variant="contained"
-            disabled={!name.trim()}
-            loading={pending}
-            onClick={() => {
-              const closeThis = dialogs.closer();
-
-              run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
-            }}
-          >
-            {t('common.save')}
-          </Button>
-        </DialogActions>
+        {/* A form, so Enter saves too. It has no box: the dialog lays out its parts. */}
+        <Box
+          component="form"
+          onKeyDown={ignoreHeldEnter}
+          onSubmit={rename}
+          sx={{ display: 'contents' }}
+        >
+          <DialogTitle>{t('players.rename.title')}</DialogTitle>
+          <DialogContent>
+            <TextField
+              autoFocus
+              label={t('players.addGuest.label')}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
+              sx={{ mt: 1 }}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
+            <Button type="submit" variant="contained" disabled={!name.trim()} loading={pending}>
+              {t('common.save')}
+            </Button>
+          </DialogActions>
+        </Box>
       </Dialog>
 
       <GuestAvatarDialog
