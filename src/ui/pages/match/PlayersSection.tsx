@@ -150,6 +150,14 @@ function PlayerActions({
   // Once a hand was closed, a removed player's record stays (removePlayer).
   const keepsRecord = view.match.handsPlayed > 0;
 
+  const rename = (event: FormEvent): void => {
+    event.preventDefault();
+
+    const closeThis = dialogs.closer();
+
+    run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
+  };
+
   return (
     <Stack direction="row" spacing={0.25} sx={{ flexShrink: 0 }}>
       <IconButton
@@ -258,32 +266,26 @@ function PlayerActions({
       </Menu>
 
       <Dialog open={dialogs.dialog === 'rename'} onClose={dialogs.close} fullWidth maxWidth="xs">
-        <DialogTitle>{t('players.rename.title')}</DialogTitle>
-        <DialogContent>
-          <TextField
-            autoFocus
-            label={t('players.addGuest.label')}
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
-            sx={{ mt: 1 }}
-          />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
-          <Button
-            variant="contained"
-            disabled={!name.trim()}
-            loading={pending}
-            onClick={() => {
-              const closeThis = dialogs.closer();
-
-              run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
-            }}
-          >
-            {t('common.save')}
-          </Button>
-        </DialogActions>
+        {/* A form, so Enter saves too. It has no box: the dialog lays out its parts. */}
+        <Box component="form" onSubmit={rename} sx={{ display: 'contents' }}>
+          <DialogTitle>{t('players.rename.title')}</DialogTitle>
+          <DialogContent>
+            <TextField
+              autoFocus
+              label={t('players.addGuest.label')}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
+              sx={{ mt: 1 }}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
+            <Button type="submit" variant="contained" disabled={!name.trim()} loading={pending}>
+              {t('common.save')}
+            </Button>
+          </DialogActions>
+        </Box>
       </Dialog>
 
       <GuestAvatarDialog

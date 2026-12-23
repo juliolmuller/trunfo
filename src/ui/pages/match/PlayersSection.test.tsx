@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { moveSeat, setGuestAvatar } from '~/data/matches';
+import { moveSeat, renamePlayer, setGuestAvatar } from '~/data/matches';
 import { MatchStatus } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
@@ -16,7 +17,7 @@ vi.mock('~/data/matches', () => ({
   PlayersNotJoiningError: class extends Error {},
   rejoinPlayer: vi.fn(),
   removePlayer: vi.fn(),
-  renamePlayer: vi.fn(),
+  renamePlayer: vi.fn(() => Promise.resolve()),
   SeatMoveInProgressError: class extends Error {},
   setGuestAvatar: vi.fn(() => Promise.resolve()),
   setStartingScore: vi.fn(),
@@ -45,6 +46,7 @@ describe('PlayersSection', () => {
 
   beforeEach(() => {
     vi.mocked(moveSeat).mockClear();
+    vi.mocked(renamePlayer).mockClear();
   });
 
   it('moves a player with the menu actions, without dragging', async () => {
@@ -75,6 +77,40 @@ describe('PlayersSection', () => {
       'aria-disabled',
       'true',
     );
+  });
+
+  describe('renaming a player', () => {
+    const openDialog = async (): Promise<HTMLElement> => {
+      renderWithTheme(<PlayersSection view={view} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Mais opções: Bia' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Renomear' }));
+
+      return screen.findByRole('dialog');
+    };
+
+    it('saves the typed name with Enter, then closes', async () => {
+      const user = userEvent.setup();
+      const dialog = await openDialog();
+      const field = within(dialog).getByRole('textbox', { name: 'Nome do jogador' });
+
+      await user.clear(field);
+      await user.type(field, 'Beatriz{Enter}');
+
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(renamePlayer).toHaveBeenCalledExactlyOnceWith('match-1', bia, 'Beatriz');
+    });
+
+    it('ignores Enter while the name is blank', async () => {
+      const user = userEvent.setup();
+      const dialog = await openDialog();
+      const field = within(dialog).getByRole('textbox', { name: 'Nome do jogador' });
+
+      await user.clear(field);
+      await user.type(field, ' {Enter}');
+
+      expect(renamePlayer).not.toHaveBeenCalled();
+      expect(dialog).toBeInTheDocument();
+    });
   });
 
   describe("changing a guest's avatar", () => {
