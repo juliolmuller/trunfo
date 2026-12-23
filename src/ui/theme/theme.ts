@@ -44,7 +44,8 @@ const suit: Record<Suit, string> = {
 /**
  * The suit colors darkened just enough for small numerals (avatars, pickers,
  * badges) to keep a 4.5:1 contrast on the ivory card, down to its darkest edge
- * (`#eee5d7`). Big cards keep the deck's own colors.
+ * (`#eee5d7`), and under the ivory initials of an avatar. Big cards keep the
+ * deck's own colors.
  */
 const suitText: Record<Suit, string> = {
   red: '#b30102',
@@ -165,6 +166,16 @@ export const theme: Theme = createTheme({
   },
 });
 
-export function suitForSeat(seat: number): Suit {
-  return SUITS[(((seat - 1) % SUITS.length) + SUITS.length) % SUITS.length] as Suit;
+/**
+ * The deck color of a player or user, picked from their id so it stays the same
+ * in every match, whatever their name or place at the table.
+ */
+export function suitFor(id: string): Suit {
+  let hash = 0;
+
+  for (const character of id) {
+    hash = (hash * 31 + (character.codePointAt(0) ?? 0)) % 1_000_003;
+  }
+
+  return SUITS[hash % SUITS.length] as Suit;
 }

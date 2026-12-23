@@ -214,6 +214,17 @@ Twice, a pull request changed the Firestore security rules and nobody published 
 - The build signs in with a service account that can only manage rules, kept in a Vercel variable limited to the release branch.
 - Indexes are still deployed by hand: they seldom change, and the CLI doesn't wait for a new one to finish building.
 
+## D21. Players are identified by their avatar and name
+
+**Date:** 2026-12-22 · **Status:** accepted
+
+Ju found that the seat number shown beside each player means nothing to the people at the table, and asked to drop it everywhere. This replaces the seat card of [D12](#d12-use-the-elfer-raus-card-as-the-visual-identity) and the seat numbers shown while dragging in [D19](#d19-the-owner-drags-players-to-other-seats); the rest of both stands. So:
+
+- A player is shown by their avatar and name in every list, table and panel, the podium included. The seat still sets the table order, but its number is not shown on screen. The drag and drop still announces the place in the order to screen readers, which have no other way to tell where the player is.
+- The avatar is the photo of their profile. Without one, or when it fails to load, it is the initials of their first and last names, or one letter for a single name. Guests always get initials.
+- Initials sit on one of the four deck colors, picked from the player's id, so the color stays the same when the table is reordered or the player is renamed. Two players may share a color: the name tells them apart.
+- Bid cards are orange in every phase. They used to take the color of the seat while the hand was played.
+
 ## D22. Phones show the match tabs at the bottom of the screen
 
 **Date:** 2026-12-22 · **Status:** accepted
