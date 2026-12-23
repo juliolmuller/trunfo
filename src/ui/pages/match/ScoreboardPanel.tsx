@@ -10,7 +10,7 @@ import { type ReactNode, useMemo } from 'react';
 
 import { closedHands, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 
-import { LiveAnnouncer } from '../../components/LiveAnnouncer';
+import { LiveAnnouncer, visuallyHidden } from '../../components/LiveAnnouncer';
 import { PlayerBadge } from '../../components/PlayerBadge';
 import { ScoreValue } from '../../components/ScoreValue';
 import { useDevicePreference } from '../../components/useDevicePreference';
@@ -100,16 +100,7 @@ export function ScoreboardPanel({
           </Typography>
         )}
         <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse' }}>
-          <Box
-            component="caption"
-            sx={{
-              position: 'absolute',
-              width: 1,
-              height: 1,
-              overflow: 'hidden',
-              clip: 'rect(0 0 0 0)',
-            }}
-          >
+          <Box component="caption" sx={visuallyHidden}>
             {t('scoreboard.caption')}
           </Box>
           <thead>
