@@ -1,8 +1,4 @@
-import Refresh from '@mui/icons-material/Refresh';
-import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
-import ButtonBase from '@mui/material/ButtonBase';
-import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -14,82 +10,14 @@ import Typography from '@mui/material/Typography';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { ProfileNotInMatchesError, saveProfile } from '~/data/profile';
-import {
-  AVATAR_STYLES,
-  avatarSeed,
-  type AvatarStyle,
-  avatarURL,
-  isValidProfileName,
-  parseAvatarURL,
-} from '~/domain/profile';
+import { isValidProfileName } from '~/domain/profile';
 import { MAX_NAME_LENGTH } from '~/domain/settings';
 import { type User } from '~/domain/types';
 
+import { AvatarPicker } from '../components/AvatarPicker';
 import { PlayerAvatar } from '../components/PlayerAvatar';
 import { useAction } from '../components/useAction';
-import { type MessageKey, t, tp } from '../i18n/t';
-
-/**
- * How many generated avatars are offered at a time.
- */
-const CANDIDATES = 8;
-
-function newSeeds(count: number): string[] {
-  return Array.from({ length: count }, () => avatarSeed(Math.random));
-}
-
-/**
- * The seeds first offered: the user's current generated avatar, if they have
- * one, then new ones.
- */
-function initialSeeds(current: null | string): string[] {
-  const generated = parseAvatarURL(current);
-
-  return generated ? [generated.seed, ...newSeeds(CANDIDATES - 1)] : newSeeds(CANDIDATES);
-}
-
-interface PhotoOptionProps {
-  disabled: boolean;
-  label: string;
-  onSelect: () => void;
-  person: { id: string; name: string };
-  photoURL: null | string;
-  selected: boolean;
-  size?: number;
-}
-
-/**
- * One photo to choose, shown as the avatar it would be, marked when selected.
- */
-function PhotoOption({
-  disabled,
-  label,
-  person,
-  photoURL,
-  selected,
-  onSelect,
-  size = 48,
-}: PhotoOptionProps): ReactNode {
-  return (
-    <ButtonBase
-      role="radio"
-      aria-checked={selected}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onSelect}
-      focusRipple
-      sx={{
-        borderRadius: '50%',
-        p: '3px',
-        border: 2,
-        borderColor: selected ? 'primary.main' : 'transparent',
-        transition: 'border-color 120ms',
-      }}
-    >
-      <PlayerAvatar person={{ ...person, photoURL }} size={size} />
-    </ButtonBase>
-  );
-}
+import { t, tp } from '../i18n/t';
 
 export interface ProfileDialogProps {
   onClose: () => void;
@@ -118,17 +46,8 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
   // the device's. Saving then never writes back a value the user didn't pick.
   const [nameDraft, setNameDraft] = useState<null | string>(null);
   const [photoDraft, setPhotoDraft] = useState<{ url: null | string } | null>(null);
-  const [styleDraft, setStyleDraft] = useState<AvatarStyle | null>(null);
-  const [seeds, setSeeds] = useState(() => initialSeeds(user.photoURL));
   const name = nameDraft ?? user.name;
   const photoURL = photoDraft ? photoDraft.url : user.photoURL;
-  const generated = parseAvatarURL(photoURL);
-  const style = styleDraft ?? generated?.style ?? AVATAR_STYLES[0];
-  // The chosen generated avatar stays on offer, whatever seeds are shown.
-  const shownSeeds =
-    generated && !seeds.includes(generated.seed)
-      ? [generated.seed, ...seeds.slice(0, CANDIDATES - 1)]
-      : seeds;
   const nameValid = isValidProfileName(name);
   const person = { id: user.id, name: name.trim() || user.name };
 
@@ -199,91 +118,13 @@ function ProfileForm({ user, onClose }: Omit<ProfileDialogProps, 'open'>): React
           />
         </Stack>
 
-        <Typography variant="subtitle2" component="h3" sx={{ mt: 3, mb: 1 }} id="profile-photo">
-          {t('profile.photo')}
-        </Typography>
-        <Stack
-          role="radiogroup"
-          aria-labelledby="profile-photo"
-          direction="row"
-          sx={{ flexWrap: 'wrap', gap: 0.5 }}
-        >
-          {user.accountPhotoURL && (
-            <PhotoOption
-              disabled={pending}
-              label={t('profile.photo.account')}
-              person={person}
-              photoURL={user.accountPhotoURL}
-              selected={photoURL === user.accountPhotoURL}
-              onSelect={() => setPhotoDraft({ url: user.accountPhotoURL })}
-            />
-          )}
-          <PhotoOption
-            disabled={pending}
-            label={t('profile.photo.none')}
-            person={person}
-            photoURL={null}
-            selected={photoURL === null}
-            onSelect={() => setPhotoDraft({ url: null })}
-          />
-        </Stack>
-
-        <Typography variant="subtitle2" component="h3" sx={{ mt: 3, mb: 1 }} id="profile-style">
-          {t('profile.photo.generated')}
-        </Typography>
-        <Stack
-          role="group"
-          aria-label={t('profile.style')}
-          direction="row"
-          sx={{ flexWrap: 'wrap', gap: 1, mb: 1.5 }}
-        >
-          {AVATAR_STYLES.map((option) => (
-            <Chip
-              key={option}
-              label={t(`profile.style.${option}` as MessageKey)}
-              color={option === style ? 'primary' : 'default'}
-              variant={option === style ? 'filled' : 'outlined'}
-              aria-pressed={option === style}
-              disabled={pending}
-              onClick={() => setStyleDraft(option)}
-            />
-          ))}
-        </Stack>
-        <Box
-          role="radiogroup"
-          aria-labelledby="profile-style"
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, max-content)',
-            justifyContent: 'space-between',
-            gap: 0.5,
-          }}
-        >
-          {shownSeeds.map((seed, index) => {
-            const url = avatarURL(style, seed);
-
-            return (
-              <PhotoOption
-                disabled={pending}
-                key={seed}
-                label={t('profile.avatar', { number: index + 1 })}
-                person={person}
-                photoURL={url}
-                selected={photoURL === url}
-                onSelect={() => setPhotoDraft({ url })}
-                size={52}
-              />
-            );
-          })}
-        </Box>
-        <Button
-          startIcon={<Refresh />}
-          onClick={() => setSeeds(newSeeds(CANDIDATES))}
+        <AvatarPicker
+          accountPhotoURL={user.accountPhotoURL}
           disabled={pending}
-          sx={{ mt: 1 }}
-        >
-          {t('profile.shuffle')}
-        </Button>
+          person={person}
+          photoURL={photoURL}
+          onChange={(url) => setPhotoDraft({ url })}
+        />
 
         <Typography variant="body2" sx={{ color: 'text.secondary', mt: 2 }}>
           {t('profile.note')}
