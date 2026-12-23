@@ -1,5 +1,6 @@
 import DarkModeOutlined from '@mui/icons-material/DarkModeOutlined';
 import LightModeOutlined from '@mui/icons-material/LightModeOutlined';
+import Login from '@mui/icons-material/Login';
 import Logout from '@mui/icons-material/Logout';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import SettingsBrightnessOutlined from '@mui/icons-material/SettingsBrightnessOutlined';
@@ -10,7 +11,9 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import ListSubheader from '@mui/material/ListSubheader';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
-import { useColorScheme } from '@mui/material/styles';
+import { type Theme, useColorScheme } from '@mui/material/styles';
+import Tooltip from '@mui/material/Tooltip';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useState } from 'react';
 
 import { signInWithGoogle, signOut } from '~/data/auth';
@@ -53,12 +56,36 @@ export function useSignIn(): () => Promise<void> {
 }
 
 /**
+ * The sign-in button of the top bar. On a phone its text would fill the bar and
+ * crowd the brand, so it is an icon there. It is the same button at every
+ * width, so it keeps the keyboard focus when the screen is resized or turned.
+ */
+function SignInButton(): ReactNode {
+  const signIn = useSignIn();
+  const compact = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
+
+  return (
+    <Tooltip title={compact ? t('auth.signIn') : ''}>
+      <Button
+        variant={compact ? 'text' : 'contained'}
+        color="primary"
+        size="small"
+        aria-label={t('auth.signIn')}
+        onClick={() => signIn()}
+        sx={compact ? { minWidth: 48, minHeight: 48, p: 0 } : { mr: 0.5 }}
+      >
+        {compact ? <Login /> : t('auth.signIn')}
+      </Button>
+    </Tooltip>
+  );
+}
+
+/**
  * The account and appearance menu in the top bar.
  */
 export function AccountMenu(): ReactNode {
   const { user } = useAuth();
   const { mode, setMode } = useColorScheme();
-  const signIn = useSignIn();
   const { notify } = useFeedback();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -67,17 +94,7 @@ export function AccountMenu(): ReactNode {
 
   return (
     <>
-      {user === null && (
-        <Button
-          variant="contained"
-          color="primary"
-          size="small"
-          onClick={() => signIn()}
-          sx={{ mr: 0.5 }}
-        >
-          {t('auth.signIn')}
-        </Button>
-      )}
+      {user === null && <SignInButton />}
       <IconButton
         aria-label={user ? t('auth.account') : t('theme.label')}
         aria-haspopup="menu"
