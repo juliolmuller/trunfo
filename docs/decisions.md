@@ -224,3 +224,14 @@ Ju found that the seat number shown beside each player means nothing to the peop
 - The avatar is the photo of their profile. Without one, or when it fails to load, it is the initials of their first and last names, or one letter for a single name. Guests always get initials.
 - Initials sit on one of the four deck colors, picked from the player's id, so the color stays the same when the table is reordered or the player is renamed. Two players may share a color: the name tells them apart.
 - Bid cards are orange in every phase. They used to take the color of the seat while the hand was played.
+
+## D22. Phones show the match tabs at the bottom of the screen
+
+**Date:** 2026-12-22 · **Status:** accepted
+
+Ju asked for the _Mesa_, _Placar_ and _Histórico_ tabs to sit at the bottom of small screens, so the app feels like a native Android one. So:
+
+- Wherever the match shows tabs (below the `md` breakpoint), they are a bar fixed at the bottom edge of the screen, above the phone's safe area, each with an icon and its label. When each tab shows is unchanged ([D17](#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens)), and so are wide screens.
+- They stay tabs for assistive technology: only their place and look changed.
+- Opening a tab starts its section at the top of the page, since the bar can be reached from anywhere down the page.
+- The end of the page and the messages at the bottom of the screen always stay clear of the bar.
