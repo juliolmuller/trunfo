@@ -1,6 +1,12 @@
+import ArrowDownward from '@mui/icons-material/ArrowDownward';
+import ArrowUpward from '@mui/icons-material/ArrowUpward';
+import EditOutlined from '@mui/icons-material/EditOutlined';
 import ExpandMore from '@mui/icons-material/ExpandMore';
+import FaceOutlined from '@mui/icons-material/FaceOutlined';
 import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import PersonAddAlt1Outlined from '@mui/icons-material/PersonAddAlt1Outlined';
+import PersonRemoveAlt1Outlined from '@mui/icons-material/PersonRemoveAlt1Outlined';
+import ScoreboardOutlined from '@mui/icons-material/ScoreboardOutlined';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
@@ -13,9 +19,11 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
+import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
@@ -201,28 +209,6 @@ function PlayerActions({
         <MoreHoriz fontSize="small" />
       </IconButton>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)} {...BELOW_END_OF_ROW}>
-        {reorder && (
-          <MenuItem
-            disabled={!reorder.canMoveUp}
-            onClick={() => {
-              setAnchor(null);
-              reorder.moveUp();
-            }}
-          >
-            {t('players.moveUp')}
-          </MenuItem>
-        )}
-        {reorder && (
-          <MenuItem
-            disabled={!reorder.canMoveDown}
-            onClick={() => {
-              setAnchor(null);
-              reorder.moveDown();
-            }}
-          >
-            {t('players.moveDown')}
-          </MenuItem>
-        )}
         {player.active && (
           <MenuItem
             onClick={() => {
@@ -232,6 +218,9 @@ function PlayerActions({
               dialogs.open('rename');
             }}
           >
+            <ListItemIcon>
+              <EditOutlined fontSize="small" />
+            </ListItemIcon>
             {t('players.rename')}
           </MenuItem>
         )}
@@ -243,6 +232,9 @@ function PlayerActions({
               dialogs.open('avatar');
             }}
           >
+            <ListItemIcon>
+              <FaceOutlined fontSize="small" />
+            </ListItemIcon>
             {t('players.avatar')}
           </MenuItem>
         )}
@@ -255,9 +247,42 @@ function PlayerActions({
               dialogs.open('startingScore');
             }}
           >
+            <ListItemIcon>
+              <ScoreboardOutlined fontSize="small" />
+            </ListItemIcon>
             {t('players.startingScore')}
           </MenuItem>
         )}
+        {reorder && <Divider />}
+        {reorder && (
+          <MenuItem
+            disabled={!reorder.canMoveUp}
+            onClick={() => {
+              setAnchor(null);
+              reorder.moveUp();
+            }}
+          >
+            <ListItemIcon>
+              <ArrowUpward fontSize="small" />
+            </ListItemIcon>
+            {t('players.moveUp')}
+          </MenuItem>
+        )}
+        {reorder && (
+          <MenuItem
+            disabled={!reorder.canMoveDown}
+            onClick={() => {
+              setAnchor(null);
+              reorder.moveDown();
+            }}
+          >
+            <ListItemIcon>
+              <ArrowDownward fontSize="small" />
+            </ListItemIcon>
+            {t('players.moveDown')}
+          </MenuItem>
+        )}
+        {player.active && <Divider />}
         {player.active ? (
           <MenuItem
             sx={{ color: 'error.main' }}
@@ -268,7 +293,11 @@ function PlayerActions({
               dialogs.open('remove');
             }}
           >
+            <ListItemIcon sx={{ color: 'inherit' }}>
+              <PersonRemoveAlt1Outlined fontSize="small" />
+            </ListItemIcon>
             <ListItemText
+              sx={{ whiteSpace: 'normal' }}
               primary={t('players.remove')}
               secondary={
                 canRemovePlayers(view.match) ? undefined : t('players.remove.betweenHands')
@@ -288,7 +317,11 @@ function PlayerActions({
               });
             }}
           >
+            <ListItemIcon>
+              <PersonAddAlt1Outlined fontSize="small" />
+            </ListItemIcon>
             <ListItemText
+              sx={{ whiteSpace: 'normal' }}
               primary={t('players.rejoin')}
               secondary={
                 canBringBackPlayers(view.match) ? undefined : t('players.rejoin.whileJoining')
