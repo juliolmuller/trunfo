@@ -5,6 +5,7 @@ import Tabs from '@mui/material/Tabs';
 import { type ReactNode } from 'react';
 
 import { BOTTOM_BAR_HEIGHT, BOTTOM_BAR_VARIABLE, BOTTOM_INSET } from './bottomBar';
+import { FIXED_LAYERS } from './fixedLayers';
 
 export interface BottomTabsProps<Value extends string> {
   /**
@@ -55,6 +56,7 @@ export function BottomTabs<Value extends string>({
           pb: 'env(safe-area-inset-bottom)',
           pl: 'env(safe-area-inset-left)',
           pr: 'env(safe-area-inset-right)',
+          viewTransitionName: FIXED_LAYERS.bottomTabs,
         }}
       >
         <Tabs

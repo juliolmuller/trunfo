@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+
+import { leavePopState, type Navigation, pageMotion } from './pageMotion';
+
+function buildNavigation(overrides: Partial<Navigation> = {}): Navigation {
+  return {
+    action: 'PUSH',
+    animatedByBrowser: false,
+    pathname: '/matches/new',
+    steps: 1,
+    ...overrides,
+  };
+}
+
+function popState(hasUAVisualTransition: boolean): void {
+  window.dispatchEvent(Object.assign(new Event('popstate'), { hasUAVisualTransition }));
+}
+
+describe('pageMotion', () => {
+  describe('when a link opens a page', () => {
+    it('goes forward', () => {
+      expect(pageMotion(buildNavigation())).toBe('forward');
+    });
+  });
+
+  describe('when a link opens the home page', () => {
+    it('goes back', () => {
+      expect(pageMotion(buildNavigation({ pathname: '/' }))).toBe('back');
+    });
+  });
+
+  describe('when a new match takes the place of its form', () => {
+    it('goes forward', () => {
+      expect(pageMotion(buildNavigation({ action: 'REPLACE', pathname: '/matches/1' }))).toBe(
+        'forward',
+      );
+    });
+  });
+
+  describe('when the back button is pressed', () => {
+    it('goes back, whatever the page', () => {
+      expect(pageMotion(buildNavigation({ action: 'POP', steps: -1 }))).toBe('back');
+    });
+  });
+
+  describe('when the forward button is pressed', () => {
+    it('goes forward, even to the home page', () => {
+      expect(pageMotion(buildNavigation({ action: 'POP', pathname: '/', steps: 1 }))).toBe(
+        'forward',
+      );
+    });
+  });
+
+  describe('when the browser animated the way back itself', () => {
+    it('does not move again', () => {
+      expect(
+        pageMotion(buildNavigation({ action: 'POP', animatedByBrowser: true, steps: -1 })),
+      ).toBe('none');
+    });
+  });
+
+  describe('when a link is followed after the browser animated a way back', () => {
+    it('moves as usual', () => {
+      expect(pageMotion(buildNavigation({ animatedByBrowser: true }))).toBe('forward');
+    });
+  });
+});
+
+describe('leavePopState', () => {
+  const settledWithinEvent = async (): Promise<boolean> => {
+    let settled = false;
+
+    leavePopState()
+      .then(() => {
+        settled = true;
+      })
+      .catch(() => undefined);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    return settled;
+  };
+
+  it('waits for the browser to finish its event', async () => {
+    popState(false);
+
+    expect(await settledWithinEvent()).toBe(false);
+  });
+
+  describe('when the browser animated the way back itself', () => {
+    it('does not wait', async () => {
+      popState(true);
+
+      expect(await settledWithinEvent()).toBe(true);
+    });
+  });
+});
