@@ -16,15 +16,17 @@ const PAGE_CLASS = 'trunfo-page';
 const OLD_PAGE = `::view-transition-old(.${PAGE_CLASS})`;
 const NEW_PAGE = `::view-transition-new(.${PAGE_CLASS})`;
 
+const FADE_IN = 'trunfo-page-fade-in';
+
 const slide = (keyframes: string): string => `${keyframes} ${PAGE_MOTION_MS}ms ${EMPHASIZED} both`;
 const fadeOut = `trunfo-page-fade-out ${FADE_OUT_MS}ms linear both`;
-const fadeIn = `trunfo-page-fade-in ${PAGE_MOTION_MS - FADE_OUT_MS}ms ${EMPHASIZED_DECELERATE} ${FADE_OUT_MS}ms both`;
+const fadeIn = `${FADE_IN} ${PAGE_MOTION_MS - FADE_OUT_MS}ms ${EMPHASIZED_DECELERATE} ${FADE_OUT_MS}ms both`;
 
 const styles = (
   <GlobalStyles
     styles={{
       '@keyframes trunfo-page-fade-out': { to: { opacity: 0 } },
-      '@keyframes trunfo-page-fade-in': { from: { opacity: 0 } },
+      [`@keyframes ${FADE_IN}`]: { from: { opacity: 0 } },
       '@keyframes trunfo-page-from-right': { from: { transform: `translateX(${SLIDE_DISTANCE})` } },
       '@keyframes trunfo-page-from-left': { from: { transform: `translateX(-${SLIDE_DISTANCE})` } },
       '@keyframes trunfo-page-to-right': { to: { transform: `translateX(${SLIDE_DISTANCE})` } },
@@ -64,20 +66,23 @@ const styles = (
  * finished, which leaves the pictures there for a few more frames.
  */
 function endPageMotion(): void {
-  const { activeViewTransition } = document;
+  const moving = document
+    .getAnimations()
+    .filter(
+      ({ effect }) =>
+        effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith('::view-transition'),
+    );
 
-  if (activeViewTransition) {
-    activeViewTransition.skipTransition();
-
+  // The new page is the last to get its pictures. A transition skipped before
+  // that fails, and the page says so in the console, for nothing.
+  if (!moving.some((animation) => (animation as CSSAnimation).animationName === FADE_IN)) {
     return;
   }
 
-  for (const animation of document.getAnimations()) {
-    const { effect } = animation;
-
-    if (effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith('::view-transition')) {
-      animation.finish();
-    }
+  if (document.activeViewTransition) {
+    document.activeViewTransition.skipTransition();
+  } else {
+    moving.forEach((animation) => animation.finish());
   }
 }
 
