@@ -63,6 +63,65 @@ describe('PlayersSection', () => {
     );
   });
 
+  describe('the menu of a player', () => {
+    const openMenu = (name: string): HTMLElement[] => {
+      fireEvent.click(screen.getByRole('button', { name: `Mais opções: ${name}` }));
+
+      return Array.from(screen.getByRole('menu').children) as HTMLElement[];
+    };
+    const labels = (entries: HTMLElement[]): Array<null | string> =>
+      entries.map((entry) => (entry.matches('[role="menuitem"]') ? entry.textContent : '---'));
+
+    it('groups editing, moving and removing', () => {
+      renderWithTheme(<PlayersSection view={view} />);
+
+      expect(labels(openMenu('Bia'))).toEqual([
+        'Renomear',
+        'Mudar avatar',
+        '---',
+        'Mover para cima',
+        'Mover para baixo',
+        '---',
+        'Tirar da mesa',
+      ]);
+    });
+
+    it('keeps the starting score of a late joiner with the editing actions', () => {
+      const duda = buildPlayer({ id: 'duda', lateJoiner: true, name: 'Duda', seat: 4 });
+
+      renderWithTheme(
+        <PlayersSection
+          view={{ ...view, match: { ...match, players: [...match.players, duda] } }}
+        />,
+      );
+
+      const entries = openMenu('Duda');
+
+      expect(labels(entries).slice(0, 4)).toEqual([
+        'Renomear',
+        'Mudar avatar',
+        'Ajustar pontuação inicial',
+        '---',
+      ]);
+      for (const item of screen.getAllByRole('menuitem')) {
+        expect(item.querySelector('svg')).toBeInTheDocument();
+      }
+    });
+
+    it('only offers to bring back a player who left, without dividers', () => {
+      const duda = buildPlayer({ active: false, id: 'duda', name: 'Duda', seat: 4 });
+
+      renderWithTheme(
+        <PlayersSection
+          view={{ ...view, match: { ...match, players: [...match.players, duda] } }}
+        />,
+      );
+
+      expect(labels(openMenu('Duda'))).toEqual(['Voltar para a mesa']);
+      expect(screen.getByRole('menuitem').querySelector('svg')).toBeInTheDocument();
+    });
+  });
+
   it('disables the move actions at the ends of the list', async () => {
     renderWithTheme(<PlayersSection view={view} />);
 
