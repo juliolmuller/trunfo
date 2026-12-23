@@ -103,9 +103,38 @@ describe('PlayersSection', () => {
         'Ajustar pontuação inicial',
         '---',
       ]);
+    });
+
+    it('shows an icon on every action', () => {
+      const duda = buildPlayer({ id: 'duda', lateJoiner: true, name: 'Duda', seat: 4 });
+
+      renderWithTheme(
+        <PlayersSection
+          view={{ ...view, match: { ...match, players: [...match.players, duda] } }}
+        />,
+      );
+      openMenu('Duda');
+
       for (const item of screen.getAllByRole('menuitem')) {
         expect(item.querySelector('svg')).toBeInTheDocument();
       }
+    });
+
+    it('explains why a player cannot leave during a hand', () => {
+      renderWithTheme(
+        <PlayersSection
+          view={{
+            ...view,
+            match: { ...match, currentHandId: 'hand-1', status: MatchStatus.BIDDING },
+          }}
+        />,
+      );
+      openMenu('Bia');
+
+      const remove = screen.getByRole('menuitem', { name: /^Tirar da mesa/ });
+
+      expect(remove).toHaveAttribute('aria-disabled', 'true');
+      expect(remove).toHaveTextContent('Só dá para tirar alguém entre uma partida e outra.');
     });
 
     it('only offers to bring back a player who left, without dividers', () => {

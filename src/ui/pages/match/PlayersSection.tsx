@@ -256,6 +256,7 @@ function PlayerActions({
               <PersonRemoveAlt1Outlined fontSize="small" />
             </ListItemIcon>
             <ListItemText
+              sx={{ whiteSpace: 'normal' }}
               primary={t('players.remove')}
               secondary={
                 canRemovePlayers(view.match) ? undefined : t('players.remove.betweenHands')
@@ -279,6 +280,7 @@ function PlayerActions({
               <PersonAddAlt1Outlined fontSize="small" />
             </ListItemIcon>
             <ListItemText
+              sx={{ whiteSpace: 'normal' }}
               primary={t('players.rejoin')}
               secondary={
                 canBringBackPlayers(view.match) ? undefined : t('players.rejoin.whileJoining')
