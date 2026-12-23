@@ -1,5 +1,4 @@
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Stack from '@mui/material/Stack';
@@ -14,6 +13,7 @@ import { PlayingCard } from '../../../cards/PlayingCard';
 import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
+import { EnterButton } from '../../../keyboard/EnterButton';
 import { type MatchView } from '../types';
 import { HandHeader } from './HandHeader';
 import { OwnerHandMenu } from './OwnerHandMenu';
@@ -92,7 +92,7 @@ export function PlayingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
           {view.canManage && (
             <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
               <OwnerHandMenu view={view} hand={hand} />
-              <Button
+              <EnterButton
                 variant="contained"
                 size="large"
                 loading={pending}
@@ -100,7 +100,7 @@ export function PlayingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 sx={{ flex: { xs: 1, sm: 'none' } }}
               >
                 {t('playing.collect')}
-              </Button>
+              </EnterButton>
             </Stack>
           )}
         </Stack>

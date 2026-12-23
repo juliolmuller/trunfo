@@ -1,7 +1,6 @@
 import MoreVert from '@mui/icons-material/MoreVert';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import IconButton from '@mui/material/IconButton';
@@ -16,20 +15,22 @@ import { type ReactNode, useState } from 'react';
 import { closeHand, reportTricks } from '~/data/matches';
 import { biddingOrder } from '~/domain/bidding';
 import { canReportOwnTricks } from '~/domain/permissions';
-import { nextToReport, scoringProblem, tricksWonSum } from '~/domain/reporting';
+import { hasReported, nextToReport, scoringProblem, tricksWonSum } from '~/domain/reporting';
 import { entryScore, isBidHit } from '~/domain/scoring';
 import { type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
 import { BELOW_END_OF_ROW } from '../../../components/menuPosition';
-import { NumberPicker } from '../../../components/NumberPicker';
 import { PlayerBadge } from '../../../components/PlayerBadge';
 import { ScoreValue } from '../../../components/ScoreValue';
 import { useAction } from '../../../components/useAction';
 import { useDialog } from '../../../components/useDialog';
 import { t } from '../../../i18n/t';
+import { EnterButton } from '../../../keyboard/EnterButton';
 import { type MatchView } from '../types';
+import { type EntryHandover, useEntryHandover } from './entryHandover';
 import { HandHeader } from './HandHeader';
+import { NumberEntry } from './NumberEntry';
 import { OwnerHandMenu } from './OwnerHandMenu';
 import { RecordDialog } from './RecordDialog';
 
@@ -40,41 +41,37 @@ import { RecordDialog } from './RecordDialog';
 function ReportEntry({
   view,
   hand,
+  handover,
   player,
 }: {
   hand: Hand;
+  handover: EntryHandover;
   player: MatchPlayer;
   view: MatchView;
 }): ReactNode {
-  const { pending, run } = useAction();
-  const [value, setValue] = useState<null | number>(null);
+  const { run } = useAction();
   const isMe = player.id === view.me?.id;
   const question = isMe ? t('scoring.pick') : t('scoring.pickOther', { name: player.name });
 
   return (
     <Box sx={{ p: 2, borderRadius: 4, border: 2, borderColor: 'primary.main' }}>
-      <Typography variant={isMe ? 'h4' : 'h6'} component="p">
-        {question}
-      </Typography>
-      <NumberPicker
+      <NumberEntry
+        handover={handover}
+        heading={
+          <Typography variant={isMe ? 'h4' : 'h6'} component="p">
+            {question}
+          </Typography>
+        }
         label={question}
         max={hand.cardsPerHand}
-        value={value}
-        onChange={setValue}
+        nextId={nextToReport(hand, player.id)}
+        onSubmit={(tricksWon) =>
+          run(() => reportTricks(view.match.id, hand.id, player.id, tricksWon))
+        }
+        playerId={player.id}
+        submitLabel={t('scoring.submit')}
         suit="blue"
       />
-      <Button
-        variant="contained"
-        size="large"
-        fullWidth
-        disabled={value === null}
-        loading={pending}
-        onClick={() =>
-          value !== null && run(() => reportTricks(view.match.id, hand.id, player.id, value))
-        }
-      >
-        {t('scoring.submit')}
-      </Button>
     </Box>
   );
 }
@@ -82,6 +79,7 @@ function ReportEntry({
 function ResultRow({
   view,
   hand,
+  handover,
   player,
   collecting,
 }: {
@@ -90,6 +88,7 @@ function ResultRow({
    */
   collecting: boolean;
   hand: Hand;
+  handover: EntryHandover;
   player: MatchPlayer;
   view: MatchView;
 }): ReactNode {
@@ -219,7 +218,13 @@ function ResultRow({
         )}
       </Stack>
       {collecting && (
-        <ReportEntry key={`${hand.id}-${player.id}`} view={view} hand={hand} player={player} />
+        <ReportEntry
+          key={`${hand.id}-${player.id}`}
+          view={view}
+          hand={hand}
+          handover={handover}
+          player={player}
+        />
       )}
     </ListItem>
   );
@@ -240,6 +245,7 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   // The owner collects the results one at a time, in table order from the lead
   // player, right in that player's row.
   const collectingId = view.canManage ? nextToReport(hand) : null;
+  const handover = useEntryHandover(view, collectingId, (playerId) => hasReported(hand, playerId));
 
   return (
     <Card>
@@ -247,7 +253,7 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
         <Stack spacing={2}>
           <HandHeader hand={hand} title={t('scoring.title')} />
           {canReport && !view.canManage && view.me && (
-            <ReportEntry view={view} hand={hand} player={view.me} />
+            <ReportEntry view={view} hand={hand} handover={handover} player={view.me} />
           )}
           <List disablePadding aria-label={t('scoring.title')}>
             {players.map((player) => (
@@ -255,6 +261,7 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 key={player.id}
                 view={view}
                 hand={hand}
+                handover={handover}
                 player={player}
                 collecting={player.id === collectingId}
               />
@@ -277,7 +284,7 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
           {view.canManage && (
             <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
               <OwnerHandMenu view={view} hand={hand} />
-              <Button
+              <EnterButton
                 variant="contained"
                 size="large"
                 disabled={!!problem}
@@ -290,7 +297,7 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 sx={{ flex: { xs: 1, sm: 'none' } }}
               >
                 {t('scoring.close')}
-              </Button>
+              </EnterButton>
             </Stack>
           )}
         </Stack>

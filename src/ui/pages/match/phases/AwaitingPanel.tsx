@@ -1,5 +1,6 @@
 import Add from '@mui/icons-material/Add';
 import Remove from '@mui/icons-material/Remove';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -20,8 +21,13 @@ import { maxCardsPerHand, MIN_PLAYERS, suggestCardsPerHand } from '~/domain/sett
 
 import { CardFan } from '../../../cards/CardFan';
 import { PlayingCard } from '../../../cards/PlayingCard';
+import { LiveAnnouncer } from '../../../components/LiveAnnouncer';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
+import { EnterButton } from '../../../keyboard/EnterButton';
+import { useEnterHint } from '../../../keyboard/KeyCap';
+import { NumberKeysHint, TypedNumber } from '../../../keyboard/NumberKeysHint';
+import { useNumberKeys } from '../../../keyboard/useNumberKeys';
 import { useTableOrder } from '../TableOrder';
 import { type MatchView } from '../types';
 
@@ -65,7 +71,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
   const valid = players.length >= MIN_PLAYERS && next.max >= 1 && lead !== '' && !reordering;
 
   const deal = (): void => {
-    if (reordering) {
+    if (!valid || pending) {
       return;
     }
 
@@ -86,15 +92,36 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
     ).then((ok) => ok && onClose());
   };
 
+  const keys = useNumberKeys({
+    onChange: (value) => value !== null && setPickedCards(value),
+    onConfirm: deal,
+    range: { max: next.max, min: 1 },
+    saving: pending,
+    value: cards,
+  });
+  const ready = valid && keys.canConfirm;
+  const enterHint = useEnterHint(ready);
+
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle>{t('deal.title', { number: next.index + 1 })}</DialogTitle>
       <DialogContent>
         <Stack spacing={3} sx={{ pt: 1 }}>
-          <Stack spacing={1}>
-            <Typography id="cards-per-hand" sx={{ fontWeight: 600 }}>
-              {t('deal.cardsPerHand')}
-            </Typography>
+          <Stack
+            ref={keys.groupRef}
+            role="group"
+            aria-labelledby="cards-per-hand"
+            tabIndex={-1}
+            onKeyDown={keys.onKeyDown}
+            spacing={1}
+            sx={{ outline: 'none' }}
+          >
+            <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+              <Typography id="cards-per-hand" sx={{ fontWeight: 600 }}>
+                {t('deal.cardsPerHand')}
+              </Typography>
+              <TypedNumber keys={keys} />
+            </Stack>
             <Stack
               direction="row"
               spacing={2}
@@ -103,7 +130,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
               <IconButton
                 aria-label={t('deal.decrease')}
                 disabled={cards <= 1}
-                onClick={() => setPickedCards(cards - 1)}
+                onClick={() => keys.pick(cards - 1)}
                 sx={{ border: 1, borderColor: 'divider' }}
               >
                 <Remove />
@@ -117,7 +144,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
               <IconButton
                 aria-label={t('deal.increase')}
                 disabled={cards >= next.max}
-                onClick={() => setPickedCards(cards + 1)}
+                onClick={() => keys.pick(cards + 1)}
                 sx={{ border: 1, borderColor: 'divider' }}
               >
                 <Add />
@@ -126,6 +153,10 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
             <Typography variant="caption" sx={{ color: 'text.secondary', textAlign: 'center' }}>
               {t('deal.cardsPerHandHint', { players: next.playerCount, max: next.max })}
             </Typography>
+            <Box sx={{ textAlign: 'center' }}>
+              <NumberKeysHint keys={keys} />
+            </Box>
+            <LiveAnnouncer message={tp('match.cardsPerHand', cards)} />
           </Stack>
           <TextField
             select
@@ -143,7 +174,13 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button variant="contained" loading={pending} disabled={!valid} onClick={deal}>
+        <Button
+          variant="contained"
+          loading={pending}
+          disabled={!ready}
+          onClick={deal}
+          {...enterHint}
+        >
           {t('deal.submit')}
         </Button>
       </DialogActions>
@@ -189,14 +226,14 @@ export function AwaitingPanel({ view }: { view: MatchView }): ReactNode {
           </Stack>
           {view.canManage ? (
             <>
-              <Button
+              <EnterButton
                 variant="contained"
                 size="large"
                 onClick={() => setDealing(true)}
                 disabled={!enoughPlayers || reordering}
               >
                 {t('awaiting.deal')}
-              </Button>
+              </EnterButton>
               {!enoughPlayers && (
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   {t('deal.notEnoughPlayers', { min: MIN_PLAYERS })}

@@ -22,6 +22,7 @@ import { OfferActions } from '../../components/OfferActions';
 import { PageLoader } from '../../components/PageLoader';
 import { SidePanelLayout } from '../../components/SidePanelLayout';
 import { t } from '../../i18n/t';
+import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { BottomTabs } from '../../layout/BottomTabs';
 import { PageContainer } from '../../layout/PageContainer';
 import { NotFoundPage } from '../not-found/NotFoundPage';
@@ -139,77 +140,79 @@ export function MatchPage(): ReactNode {
   };
 
   return withOffer(
-    <TableOrderProvider>
-      <Stack spacing={2}>
-        <MatchHeader view={view} />
-        {error && <Alert severity="error">{t('match.syncError')}</Alert>}
-        {stale && (
-          <Alert severity="info" variant="outlined">
-            {t('app.stale')}
-          </Alert>
-        )}
-        {view.match.status === MatchStatus.CLOSED && (
-          <Alert severity="info">{t('match.readOnly')}</Alert>
-        )}
+    <KeyboardProvider>
+      <TableOrderProvider>
+        <Stack spacing={2}>
+          <MatchHeader view={view} />
+          {error && <Alert severity="error">{t('match.syncError')}</Alert>}
+          {stale && (
+            <Alert severity="info" variant="outlined">
+              {t('app.stale')}
+            </Alert>
+          )}
+          {view.match.status === MatchStatus.CLOSED && (
+            <Alert severity="info">{t('match.readOnly')}</Alert>
+          )}
 
-        {/* Phones: one section at a time, with the tabs in a bar at the bottom
+          {/* Phones: one section at a time, with the tabs in a bar at the bottom
             of the screen. Before the first hand there is only the table, so there
             are no tabs. The table keeps its place either way, so nothing the owner
             was doing resets when the first hand starts. The tabs come first in the
             document, so the Tab key goes from the open tab into its section. */}
-        {!wide && (
-          <Box>
-            {hasHands && (
-              <BottomTabs value={shownTab} onChange={openTab} label={t('match.tabs.label')}>
-                <Tab
-                  value="table"
-                  label={t('match.tabs.table')}
-                  icon={<StyleOutlined />}
-                  id="tab-table"
-                  aria-controls="panel-table"
-                />
-                <Tab
-                  value="scoreboard"
-                  label={t('match.tabs.scoreboard')}
-                  icon={<EmojiEventsOutlined />}
-                  id="tab-scoreboard"
-                  aria-controls="panel-scoreboard"
-                />
-                {hasHistory && (
+          {!wide && (
+            <Box>
+              {hasHands && (
+                <BottomTabs value={shownTab} onChange={openTab} label={t('match.tabs.label')}>
                   <Tab
-                    value="history"
-                    label={t('match.tabs.history')}
-                    icon={<History />}
-                    id="tab-history"
-                    aria-controls="panel-history"
+                    value="table"
+                    label={t('match.tabs.table')}
+                    icon={<StyleOutlined />}
+                    id="tab-table"
+                    aria-controls="panel-table"
                   />
-                )}
-              </BottomTabs>
-            )}
-            <Box
-              {...(hasHands && {
-                'role': 'tabpanel',
-                'id': `panel-${shownTab}`,
-                'aria-labelledby': `tab-${shownTab}`,
-              })}
-            >
-              {shownTab === 'table' && table}
-              {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
-              {shownTab === 'history' && history}
+                  <Tab
+                    value="scoreboard"
+                    label={t('match.tabs.scoreboard')}
+                    icon={<EmojiEventsOutlined />}
+                    id="tab-scoreboard"
+                    aria-controls="panel-scoreboard"
+                  />
+                  {hasHistory && (
+                    <Tab
+                      value="history"
+                      label={t('match.tabs.history')}
+                      icon={<History />}
+                      id="tab-history"
+                      aria-controls="panel-history"
+                    />
+                  )}
+                </BottomTabs>
+              )}
+              <Box
+                {...(hasHands && {
+                  'role': 'tabpanel',
+                  'id': `panel-${shownTab}`,
+                  'aria-labelledby': `tab-${shownTab}`,
+                })}
+              >
+                {shownTab === 'table' && table}
+                {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
+                {shownTab === 'history' && history}
+              </Box>
             </Box>
-          </Box>
-        )}
+          )}
 
-        {/* Laptops and TVs: the table with the history below it, once a hand has
+          {/* Laptops and TVs: the table with the history below it, once a hand has
             been closed. The scoreboard is a side panel, outside this column. */}
-        {wide && (
-          <>
-            {table}
-            {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
-          </>
-        )}
-      </Stack>
-    </TableOrderProvider>,
+          {wide && (
+            <>
+              {table}
+              {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
+            </>
+          )}
+        </Stack>
+      </TableOrderProvider>
+    </KeyboardProvider>,
     wide && hasHands ? <ScoreboardPanel view={view} embedded /> : undefined,
   );
 }

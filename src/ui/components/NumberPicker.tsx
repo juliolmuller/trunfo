@@ -1,44 +1,33 @@
 import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
-import { type ReactNode, useId, useRef } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { PlayingCard } from '../cards/PlayingCard';
+import { type NumberKeys } from '../keyboard/useNumberKeys';
 import { type Suit } from '../theme/theme';
 
 export interface NumberPickerProps {
   /**
-   * Values that can be picked. Defaults to every value from 0 to `max`.
+   * The number being entered: its range, its value and the keys that change it.
    */
-  allowed?: readonly number[];
-  disabled?: boolean;
+  keys: NumberKeys;
   /**
    * Accessible name of the group, such as "Quantas rodadas você vai fazer?".
    */
   label: string;
-  max: number;
-  onChange: (value: number) => void;
   suit?: Suit;
-  value: null | number;
 }
 
 /**
- * Picks a number from 0 to `max` by tapping a card. Large touch targets, a
- * radio group for keyboards and screen readers, and disallowed values shown but
- * not selectable, so the rule behind them stays visible.
+ * Picks a number by tapping a card or with the keyboard (`useNumberKeys`).
+ * Large touch targets, a radio group for screen readers, and disallowed values
+ * shown but not selectable, so the rule behind them stays visible.
  */
-export function NumberPicker({
-  label,
-  max,
-  value,
-  onChange,
-  allowed,
-  suit = 'green',
-  disabled = false,
-}: NumberPickerProps): ReactNode {
+export function NumberPicker({ keys, label, suit = 'green' }: NumberPickerProps): ReactNode {
   const name = useId();
-  const values = Array.from({ length: max + 1 }, (_, index) => index);
-  const allowedSet = new Set(allowed ?? values);
-  const buttons = useRef<Array<HTMLButtonElement | null>>([]);
+  const { range, value } = keys;
+  const values = Array.from({ length: range.max - range.min + 1 }, (_, index) => range.min + index);
+  const allowedSet = new Set(range.allowed ?? values);
   // The one option reached with Tab: the selected value while it can still be
   // picked, otherwise the first value that can.
   const tabStop =
@@ -48,9 +37,13 @@ export function NumberPicker({
 
   return (
     <Box
+      ref={keys.groupRef}
       role="radiogroup"
       aria-label={label}
+      tabIndex={-1}
+      onKeyDown={keys.onKeyDown}
       sx={{
+        outline: 'none',
         display: 'grid',
         gridTemplateColumns: 'repeat(auto-fill, minmax(52px, 1fr))',
         gap: 1,
@@ -59,40 +52,19 @@ export function NumberPicker({
     >
       {values.map((option) => {
         const selected = value === option;
-        const blocked = disabled || !allowedSet.has(option);
+        const blocked = !allowedSet.has(option);
 
         return (
           <ButtonBase
             key={option}
-            ref={(element: HTMLButtonElement | null) => {
-              buttons.current[option] = element;
-            }}
+            data-value={option}
             role="radio"
             aria-checked={selected}
             aria-label={String(option)}
             name={name}
             disabled={blocked}
-            onClick={() => onChange(option)}
-            onKeyDown={(event) => {
-              const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-
-              if (step) {
-                event.preventDefault();
-
-                let next = (value ?? -step) + step;
-
-                while (next >= 0 && next <= max && !allowedSet.has(next)) {
-                  next += step;
-                }
-
-                if (next >= 0 && next <= max) {
-                  onChange(next);
-                  // Focus follows the selection, as in any radio group.
-                  buttons.current[next]?.focus();
-                }
-              }
-            }}
-            tabIndex={!disabled && option === tabStop ? 0 : -1}
+            onClick={() => keys.pick(option)}
+            tabIndex={option === tabStop ? 0 : -1}
             sx={{
               'borderRadius': 2,
               'minHeight': 72,

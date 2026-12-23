@@ -291,6 +291,74 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
   await expect(page.getByRole('radio', { name: /^Livre/ })).toBeHidden();
 });
 
+test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Só no teclado', { ownerPlays: false });
+  await addGuest(page, 'Bia');
+  await addGuest(page, 'Caio');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+
+  const total = (list: string, player: string) =>
+    page.getByRole('list', { name: list }).getByRole('listitem').filter({ hasText: player });
+  // Enter waits a moment before moving on, so a double tap doesn't.
+  const moveOn = async (button: string, heading: string): Promise<void> => {
+    await expect(page.getByRole('button', { name: button })).toBeEnabled();
+    await expect(async () => {
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible({ timeout: 1000 });
+    }).toPass();
+  };
+
+  // Two digits: 12 cards for each player.
+  await moveOn('Dar as cartas', 'Partida 1');
+  await page.keyboard.type('12');
+  await expect(page.getByRole('dialog').getByRole('img', { name: '12 cartas' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('radiogroup', { name: 'Quantas rodadas Bia vai fazer?' }),
+  ).toBeVisible();
+
+  await page.keyboard.type('10');
+  await page.keyboard.press('Enter');
+  await expect(
+    total('Palpites', 'Bia').getByRole('img', { name: 'Palpite de Bia: 10' }),
+  ).toBeVisible();
+  await expect(page.getByText('Vez de Caio', { exact: true })).toBeVisible();
+
+  // Arrows, starting at zero.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('Enter');
+  await expect(
+    total('Palpites', 'Caio').getByRole('img', { name: 'Palpite de Caio: 2' }),
+  ).toBeVisible();
+
+  await moveOn('Começar as rodadas', 'Cartas na mesa');
+  await moveOn('Coletar resultados', 'Resultados');
+
+  // Caio's result is typed without waiting for Bia's to be saved.
+  await page.keyboard.type('10');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('2');
+  await expect(
+    page
+      .getByRole('radiogroup', { name: 'Quantas rodadas Caio fez?' })
+      .getByRole('radio', { name: '2', exact: true }),
+  ).toBeChecked();
+  await page.keyboard.press('Enter');
+
+  await moveOn('Encerrar a partida', 'Próxima partida');
+  await openTab(page, 'Placar');
+  await expect(scoreRow(page, 'Bia')).toContainText('+100');
+  await expect(scoreRow(page, 'Caio')).toContainText('+20');
+
+  await page.keyboard.press('Shift+?');
+  await expect(page.getByRole('dialog', { name: 'Atalhos do teclado' })).toContainText(
+    'Dar as cartas',
+  );
+});
+
 test('a spectator without an account follows a match live', async ({ page, browser, baseURL }) => {
   await signIn(page, 'Ana');
 

@@ -49,6 +49,7 @@ Target [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA.
 
 - Text contrast of at least 4.5:1, and 3:1 for large text and UI components, in both themes.
 - Everything works with a keyboard, with a visible focus indicator.
+- On the match page, numbers are entered with `useNumberKeys` and the main action of a phase is an `EnterButton`, so the keyboard works the same everywhere ([D24](../../docs/decisions.md#d24-the-owner-runs-a-hand-from-the-keyboard)). A new key goes through `useKeyTarget`, never a listener of its own, and is listed in `shortcuts.ts`.
 - Every control has an accessible name in Portuguese. Icon-only buttons need an `aria-label`.
 - Live changes that matter (a new turn, a score update) are announced to screen readers through a polite live region.
 - Information is never conveyed by color alone.
