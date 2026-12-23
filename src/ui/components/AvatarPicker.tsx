@@ -4,8 +4,9 @@ import Button from '@mui/material/Button';
 import ButtonBase from '@mui/material/ButtonBase';
 import Chip from '@mui/material/Chip';
 import Stack from '@mui/material/Stack';
+import { type SxProps, type Theme } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
-import { type ReactNode, useId, useState } from 'react';
+import { type KeyboardEvent, type ReactNode, useId, useRef, useState } from 'react';
 
 import {
   AVATAR_STYLES,
@@ -28,55 +29,114 @@ function newSeeds(count: number): string[] {
 }
 
 /**
- * The seeds first offered: the current generated avatar, if there is one, then
- * new ones.
+ * The seeds to offer: the current generated avatar, if there is one, then new
+ * ones.
  */
-function initialSeeds(current: null | string): string[] {
+function offeredSeeds(current: null | string): string[] {
   const generated = parseAvatarURL(current);
 
   return generated ? [generated.seed, ...newSeeds(CANDIDATES - 1)] : newSeeds(CANDIDATES);
 }
 
-interface PhotoOptionProps {
-  disabled: boolean;
+interface PhotoOption {
+  /**
+   * Tells the option from the others of its group.
+   */
+  key: string;
   label: string;
-  onSelect: () => void;
-  person: { id: string; name: string };
   photoURL: null | string;
-  selected: boolean;
-  size?: number;
 }
 
+interface PhotoOptionsProps {
+  disabled: boolean;
+  /**
+   * The id of the element that names the group.
+   */
+  labelledBy: string;
+  onChange: (photoURL: null | string) => void;
+  options: readonly PhotoOption[];
+  person: { id: string; name: string };
+  /**
+   * The chosen photo, which may be in another group.
+   */
+  selected: null | string;
+  size?: number;
+  sx: SxProps<Theme>;
+}
+
+const ARROW_STEPS: Record<string, number | undefined> = {
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+};
+
 /**
- * One photo to choose, shown as the avatar it would be, marked when selected.
+ * Photos to choose from, each shown as the avatar it would be. A radio group:
+ * one Tab stop, and the arrow keys choose the next or previous photo, going
+ * round at the ends.
  */
-function PhotoOption({
+function PhotoOptions({
   disabled,
-  label,
+  labelledBy,
+  options,
   person,
-  photoURL,
   selected,
-  onSelect,
+  onChange,
   size = 48,
-}: PhotoOptionProps): ReactNode {
+  sx,
+}: PhotoOptionsProps): ReactNode {
+  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  // The one option reached with Tab: the chosen one, or else the first.
+  const tabStop = Math.max(
+    options.findIndex((option) => option.photoURL === selected),
+    0,
+  );
+
+  const chooseByArrow = (event: KeyboardEvent, index: number): void => {
+    const step = ARROW_STEPS[event.key];
+    const next = step && options[(index + step + options.length) % options.length];
+
+    if (next) {
+      event.preventDefault();
+      onChange(next.photoURL);
+      // Focus follows the selection, as in any radio group.
+      buttons.current.get(next.key)?.focus();
+    }
+  };
+
   return (
-    <ButtonBase
-      role="radio"
-      aria-checked={selected}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onSelect}
-      focusRipple
-      sx={{
-        borderRadius: '50%',
-        p: '3px',
-        border: 2,
-        borderColor: selected ? 'primary.main' : 'transparent',
-        transition: 'border-color 120ms',
-      }}
-    >
-      <PlayerAvatar person={{ ...person, photoURL }} size={size} />
-    </ButtonBase>
+    <Box role="radiogroup" aria-labelledby={labelledBy} sx={sx}>
+      {options.map(({ key, label, photoURL }, index) => (
+        <ButtonBase
+          key={key}
+          ref={(element: HTMLButtonElement | null) => {
+            if (element) {
+              buttons.current.set(key, element);
+            } else {
+              buttons.current.delete(key);
+            }
+          }}
+          role="radio"
+          aria-checked={photoURL === selected}
+          aria-label={label}
+          disabled={disabled}
+          onClick={() => onChange(photoURL)}
+          onKeyDown={(event) => chooseByArrow(event, index)}
+          tabIndex={!disabled && index === tabStop ? 0 : -1}
+          focusRipple
+          sx={{
+            borderRadius: '50%',
+            p: '3px',
+            border: 2,
+            borderColor: photoURL === selected ? 'primary.main' : 'transparent',
+            transition: 'border-color 120ms',
+          }}
+        >
+          <PlayerAvatar person={{ ...person, photoURL }} size={size} />
+        </ButtonBase>
+      ))}
+    </Box>
   );
 }
 
@@ -110,7 +170,7 @@ export function AvatarPicker({
   const id = useId();
   const hasAccount = accountPhotoURL !== undefined;
   const [styleDraft, setStyleDraft] = useState<AvatarStyle | null>(null);
-  const [seeds, setSeeds] = useState(() => initialSeeds(photoURL));
+  const [seeds, setSeeds] = useState(() => offeredSeeds(photoURL));
   const generated = parseAvatarURL(photoURL);
   const style = styleDraft ?? generated?.style ?? AVATAR_STYLES[0];
   // The chosen generated avatar stays on offer, whatever seeds are shown.
@@ -124,31 +184,24 @@ export function AvatarPicker({
       <Typography variant="subtitle2" component="h3" sx={{ mt: 3, mb: 1 }} id={`${id}-photo`}>
         {hasAccount ? t('avatar.photo') : t('avatar.initials')}
       </Typography>
-      <Stack
-        role="radiogroup"
-        aria-labelledby={`${id}-photo`}
-        direction="row"
-        sx={{ flexWrap: 'wrap', gap: 0.5 }}
-      >
-        {accountPhotoURL && (
-          <PhotoOption
-            disabled={disabled}
-            label={t('avatar.photo.account')}
-            person={person}
-            photoURL={accountPhotoURL}
-            selected={photoURL === accountPhotoURL}
-            onSelect={() => onChange(accountPhotoURL)}
-          />
-        )}
-        <PhotoOption
-          disabled={disabled}
-          label={hasAccount ? t('avatar.photo.none') : t('avatar.initials')}
-          person={person}
-          photoURL={null}
-          selected={photoURL === null}
-          onSelect={() => onChange(null)}
-        />
-      </Stack>
+      <PhotoOptions
+        disabled={disabled}
+        labelledBy={`${id}-photo`}
+        options={[
+          ...(accountPhotoURL
+            ? [{ key: 'account', label: t('avatar.photo.account'), photoURL: accountPhotoURL }]
+            : []),
+          {
+            key: 'none',
+            label: hasAccount ? t('avatar.photo.none') : t('avatar.initials'),
+            photoURL: null,
+          },
+        ]}
+        person={person}
+        selected={photoURL}
+        onChange={onChange}
+        sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}
+      />
 
       <Typography variant="subtitle2" component="h3" sx={{ mt: 3, mb: 1 }} id={`${id}-generated`}>
         {t('avatar.generated')}
@@ -171,36 +224,28 @@ export function AvatarPicker({
           />
         ))}
       </Stack>
-      <Box
-        role="radiogroup"
-        aria-labelledby={`${id}-generated`}
+      <PhotoOptions
+        disabled={disabled}
+        labelledBy={`${id}-generated`}
+        options={shownSeeds.map((seed, index) => ({
+          key: seed,
+          label: t('avatar.option', { number: index + 1 }),
+          photoURL: avatarURL(style, seed),
+        }))}
+        person={person}
+        selected={photoURL}
+        onChange={onChange}
+        size={52}
         sx={{
           display: 'grid',
           gridTemplateColumns: 'repeat(4, max-content)',
           justifyContent: 'space-between',
           gap: 0.5,
         }}
-      >
-        {shownSeeds.map((seed, index) => {
-          const url = avatarURL(style, seed);
-
-          return (
-            <PhotoOption
-              disabled={disabled}
-              key={seed}
-              label={t('avatar.option', { number: index + 1 })}
-              person={person}
-              photoURL={url}
-              selected={photoURL === url}
-              onSelect={() => onChange(url)}
-              size={52}
-            />
-          );
-        })}
-      </Box>
+      />
       <Button
         startIcon={<Refresh />}
-        onClick={() => setSeeds(newSeeds(CANDIDATES))}
+        onClick={() => setSeeds(offeredSeeds(photoURL))}
         disabled={disabled}
         sx={{ mt: 1 }}
       >
