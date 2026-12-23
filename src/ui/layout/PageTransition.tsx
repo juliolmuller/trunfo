@@ -1,5 +1,5 @@
 import GlobalStyles from '@mui/material/GlobalStyles';
-import { type ReactNode, useLayoutEffect, useRef, ViewTransition } from 'react';
+import { type ReactNode, useEffect, useLayoutEffect, useRef, ViewTransition } from 'react';
 import { useLocation, useNavigationType } from 'react-router';
 
 import {
@@ -29,8 +29,6 @@ const styles = (
       '@keyframes trunfo-page-from-left': { from: { transform: `translateX(-${SLIDE_DISTANCE})` } },
       '@keyframes trunfo-page-to-right': { to: { transform: `translateX(${SLIDE_DISTANCE})` } },
       '@keyframes trunfo-page-to-left': { to: { transform: `translateX(-${SLIDE_DISTANCE})` } },
-      // Taps reach the new page without waiting for the motion to end.
-      '::view-transition': { pointerEvents: 'none' },
       [Object.values(FIXED_LAYERS)
         .map((name) => `::view-transition-group(${name})`)
         .join(', ')]: { zIndex: 1 },
@@ -57,6 +55,21 @@ const styles = (
     }}
   />
 );
+
+/**
+ * The browser shows only pictures of the pages while they move, and a tap on a
+ * picture is lost. So the first touch ends the motion, and the tap it starts
+ * lands on the page itself.
+ */
+function endPageMotion(): void {
+  for (const animation of document.getAnimations()) {
+    const { effect } = animation;
+
+    if (effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith('::view-transition')) {
+      animation.finish();
+    }
+  }
+}
 
 function historyIndex(): number {
   // Where React Router keeps the position of the entry in the history.
@@ -86,6 +99,12 @@ export function PageTransition({ children }: { children: ReactNode }): ReactNode
     });
     lastIndex.current = index;
   }, [action, location]);
+
+  useEffect(() => {
+    window.addEventListener('pointerdown', endPageMotion, { capture: true });
+
+    return () => window.removeEventListener('pointerdown', endPageMotion, { capture: true });
+  }, []);
 
   return (
     <>

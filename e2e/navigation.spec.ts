@@ -100,3 +100,33 @@ test('a page opens at its top, however far down the last one was', async ({ page
   await expect(page.getByRole('heading', { name: 'Oi, Ana!' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
+
+test('a tap while the page still moves reaches the new page', async ({ page }) => {
+  await page.goto('/nada-aqui');
+
+  const session = await page.context().newCDPSession(page);
+  const link = page.getByRole('link', { name: 'Voltar ao início' });
+
+  await expect(link).toBeVisible();
+  // Slow enough for the tap to land in the middle of the motion.
+  await session.send('Animation.enable');
+  await session.send('Animation.setPlaybackRate', { playbackRate: 0.03 });
+  await link.click();
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .some((animation) =>
+        (animation as CSSAnimation).animationName?.startsWith('trunfo-page-from'),
+      ),
+  );
+
+  const input = page.getByRole('textbox', { name: 'Abrir um jogo pelo link' });
+  const box = (await input.boundingBox())!;
+  const point = { x: box.x + 30, y: box.y + box.height / 2 };
+
+  await session.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+  // As long as a finger stays on the screen.
+  await page.waitForTimeout(70);
+  await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(input).toBeFocused();
+});
