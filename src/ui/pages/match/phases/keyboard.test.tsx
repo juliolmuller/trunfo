@@ -171,6 +171,47 @@ describe('running a hand from the keyboard', () => {
 
       expect(startPlaying).toHaveBeenCalledOnce();
     });
+
+    it('waits the same moment with the focus on the button', async () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      act(() => screen.getByRole('button', { name: 'Começar as rodadas' }).focus());
+      await user.keyboard('{Enter}');
+
+      expect(startPlaying).not.toHaveBeenCalled();
+
+      pass(1000);
+      await user.keyboard('{Enter}');
+
+      expect(startPlaying).toHaveBeenCalledOnce();
+    });
+
+    it('moves on at once with a click', async () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      await user.click(screen.getByRole('button', { name: 'Começar as rodadas' }));
+
+      expect(startPlaying).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the number typed for a later player when an old save fails', async () => {
+      let failFirst = (): void => undefined;
+
+      vi.mocked(placeBid).mockImplementationOnce(
+        () =>
+          new Promise((_, reject) => {
+            failFirst = () => reject(new Error('offline'));
+          }),
+      );
+
+      const view = show(MatchStatus.BIDDING, bidding([], 'p1'));
+
+      await user.keyboard('3{Enter}');
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([5], 'p2')));
+      await user.keyboard('4{Enter}2');
+      await act(async () => failFirst());
+      view.rerender(screenOf(MatchStatus.BIDDING, bidding([5, 4], 'p3')));
+
+      expect(checked()).toBe('2');
+    });
   });
 
   describe('while scoring', () => {

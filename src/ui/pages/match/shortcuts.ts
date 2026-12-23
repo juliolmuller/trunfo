@@ -1,5 +1,8 @@
+import { bidsProblem } from '~/domain/bidding';
 import { canPlaceOwnBid, canReportOwnTricks } from '~/domain/permissions';
-import { nextToReport } from '~/domain/reporting';
+import { activePlayers } from '~/domain/players';
+import { nextToReport, scoringProblem } from '~/domain/reporting';
+import { MIN_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
 
 import { type MessageKey } from '../../i18n/t';
@@ -34,27 +37,48 @@ function entryOf(view: MatchView): Entry {
     return enters ? { confirms: 'scoring.submit', number: 'keyboard.does.tricks' } : null;
   }
 
-  return match.status === MatchStatus.AWAITING && view.canManage
-    ? { confirms: 'awaiting.deal', number: 'keyboard.does.cards' }
-    : null;
+  return null;
 }
 
 /**
- * What Enter moves on to in each phase, for the owner.
+ * What Enter moves the match on to, for the owner, while the button of the
+ * phase is enabled.
  */
-const PHASE_ACTIONS: Partial<Record<MatchStatus, MessageKey>> = {
-  [MatchStatus.BIDDING]: 'bidding.start',
-  [MatchStatus.PLAYERS_JOINING]: 'players.start',
-  [MatchStatus.PLAYING]: 'playing.collect',
-  [MatchStatus.SCORING]: 'scoring.close',
-};
+function phaseActionOf(view: MatchView, reordering: boolean): MessageKey | null {
+  const { currentHand: hand, match } = view;
+
+  if (!view.canManage) {
+    return null;
+  }
+
+  const enoughPlayers = activePlayers(match.players).length >= MIN_PLAYERS;
+
+  switch (match.status) {
+    case MatchStatus.AWAITING:
+      return enoughPlayers && !reordering ? 'awaiting.deal' : null;
+    case MatchStatus.BIDDING:
+      return hand && !bidsProblem(hand, match.settings) ? 'bidding.start' : null;
+    case MatchStatus.PLAYERS_JOINING:
+      return enoughPlayers ? 'players.start' : null;
+    case MatchStatus.PLAYING:
+      return hand ? 'playing.collect' : null;
+    case MatchStatus.SCORING:
+      return hand && !scoringProblem(hand) ? 'scoring.close' : null;
+    default:
+      return null;
+  }
+}
 
 /**
- * The keys that do something for this person right now.
+ * The keys that do something for this person right now. `reordering` tells the
+ * table order is still being saved, which holds the deal.
  */
-export function shortcutsFor(view: MatchView): Shortcut[] {
+export function shortcutsFor(
+  view: MatchView,
+  { reordering = false }: { reordering?: boolean } = {},
+): Shortcut[] {
   const entry = entryOf(view);
-  const enter = entry?.confirms ?? (view.canManage ? PHASE_ACTIONS[view.match.status] : undefined);
+  const enter = entry?.confirms ?? phaseActionOf(view, reordering);
 
   return [
     ...(entry ? [{ does: entry.number, keys: ['0 a 9'] }] : []),

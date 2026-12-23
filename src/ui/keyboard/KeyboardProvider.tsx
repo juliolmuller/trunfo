@@ -34,7 +34,7 @@ interface KeyTarget {
 interface KeyboardApi {
   /**
    * Whether this device gets the hints: it has a mouse or a touchpad, so
-   * probably a keyboard too, or a key was already used.
+   * probably a keyboard too, or a key or the switch was already used.
    */
   available: boolean;
   /**
@@ -101,10 +101,19 @@ function isReachable(element: HTMLElement | null): boolean {
  * on it, wherever the focus is (docs/decisions.md, D24).
  */
 export function KeyboardProvider({ children }: { children: ReactNode }): ReactNode {
-  const [enabled, setEnabled] = useDevicePreference('trunfo.keyboard.shortcuts', true);
+  const [enabled, storeEnabled] = useDevicePreference('trunfo.keyboard.shortcuts', true);
   const [used, setUsed] = useState(false);
   const pointer = useMediaQuery('(hover: hover) and (pointer: fine)', { noSsr: true });
   const targets = useRef(new Set<KeyTarget>());
+
+  // Whoever changes this has a keyboard, so they keep the hints.
+  const setEnabled = useCallback(
+    (next: boolean) => {
+      storeEnabled(next);
+      setUsed(true);
+    },
+    [storeEnabled],
+  );
 
   const register = useCallback((target: KeyTarget) => {
     targets.current.add(target);

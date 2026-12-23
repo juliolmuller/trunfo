@@ -27,11 +27,24 @@ describe('EntryHandover', () => {
     it('forgets the digits when saving fails', () => {
       const handover = new EntryHandover();
 
-      handover.send('p1', 'p2');
+      const sent = handover.send('p1', 'p2');
+
       handover.hold('2', 10);
-      handover.fail();
+      handover.fail(sent);
 
       expect(handover.heldFor('p2')).toEqual([]);
+    });
+
+    it('keeps the digits held for a later player when an old save fails', () => {
+      const handover = new EntryHandover();
+      const late = handover.send('p1', 'p2');
+
+      handover.pass('p1', true, 'message', 0);
+      handover.send('p2', 'p3');
+      handover.hold('4', 10);
+      handover.fail(late);
+
+      expect(handover.heldFor('p3')).toEqual([{ at: 10, digit: '4' }]);
     });
   });
 

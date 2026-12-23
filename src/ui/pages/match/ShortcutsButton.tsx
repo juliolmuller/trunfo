@@ -15,10 +15,12 @@ import { t } from '../../i18n/t';
 import { useKeyboard, useKeyTarget } from '../../keyboard/KeyboardProvider';
 import { ButtonKey, KeyCap } from '../../keyboard/KeyCap';
 import { shortcutsFor } from './shortcuts';
+import { useTableOrder } from './TableOrder';
 import { type MatchView } from './types';
 
 function ShortcutsDialog({ onClose, view }: { onClose: () => void; view: MatchView }): ReactNode {
   const { enabled, setEnabled } = useKeyboard();
+  const { reordering } = useTableOrder();
   const titleId = useId();
   const hintId = useId();
 
@@ -38,7 +40,7 @@ function ShortcutsDialog({ onClose, view }: { onClose: () => void; view: MatchVi
             mb: 3,
           }}
         >
-          {shortcutsFor(view).map(({ does, keys }) => (
+          {shortcutsFor(view, { reordering }).map(({ does, keys }) => (
             <Box key={does} sx={{ display: 'contents' }}>
               <Stack component="dt" direction="row" spacing={0.5}>
                 {keys.map((key) => (
@@ -76,7 +78,8 @@ function ShortcutsDialog({ onClose, view }: { onClose: () => void; view: MatchVi
 
 /**
  * Opens the list of keyboard shortcuts, also with `?`. The button shows only on
- * devices that get the keyboard hints.
+ * devices that get the keyboard hints, or while the shortcuts are off, when `?`
+ * can't open the list to turn them back on.
  */
 export function ShortcutsButton({ view }: { view: MatchView }): ReactNode {
   const { available, enabled } = useKeyboard();
@@ -94,7 +97,7 @@ export function ShortcutsButton({ view }: { view: MatchView }): ReactNode {
   });
 
   return (
-    <Box ref={ref} sx={{ display: available ? undefined : 'none' }}>
+    <Box ref={ref} sx={{ display: available || !enabled ? undefined : 'none' }}>
       <Button
         variant="outlined"
         aria-haspopup="dialog"

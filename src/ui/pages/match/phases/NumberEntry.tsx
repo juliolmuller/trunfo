@@ -97,10 +97,12 @@ export function NumberEntry({
     }
 
     setSaving(true);
-    handover.send(playerId, nextId);
+
+    const sent = handover.send(playerId, nextId);
+
     onSubmit(value).then((ok) => {
       if (!ok) {
-        handover.fail();
+        handover.fail(sent);
         setSaving(false);
       }
     });

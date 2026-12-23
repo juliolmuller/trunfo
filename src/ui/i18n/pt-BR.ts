@@ -71,7 +71,6 @@ export const ptBR = {
   'keyboard.enable': 'Usar o teclado em qualquer lugar da tela',
   'keyboard.enableHint':
     'Vale só neste aparelho. Desligado, os números e as setas funcionam depois de entrar nas cartas com Tab.',
-  'keyboard.does.cards': 'Escolher as cartas por jogador, ao dar as cartas',
   'keyboard.does.bid': 'Escolher o palpite',
   'keyboard.does.tricks': 'Escolher as rodadas feitas',
   'keyboard.does.step': 'Aumentar ou diminuir o número',

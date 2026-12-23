@@ -15,6 +15,14 @@ export interface HeldDigit {
 }
 
 /**
+ * A number being saved, and the player expected to come after it.
+ */
+export interface SentEntry {
+  from: string;
+  to: null | string;
+}
+
+/**
  * Keeps what the owner types with the player it was meant for, while the entry
  * passes from one player to the next. Players also submit from their phones, so
  * it can pass on in the middle of a number.
@@ -23,7 +31,7 @@ export class EntryHandover {
   #drafting: null | string = null;
   #held: HeldDigit[] = [];
   #paused: { message: string; told: boolean; until: number } | null = null;
-  #sent: { from: string; to: null | string } | null = null;
+  #sent: null | SentEntry = null;
 
   /**
    * Notes whether a number is being entered for the player.
@@ -34,17 +42,27 @@ export class EntryHandover {
 
   /**
    * The number of `from` is being saved, and the entry is expected to pass to
-   * `to`.
+   * `to`. Returns what to give `fail` if it isn't saved.
    */
-  public send(from: string, to: null | string): void {
-    this.#sent = { from, to };
+  public send(from: string, to: null | string): SentEntry {
+    const sent = { from, to };
+
+    this.#sent = sent;
     this.#held = [];
+
+    return sent;
   }
 
   /**
-   * The number was not saved, so the entry stays where it is.
+   * The number was not saved, so the entry stays where it is. It does nothing
+   * when the entry already passed on, so a late failure keeps the digits held
+   * since then.
    */
-  public fail(): void {
+  public fail(sent: SentEntry): void {
+    if (this.#sent !== sent) {
+      return;
+    }
+
     this.#sent = null;
     this.#held = [];
   }

@@ -259,5 +259,5 @@ Ju asked for easier data entry on a computer, mainly for the owner: typing the n
 - Enter also moves the match to its next phase, but only one second after that becomes possible, so a double tap on the last bid doesn't.
 - When someone else's submission moves the entry to another player, the number being typed is dropped, the owner is told, and the keys are ignored for one second.
 - Text fields, open menus and dialogs, and combinations with Ctrl, Alt or Cmd keep their keys.
-- The hints show only on devices with a mouse or a touchpad, or once a key was used, so phones stay as they were.
+- The hints show only on devices with a mouse or a touchpad, or once a key was used, so phones stay as they were. While the keys are off, the button that opens their list shows everywhere, so they can be turned back on.
 - The keys can be turned off on each device, which [WCAG 2.1.4](https://www.w3.org/WAI/WCAG22/Understanding/character-key-shortcuts.html) requires of single-character shortcuts.

@@ -5,14 +5,18 @@ import { useKeyTarget } from './KeyboardProvider';
 import { useEnterHint } from './KeyCap';
 import { ENTER_GUARD_MS } from './useNumberKeys';
 
-export interface EnterButtonProps extends Omit<ButtonProps, 'endIcon' | 'onClick' | 'ref'> {
+export interface EnterButtonProps extends Omit<
+  ButtonProps,
+  'endIcon' | 'onClick' | 'onKeyDown' | 'ref'
+> {
   onClick: () => void;
 }
 
 /**
  * The main action of a phase, which Enter runs wherever the focus is. Right
  * after it becomes available Enter does nothing for a moment, so a second tap
- * meant for the last bid or result doesn't move the match on.
+ * meant for the last bid or result doesn't move the match on. A click always
+ * acts at once.
  */
 export function EnterButton({ disabled, loading, onClick, ...props }: EnterButtonProps): ReactNode {
   const ref = useRef<HTMLButtonElement>(null);
@@ -26,12 +30,15 @@ export function EnterButton({ disabled, loading, onClick, ...props }: EnterButto
     }
   }, [ready]);
 
+  const accepts = (event: Pick<KeyboardEvent, 'repeat'>): boolean =>
+    !event.repeat && Date.now() - readySince.current >= ENTER_GUARD_MS;
+
   useKeyTarget(ref, 'action', (event) => {
     if (event.key !== 'Enter' || !ready) {
       return false;
     }
 
-    if (!event.repeat && Date.now() - readySince.current >= ENTER_GUARD_MS) {
+    if (accepts(event)) {
       onClick();
     }
 
@@ -46,6 +53,12 @@ export function EnterButton({ disabled, loading, onClick, ...props }: EnterButto
       disabled={disabled}
       loading={loading}
       onClick={() => onClick()}
+      onKeyDown={(event) => {
+        // With the focus here, the browser turns Enter into a click.
+        if (event.key === 'Enter' && !accepts(event)) {
+          event.preventDefault();
+        }
+      }}
     />
   );
 }
