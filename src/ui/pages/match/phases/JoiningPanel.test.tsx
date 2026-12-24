@@ -50,6 +50,7 @@ describe('JoiningPanel', () => {
         <QRCodeSVG value={`${window.location.origin}/matches/match-1`} level="M" marginSize={4} />,
       );
 
+      expect(modulesOf(container)).toEqual(expect.any(String));
       expect(modulesOf(qrCode)).toBe(modulesOf(container));
       expect(screen.getByText('K7M2QX').compareDocumentPosition(qrCode)).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,

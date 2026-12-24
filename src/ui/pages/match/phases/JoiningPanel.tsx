@@ -70,8 +70,14 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
             spacing={2}
-            // The QR code makes the owner's card tall: the avatars stay by the title.
-            sx={{ alignItems: { sm: view.isOwner ? 'flex-start' : 'center' } }}
+            useFlexGap
+            sx={{
+              // The QR code makes the owner's card tall: the avatars stay by the title.
+              alignItems: { sm: view.isOwner ? 'flex-start' : 'center' },
+              // The card is narrow where the columns begin. Beside many avatars the QR
+              // code would be cut there, so it goes below them.
+              flexWrap: { sm: 'wrap' },
+            }}
           >
             {players.length === 0 ? (
               <CardFan
