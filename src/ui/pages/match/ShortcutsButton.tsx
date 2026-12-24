@@ -93,7 +93,16 @@ function ShortcutsDialog({
  * devices that get the keyboard hints, or while the shortcuts are off, when `?`
  * can't open the list to turn them back on.
  */
-export function ShortcutsButton({ tableShown, view }: ShortcutsButtonProps): ReactNode {
+export function ShortcutsButton({
+  gridArea,
+  tableShown,
+  view,
+}: {
+  /**
+   * Where the button goes in the grid around it, at each breakpoint.
+   */
+  gridArea?: Record<string, string>;
+} & ShortcutsButtonProps): ReactNode {
   const { available, enabled } = useKeyboard();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -109,7 +118,7 @@ export function ShortcutsButton({ tableShown, view }: ShortcutsButtonProps): Rea
   });
 
   return (
-    <Box ref={ref} sx={{ display: available || !enabled ? undefined : 'none' }}>
+    <Box ref={ref} sx={{ gridArea, display: available || !enabled ? undefined : 'none' }}>
       <Button
         variant="outlined"
         aria-haspopup="dialog"

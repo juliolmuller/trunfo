@@ -75,11 +75,13 @@ afterEach(() => {
 });
 
 describe('MatchHeader', () => {
-  describe('with a spectator on a phone', () => {
+  describe('on a phone', () => {
     it.each([
-      ['signed out', null],
-      ['signed in', OUTSIDER],
-    ])('shares from the top bar only, when %s', (_, user) => {
+      ['the owner', OWNER],
+      ['a player', PLAYER],
+      ['a signed-in spectator', OUTSIDER],
+      ['a signed-out spectator', null],
+    ])('shares from the top bar only, for %s', (_, user) => {
       renderHeader(user);
 
       expect(shareIn('banner')).toBeInTheDocument();
@@ -111,14 +113,15 @@ describe('MatchHeader', () => {
     });
   });
 
-  it.each([
-    ['the owner on a phone', OWNER, 'phone'],
-    ['a player on a phone', PLAYER, 'phone'],
-    ['a spectator on a wide screen', null, 'wide'],
-  ] as const)('shares beside the title for %s', (_, user, size) => {
-    renderHeader(user, size);
+  describe('on a wide screen', () => {
+    it.each([
+      ['the owner', OWNER],
+      ['a spectator', null],
+    ])('shares beside the title, for %s', (_, user) => {
+      renderHeader(user, 'wide');
 
-    expect(shareIn('main')).toBeInTheDocument();
-    expect(shareIn('banner')).not.toBeInTheDocument();
+      expect(shareIn('main')).toBeInTheDocument();
+      expect(shareIn('banner')).not.toBeInTheDocument();
+    });
   });
 });
