@@ -25,7 +25,7 @@ import { t } from '../../i18n/t';
 import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { BottomTabs } from '../../layout/BottomTabs';
 import { PageContainer } from '../../layout/PageContainer';
-import { useEntryScroll, useEntryState } from '../../layout/useEntryState';
+import { useEntryScroll, useEntryScrollRef, useEntryState } from '../../layout/useEntryState';
 import { EMPHASIZED_DECELERATE, TAB_MOTION_MS } from '../../theme/motion';
 import { NotFoundPage } from '../not-found/NotFoundPage';
 import { HistoryPanel } from './HistoryPanel';
@@ -80,7 +80,10 @@ export function MatchPage(): ReactNode {
 
   const sectionsRef = useRef<HTMLDivElement>(null);
 
-  useEntryScroll(sectionsRef, view !== null);
+  // The sections also wait for the sign-in, like the page below.
+  useEntryScroll(sectionsRef, view !== null && user !== undefined);
+
+  const panelRef = useEntryScrollRef('match.panelScroll');
 
   // Answering an offer needs only the match, so the offer shows even while the
   // history is loading or has failed to load.
@@ -107,6 +110,7 @@ export function MatchPage(): ReactNode {
     <PlayerLinks matchId={linkedMatchId}>
       <SidePanelLayout
         panel={panel}
+        panelRef={panelRef}
         resizeLabel={t('scoreboard.resize')}
         storageKey="trunfo.scoreboard.width"
       >

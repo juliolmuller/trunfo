@@ -21,7 +21,7 @@ const PLAYERS = [
   buildPlayer({ name: 'Ana', seat: 1 }),
   buildPlayer({ name: 'Bia', seat: 2 }),
   buildPlayer({ lateJoiner: true, name: 'Caio', seat: 3, startingScore: 20 }),
-  buildPlayer({ name: 'Duda', seat: 4 }),
+  buildPlayer({ lateJoiner: true, name: 'Duda', seat: 4, startingScore: 15 }),
 ];
 const HANDS = [
   buildHand({ bids: [2, 1], closedAt: CLOSED, players: ['p1', 'p2'], tricksWon: [2, 1] }),
@@ -91,6 +91,17 @@ describe('PlayerPage', () => {
     expect(start).toHaveTextContent('Pontuação inicial+20');
   });
 
+  it('shows the starting score of a late joiner who started at zero', () => {
+    const players = PLAYERS.map((player) =>
+      player.id === 'p3' ? { ...player, startingScore: 0 } : player,
+    );
+
+    state.match = { ...state.match, match: buildMatch({ players }) };
+    renderPlayer('p3');
+
+    expect(screen.getAllByRole('row').at(-1)).toHaveTextContent('Pontuação inicial0');
+  });
+
   it('leads back to the match when opened by its link', async () => {
     renderPlayer('p1');
     await userEvent.click(screen.getByRole('link', { name: 'Voltar ao jogo' }));
@@ -99,7 +110,20 @@ describe('PlayerPage', () => {
   });
 
   describe('when the player has no closed hand', () => {
-    it('says that there is nothing to show yet', () => {
+    it('says that there are no statistics yet, and lists the hands they missed', () => {
+      renderPlayer('p4');
+
+      const [, second, first, start] = screen.getAllByRole('row');
+
+      expect(screen.getByText('Nenhuma partida jogada ainda')).toBeInTheDocument();
+      expect(screen.queryByText('Taxa de acertos')).not.toBeInTheDocument();
+      expect(second).toHaveTextContent('Não jogou');
+      expect(first).toHaveTextContent('Não jogou');
+      expect(start).toHaveTextContent('Pontuação inicial+15');
+    });
+
+    it('shows no table before the first closed hand of the match', () => {
+      state.match = { ...state.match, hands: [buildHand()] };
       renderPlayer('p4');
 
       expect(screen.getByText('Nenhuma partida jogada ainda')).toBeInTheDocument();

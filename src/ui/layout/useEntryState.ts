@@ -1,4 +1,4 @@
-import { type RefObject, useCallback, useLayoutEffect, useState } from 'react';
+import { type RefCallback, type RefObject, useCallback, useLayoutEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 
 const entries = new Map<string, unknown>();
@@ -62,4 +62,36 @@ export function useEntryScroll(content: RefObject<HTMLElement | null>, ready: bo
 
     return () => window.removeEventListener('scroll', save);
   }, [content, id, ready]);
+}
+
+/**
+ * The same as `useEntryScroll`, for a part of the page that scrolls by itself.
+ * Goes on the element that scrolls, which must come with its content.
+ */
+export function useEntryScrollRef(name: string): RefCallback<HTMLElement> {
+  const { key, pathname } = useLocation();
+  const id = `${key}:${pathname}:${name}`;
+
+  return useCallback(
+    (element) => {
+      if (!element) {
+        return undefined;
+      }
+
+      const saved = entries.get(id);
+
+      if (typeof saved === 'number') {
+        element.scrollTop = saved;
+      }
+
+      const save = (): void => {
+        entries.set(id, element.scrollTop);
+      };
+
+      element.addEventListener('scroll', save, { passive: true });
+
+      return () => element.removeEventListener('scroll', save);
+    },
+    [id],
+  );
 }

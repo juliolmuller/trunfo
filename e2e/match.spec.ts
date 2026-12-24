@@ -583,6 +583,27 @@ test('anyone opens the page of a player from the scoreboard or the history, and 
   await visitor.getByRole('link', { name: 'Voltar ao jogo' }).click();
   await expect(scoreRow(visitor, 'Vó Lurdes')).toBeVisible();
 
+  // On a short screen the side panel scrolls by itself, and keeps its place too.
+  const panel = visitor.getByRole('complementary');
+
+  if (await panel.isVisible()) {
+    const { width, height } = visitor.viewportSize()!;
+    const scrolled = (): Promise<number> => panel.evaluate((element) => element.scrollTop);
+
+    await visitor.setViewportSize({ width, height: 260 });
+    await scoreRow(visitor, 'Tio Zé').scrollIntoViewIfNeeded();
+    await expect.poll(scrolled).toBeGreaterThan(0);
+
+    const place = await scrolled();
+
+    await scoreRow(visitor, 'Tio Zé').click();
+    await expect(visitor.getByRole('heading', { level: 1, name: 'Tio Zé' })).toBeVisible();
+    await visitor.goBack();
+    await expect(scoreRow(visitor, 'Tio Zé')).toBeVisible();
+    await expect.poll(scrolled).toBe(place);
+    await visitor.setViewportSize({ width, height });
+  }
+
   // Back from a player of a past hand, the hand is still open.
   await openTab(visitor, 'Histórico');
   await visitor.getByRole('button', { name: /Partida 1/ }).click();

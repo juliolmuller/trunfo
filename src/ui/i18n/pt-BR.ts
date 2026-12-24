@@ -420,7 +420,7 @@ export const ptBR = {
   'player.notFound.title': 'Jogador não encontrado',
   'player.notFound.body': 'Esse link pode estar errado, ou o jogador saiu antes de jogar.',
   'player.empty.title': 'Nenhuma partida jogada ainda',
-  'player.empty.body': 'As estatísticas aparecem depois da primeira partida encerrada.',
+  'player.empty.body': 'As estatísticas aparecem depois que o jogador terminar a primeira partida.',
   'player.standing': '{rank}º lugar · {score} pontos',
   'player.points': '{score} pontos',
   'player.outcomes.title': 'Acertos e erros',

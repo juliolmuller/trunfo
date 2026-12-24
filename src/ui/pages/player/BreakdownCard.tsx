@@ -111,7 +111,7 @@ export function BreakdownCard({
                 </tr>
               );
             })}
-          {player.startingScore !== 0 && (
+          {(player.lateJoiner || player.startingScore !== 0) && (
             <tr>
               <Box component="th" scope="row" colSpan={4} sx={{ fontWeight: 500 }}>
                 {t('player.breakdown.start')}

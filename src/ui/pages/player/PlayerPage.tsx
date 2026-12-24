@@ -10,7 +10,7 @@ import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-r
 
 import { useAuth, useMatch } from '~/data/hooks';
 import { playerStats } from '~/domain/playerStats';
-import { scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
+import { closedHands, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { type Hand, type Match, type MatchPlayer } from '~/domain/types';
 
 import { EmptyState } from '../../components/EmptyState';
@@ -124,6 +124,7 @@ function PlayerDetails({
     [hands, includeInactive, match, player.id],
   );
   const hasHands = stats.hands.length > 0;
+  const breakdown = <BreakdownCard hands={hands} played={stats.hands} player={player} />;
 
   return (
     <>
@@ -150,12 +151,16 @@ function PlayerDetails({
             <BidsCard bids={stats.bids} />
             <NumbersCard stats={stats} />
           </Stack>
-          <BreakdownCard hands={hands} played={stats.hands} player={player} />
+          {breakdown}
         </Box>
       ) : (
-        <Card>
-          <EmptyState title={t('player.empty.title')} body={t('player.empty.body')} />
-        </Card>
+        <>
+          <Card>
+            <EmptyState title={t('player.empty.title')} body={t('player.empty.body')} />
+          </Card>
+          {/* Shows where a starting score comes in, before the player's first hand. */}
+          {closedHands(hands).length > 0 && breakdown}
+        </>
       )}
     </>
   );
