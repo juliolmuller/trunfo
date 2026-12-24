@@ -13,6 +13,17 @@ export function isOwner(match: Pick<Match, 'owner'>, userId: null | string | und
   return !!userId && match.owner === userId;
 }
 
+/**
+ * Whether the person only follows the match: they neither own it nor play in
+ * it, signed in or not.
+ */
+export function isSpectator(
+  match: Pick<Match, 'owner' | 'players'>,
+  userId: null | string | undefined,
+): boolean {
+  return !isOwner(match, userId) && !playerOfUser(match, userId);
+}
+
 export function isClosed(match: Pick<Match, 'status'>): boolean {
   return match.status === MatchStatus.CLOSED;
 }

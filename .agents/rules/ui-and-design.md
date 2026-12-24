@@ -20,6 +20,7 @@ In practice:
 - All visual decisions live in the MUI theme: palette, typography, shape, spacing, breakpoints and component defaults. Components use theme tokens (`theme.palette`, `theme.spacing`), never literal colors, sizes or font names.
 - Customize appearance through the theme's component overrides and variants before styling a single instance.
 - Use MUI icons. Do not mix icon sets.
+- An action a page adds to the top bar goes through `AppBarActions`, so the layout knows nothing about the page.
 - Keep the look distinct from stock Material Design: a custom palette, type scale, shape and component defaults are expected.
 
 ## Responsive: mobile first, desktop well used

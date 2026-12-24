@@ -469,6 +469,12 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByRole('button', { name: 'Entrar com Google' }).first()).toBeVisible();
   await expect(visitor.getByRole('button', { name: 'Ações do dono do jogo' })).toHaveCount(0);
 
+  // On a phone, sharing sits with the icons of the top bar, and works from there.
+  await expect(visitor.getByRole('button', { name: 'Compartilhar' })).toHaveCount(1);
+  await visitor.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await visitor.getByRole('banner').getByRole('button', { name: 'Compartilhar' }).click();
+  await expect(visitor.getByText('Link copiado!')).toBeVisible();
+
   await addGuest(page, 'Tio Zé');
   await expect(visitor.getByRole('listitem').filter({ hasText: 'Tio Zé' })).toBeVisible();
 
