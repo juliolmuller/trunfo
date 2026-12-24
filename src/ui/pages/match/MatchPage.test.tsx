@@ -12,7 +12,10 @@ import { theme } from '~/ui/theme/theme';
 
 import { MatchPage } from './MatchPage';
 
+const USER = { id: 'u2', name: 'Bruno Lima' };
+
 const state = vi.hoisted(() => ({
+  user: undefined as { id: string; name: string } | undefined,
   match: {
     match: undefined,
     hands: undefined,
@@ -23,7 +26,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock('~/data/hooks', () => ({
   useEnsureMatchCode: () => undefined,
-  useAuth: () => ({ user: { id: 'u2', name: 'Bruno Lima' } }),
+  useAuth: () => ({ user: state.user }),
   useMatch: () => state.match,
 }));
 
@@ -51,6 +54,7 @@ function setScreen(size: 'phone' | 'wide'): void {
 }
 
 beforeEach(() => {
+  state.user = USER;
   // jsdom has no layout, so it can't scroll.
   vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
 });
@@ -59,9 +63,10 @@ afterEach(() => {
   window.matchMedia = realMatchMedia;
 });
 
-function renderMatch(): ReturnType<typeof renderWithTheme> {
+// A key of its own, as each visit has, so no test comes back to another's tab.
+function renderMatch(key: string = crypto.randomUUID()): ReturnType<typeof renderWithTheme> {
   return renderWithTheme(
-    <MemoryRouter initialEntries={['/matches/match-1']}>
+    <MemoryRouter initialEntries={[{ key, pathname: '/matches/match-1' }]}>
       <Routes>
         <Route path="/matches/:matchId" element={<MatchPage />} />
       </Routes>
@@ -308,6 +313,48 @@ describe('MatchPage', () => {
         stale: false,
         error: null,
       };
+    });
+
+    it('comes back to the same place, once the sign-in is known', () => {
+      setScreen('phone');
+      vi.spyOn(window, 'scrollY', 'get').mockReturnValue(300);
+
+      const visit = renderMatch('visit');
+
+      window.dispatchEvent(new Event('scroll'));
+      visit.unmount();
+      state.user = undefined;
+
+      const page = renderMatch('visit');
+
+      expect(window.scrollTo).not.toHaveBeenCalled();
+
+      state.user = USER;
+      page.rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 300);
+    });
+
+    it('comes back to the same place of the side panel on wide screens', () => {
+      setScreen('wide');
+
+      const visit = renderMatch('panel-visit');
+      const panel = screen.getByRole('complementary');
+
+      panel.scrollTop = 120;
+      panel.dispatchEvent(new Event('scroll'));
+      visit.unmount();
+      renderMatch('panel-visit');
+
+      expect(screen.getByRole('complementary').scrollTop).toBe(120);
     });
 
     it('shows the history below the table on wide screens', () => {

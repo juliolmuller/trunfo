@@ -57,7 +57,6 @@ import { type MatchPlayer } from '~/domain/types';
 
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { BELOW_END_OF_ROW } from '../../components/menuPosition';
-import { PlayerBadge } from '../../components/PlayerBadge';
 import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { formatScore } from '../../i18n/format';
@@ -65,6 +64,7 @@ import { t } from '../../i18n/t';
 import { ignoreHeldEnter } from '../../keyboard/ignoreHeldEnter';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { GuestAvatarDialog } from './GuestAvatarDialog';
+import { LinkedPlayerBadge } from './PlayerLink';
 import { type PlayerReorder, SortablePlayers } from './SortablePlayers';
 import { useTableOrder } from './TableOrder';
 import { type MatchView } from './types';
@@ -488,7 +488,7 @@ function PlayersList({ view }: { view: MatchView }): ReactNode {
           }
           sx={{ pr: view.canManage ? 7 : 0, py: 1 }}
         >
-          <PlayerBadge
+          <LinkedPlayerBadge
             player={player}
             isMe={player.id === view.me?.id}
             caption={playerCaption(player)}

@@ -311,3 +311,16 @@ Completes the plan started in [D24](#d24-the-owner-runs-a-hand-from-the-keyboard
 - A number above the cards per hand stays in its field with the reason, instead of being cut to the maximum, so a typo is never saved as another number.
 - Page Down and Page Up move the entry between the players without a result. Digits and arrows were taken by the number itself, and Tab must keep moving the focus.
 - After a result entered out of order, the entry goes back to the first player missing in table order, so nobody is skipped.
+
+## D29. Each player has a page inside the match
+
+**Date:** 2026-12-24 · **Status:** accepted
+
+Ju asked for a page with one player's statistics in a match, opened from any list of players, and wasn't sure where it fits beside the table, the scoreboard and the history. So:
+
+- It is a page of its own below the match, `/matches/{matchId}/players/{playerId}`, and not a fourth tab. A tab is a section of the whole match, and this one would be empty until a player was picked. As a page, it opens from anywhere, has a link to share, and the back button works.
+- Going back returns to the match as the person left it. The open tab and the open hands are kept in memory for each entry of the history, not in the address, so a match link always opens at the table.
+- Before the first closed hand there is nothing to show, so names are not links.
+- A hit zero bid counts as a hit, and is also shown apart, since by default it scores nothing.
+- Everything is computed from the recorded hands. Nothing new is stored, so corrections show at once and past matches have it too.
+- The charts are drawn with the app's own components: they are a line and a few bars, too little to pay for a chart library on a phone.

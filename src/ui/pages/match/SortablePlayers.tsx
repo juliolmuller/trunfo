@@ -42,8 +42,8 @@ import { createPortal } from 'react-dom';
 import { movePlayer } from '~/domain/players';
 import { type MatchPlayer } from '~/domain/types';
 
-import { PlayerBadge } from '../../components/PlayerBadge';
 import { t } from '../../i18n/t';
+import { LinkedPlayerBadge } from './PlayerLink';
 
 /**
  * Easing shared by every reorder motion: a quick start and a soft landing.
@@ -267,7 +267,7 @@ function PlayerRow({
           <DragIndicator fontSize="small" />
         </IconButton>
       )}
-      <PlayerBadge player={player} isMe={isMe} caption={renderCaption(player)} />
+      <LinkedPlayerBadge player={player} isMe={isMe} caption={renderCaption(player)} />
     </ListItem>
   );
 }
