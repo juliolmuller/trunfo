@@ -9,6 +9,7 @@ In practice:
 - **Playful in the details, serious in the data.** Personality goes into color accents, the card-game motif, illustrations, empty states, micro-interactions and copy. Scores, bids and whose turn it is are shown plainly, with strong hierarchy and no decoration that competes with them.
 - **A card-table identity.** Draw on the game itself (card suits, felt, chips, the paper scoresheet) as a subtle motif, not as a theme park.
 - **Restrained motion.** Short transitions that explain what changed (a score going up, a turn passing on). No motion for its own sake. Respect `prefers-reduced-motion`.
+- **Pages change like in an Android app.** Every route moves through `PageTransition` ([D27](../../docs/decisions.md#d27-pages-change-with-androids-own-motion)), so a new page needs nothing of its own. What stays fixed on screen while pages change is named in `fixedLayers.ts`, and durations and easings come from `theme/motion.ts`.
 - **Celebrate lightly.** Hitting a bid or winning the match can get a small moment of delight. Missing one should never feel like an error.
 - **Few colors, used with intent.** One primary accent, one secondary, and the semantic colors for success, warning and error. Positive and negative scores need a color *and* a sign, never color alone.
 - **Light and dark themes.** Follow the system preference by default and let the player switch.

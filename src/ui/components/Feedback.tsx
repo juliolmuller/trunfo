@@ -3,6 +3,7 @@ import Snackbar from '@mui/material/Snackbar';
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from 'react';
 
 import { BOTTOM_INSET } from '../layout/bottomBar';
+import { FIXED_LAYERS } from '../layout/fixedLayers';
 
 type Severity = 'error' | 'info' | 'success';
 
@@ -37,7 +38,10 @@ export function FeedbackProvider({ children }: { children: ReactNode }): ReactNo
         autoHideDuration={current?.severity === 'error' ? 6000 : 3000}
         onClose={(_, reason) => reason !== 'clickaway' && setCurrent(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ bottom: { xs: `calc(16px + ${BOTTOM_INSET})` } }}
+        sx={{
+          bottom: { xs: `calc(16px + ${BOTTOM_INSET})` },
+          viewTransitionName: FIXED_LAYERS.feedback,
+        }}
       >
         <Alert
           severity={current?.severity ?? 'info'}

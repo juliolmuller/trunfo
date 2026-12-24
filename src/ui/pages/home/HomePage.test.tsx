@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MyMatchesState } from '~/data/hooks';
+import { MatchStatus } from '~/domain/types';
 import { buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
@@ -32,6 +33,12 @@ vi.mock('~/data/matches', () => ({
 vi.mock('../../layout/AccountMenu', () => ({ useSignIn: () => vi.fn() }));
 
 const OWN = buildMatch({ id: 'own', name: 'Sábado', memberIds: ['u1'] });
+const CLOSED = buildMatch({
+  id: 'closed',
+  name: 'Natal passado',
+  memberIds: ['u1'],
+  status: MatchStatus.CLOSED,
+});
 const OFFERED = buildMatch({
   id: 'offered',
   name: 'Domingo',
@@ -50,8 +57,13 @@ function renderHome(): void {
   );
 }
 
+function closedSwitch(): HTMLElement {
+  return screen.getByRole('switch', { name: 'Exibir jogos encerrados' });
+}
+
 describe('HomePage', () => {
   beforeEach(() => {
+    localStorage.clear();
     lists.own = { matches: undefined, error: null };
     lists.offers = { matches: undefined, error: null };
   });
@@ -138,6 +150,74 @@ describe('HomePage', () => {
 
       expect(screen.getByText('Não deu para carregar seus jogos.')).toBeInTheDocument();
       expect(screen.queryByText('Nenhum jogo por aqui ainda')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('with a closed match in the list', () => {
+    beforeEach(() => {
+      lists.own = { matches: [OWN, CLOSED], error: null };
+      lists.offers = { matches: [], error: null };
+    });
+
+    it('leaves it out by default', () => {
+      renderHome();
+
+      expect(closedSwitch()).not.toBeChecked();
+      expect(screen.getByText('Sábado')).toBeInTheDocument();
+      expect(screen.queryByText('Natal passado')).not.toBeInTheDocument();
+    });
+
+    it('shows it once the switch is on', async () => {
+      renderHome();
+
+      await userEvent.click(closedSwitch());
+
+      expect(screen.getByText('Natal passado')).toBeInTheDocument();
+      expect(screen.getByText('Sábado')).toBeInTheDocument();
+    });
+
+    it('hides it again once the switch is off', async () => {
+      renderHome();
+
+      await userEvent.click(closedSwitch());
+      await userEvent.click(closedSwitch());
+
+      expect(screen.queryByText('Natal passado')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when every match is closed', () => {
+    beforeEach(() => {
+      lists.own = { matches: [CLOSED], error: null };
+      lists.offers = { matches: [], error: null };
+    });
+
+    it('says none is open, instead of that there are none', () => {
+      renderHome();
+
+      expect(screen.getByText('Nenhum jogo aberto agora')).toBeInTheDocument();
+      expect(screen.queryByText('Nenhum jogo por aqui ainda')).not.toBeInTheDocument();
+    });
+
+    it('shows them once the switch is on', async () => {
+      renderHome();
+
+      await userEvent.click(closedSwitch());
+
+      expect(screen.getByText('Natal passado')).toBeInTheDocument();
+      expect(screen.queryByText('Nenhum jogo aberto agora')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('when a closed match is offered to the user', () => {
+    it('shows it even with the switch off, since it awaits an answer', () => {
+      lists.own = { matches: [], error: null };
+      lists.offers = { matches: [{ ...OFFERED, status: MatchStatus.CLOSED }], error: null };
+
+      renderHome();
+
+      expect(closedSwitch()).not.toBeChecked();
+      expect(screen.getByText('Domingo')).toBeInTheDocument();
     });
   });
 
