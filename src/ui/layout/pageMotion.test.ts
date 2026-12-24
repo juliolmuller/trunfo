@@ -67,10 +67,10 @@ describe('pageMotion', () => {
 });
 
 describe('leavePopState', () => {
-  const settledWithinEvent = async (): Promise<boolean> => {
+  const settledWithinEvent = async (waiting: Promise<null>): Promise<boolean> => {
     let settled = false;
 
-    leavePopState()
+    waiting
       .then(() => {
         settled = true;
       })
@@ -84,15 +84,17 @@ describe('leavePopState', () => {
   it('waits for the browser to finish its event', async () => {
     popState(false);
 
-    expect(await settledWithinEvent()).toBe(false);
-    await expect(leavePopState()).resolves.toBeNull();
+    const waiting = leavePopState();
+
+    expect(await settledWithinEvent(waiting)).toBe(false);
+    await expect(waiting).resolves.toBeNull();
   });
 
   describe('when the browser animated the way back itself', () => {
     it('does not wait', async () => {
       popState(true);
 
-      expect(await settledWithinEvent()).toBe(true);
+      expect(await settledWithinEvent(leavePopState())).toBe(true);
     });
   });
 });
