@@ -8,7 +8,7 @@ import Stack from '@mui/material/Stack';
 import { keyframes, useTheme } from '@mui/material/styles';
 import Tab from '@mui/material/Tab';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { useAuth, useMatch } from '~/data/hooks';
@@ -25,11 +25,13 @@ import { t } from '../../i18n/t';
 import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { BottomTabs } from '../../layout/BottomTabs';
 import { PageContainer } from '../../layout/PageContainer';
+import { useEntryScroll, useEntryState } from '../../layout/useEntryState';
 import { EMPHASIZED_DECELERATE, TAB_MOTION_MS } from '../../theme/motion';
 import { NotFoundPage } from '../not-found/NotFoundPage';
 import { HistoryPanel } from './HistoryPanel';
 import { MatchHeader } from './MatchHeader';
 import { PhasePanel } from './phases/PhasePanel';
+import { PlayerLinks } from './PlayerLink';
 import { PlayersSection } from './PlayersSection';
 import { ScoreboardPanel } from './ScoreboardPanel';
 import { TableOrderProvider } from './TableOrder';
@@ -49,7 +51,7 @@ export function MatchPage(): ReactNode {
   const { matchId } = useParams();
   const { user } = useAuth();
   const { match, hands, stale, error } = useMatch(matchId);
-  const [tab, setTab] = useState<TabKey>('table');
+  const [tab, setTab] = useEntryState<TabKey>('match.tab', 'table');
   // The first section comes in with the page, so only a change of tab animates.
   const [tabChanged, setTabChanged] = useState(false);
   const theme = useTheme();
@@ -76,6 +78,10 @@ export function MatchPage(): ReactNode {
     };
   }, [match, hands, user]);
 
+  const sectionsRef = useRef<HTMLDivElement>(null);
+
+  useEntryScroll(sectionsRef, view !== null);
+
   // Answering an offer needs only the match, so the offer shows even while the
   // history is loading or has failed to load.
   const offerNotice = match && user && match.offer && isOfferedTo(match, user.id) && (
@@ -90,23 +96,28 @@ export function MatchPage(): ReactNode {
     </Alert>
   );
 
+  // A player has something to show once a hand was closed.
+  const linkedMatchId = hands?.some((hand) => hand.closedAt !== null) ? matchId : undefined;
+
   // The notice and the page each keep their own place in every state below, so
   // neither a pending answer nor what the player was typing resets when the
   // history arrives or an offer comes and goes.
   // The side panel comes and goes around the page without remounting it.
   const withOffer = (body: ReactNode, panel?: ReactNode): ReactNode => (
-    <SidePanelLayout
-      panel={panel}
-      resizeLabel={t('scoreboard.resize')}
-      storageKey="trunfo.scoreboard.width"
-    >
-      <PageContainer>
-        <Stack spacing={2}>
-          {offerNotice}
-          {body}
-        </Stack>
-      </PageContainer>
-    </SidePanelLayout>
+    <PlayerLinks matchId={linkedMatchId}>
+      <SidePanelLayout
+        panel={panel}
+        resizeLabel={t('scoreboard.resize')}
+        storageKey="trunfo.scoreboard.width"
+      >
+        <PageContainer>
+          <Stack spacing={2}>
+            {offerNotice}
+            {body}
+          </Stack>
+        </PageContainer>
+      </SidePanelLayout>
+    </PlayerLinks>
   );
 
   if (error && (!match || !hands)) {
@@ -181,7 +192,7 @@ export function MatchPage(): ReactNode {
             was doing resets when the first hand starts. The tabs come first in the
             document, so the Tab key goes from the open tab into its section. */}
           {!wide && (
-            <Box>
+            <Box ref={sectionsRef}>
               {hasHands && (
                 <BottomTabs value={shownTab} onChange={openTab} label={t('match.tabs.label')}>
                   <Tab
@@ -235,10 +246,10 @@ export function MatchPage(): ReactNode {
           {/* Laptops and TVs: the table with the history below it, once a hand has
             been closed. The scoreboard is a side panel, outside this column. */}
           {wide && (
-            <>
+            <Stack ref={sectionsRef} spacing={2}>
               {table}
               {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
-            </>
+            </Stack>
           )}
         </Stack>
       </TableOrderProvider>

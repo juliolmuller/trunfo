@@ -163,6 +163,15 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 - While the match is not closed, the owner can open any past hand and correct its bids and tricks won. Scores are recomputed from the corrected values.
 - Everyone else sees the history read-only.
 
+### Player page
+
+Each player has a page of their own in the match, with only their data ([D29](./decisions.md#d29-each-player-has-a-page-inside-the-match)). It is public and live, like the scoreboard.
+
+- It opens from the player's name in any list of players of the match (scoreboard, history, bids, results and the players at the table), once a hand was closed. Going back returns to the match as it was: the same tab, open hands and scroll.
+- It lists every closed hand with the player's bid, tricks won, hand score and running total, and marks the hands they were not dealt into. For a late joiner, it ends with their starting score.
+- The hit rate counts every hit bid, a hit zero bid included even when it scores nothing. Hit zero bids are also counted apart. The miss rate is the rest.
+- It also shows the running total as a chart, how often each bid was hit, the points won and lost, the best and worst hands, the average hand score, the longest run of hits, and how many times the player won more or fewer tricks than they bid.
+
 ### Closing
 
 - The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed (see [Reopening](#open-questions)).

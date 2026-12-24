@@ -61,7 +61,8 @@ afterEach(() => {
 
 function renderMatch(): ReturnType<typeof renderWithTheme> {
   return renderWithTheme(
-    <MemoryRouter initialEntries={['/matches/match-1']}>
+    // A key of its own, as each visit has, so no test comes back to another's tab.
+    <MemoryRouter initialEntries={[{ key: crypto.randomUUID(), pathname: '/matches/match-1' }]}>
       <Routes>
         <Route path="/matches/:matchId" element={<MatchPage />} />
       </Routes>

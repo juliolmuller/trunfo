@@ -11,11 +11,11 @@ import { type ReactNode, useMemo } from 'react';
 import { closedHands, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 
 import { LiveAnnouncer, visuallyHidden } from '../../components/LiveAnnouncer';
-import { PlayerBadge } from '../../components/PlayerBadge';
 import { ScoreValue } from '../../components/ScoreValue';
-import { useDevicePreference } from '../../components/useDevicePreference';
+import { useIncludeInactive } from '../../components/useIncludeInactive';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
+import { LinkedPlayerBadge } from './PlayerLink';
 import { type MatchView } from './types';
 
 /**
@@ -33,10 +33,7 @@ export function ScoreboardPanel({
   embedded?: boolean;
   view: MatchView;
 }): ReactNode {
-  const [includeInactive, setIncludeInactive] = useDevicePreference(
-    'trunfo.scoreboard.includeInactive',
-    false,
-  );
+  const [includeInactive, setIncludeInactive] = useIncludeInactive();
   const closed = useMemo(() => closedHands(view.hands), [view.hands]);
   const lastHand = closed.at(-1);
   const rows = useMemo(
@@ -150,6 +147,9 @@ export function ScoreboardPanel({
                   component="tr"
                   key={row.player.id}
                   sx={{
+                    // The player's name opens their page from the whole row.
+                    'position': 'relative',
+                    'height': 48,
                     'borderTop': 1,
                     'borderColor': 'divider',
                     'bgcolor':
@@ -178,10 +178,11 @@ export function ScoreboardPanel({
                     component="td"
                     sx={{ textAlign: 'left !important', maxWidth: 0, width: '100%' }}
                   >
-                    <PlayerBadge
+                    <LinkedPlayerBadge
                       player={row.player}
                       isMe={row.player.id === view.me?.id}
                       size="small"
+                      cover
                     />
                   </Box>
                   <Box

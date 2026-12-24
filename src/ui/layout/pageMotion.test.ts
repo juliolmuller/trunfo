@@ -6,6 +6,7 @@ function buildNavigation(overrides: Partial<Navigation> = {}): Navigation {
   return {
     action: 'PUSH',
     animatedByBrowser: false,
+    from: '/',
     pathname: '/matches/new',
     steps: 1,
     ...overrides,
@@ -29,11 +30,21 @@ describe('pageMotion', () => {
     });
   });
 
+  describe('when a link opens the page the current one belongs to', () => {
+    it('goes back', () => {
+      expect(
+        pageMotion(buildNavigation({ from: '/matches/1/players/2', pathname: '/matches/1' })),
+      ).toBe('back');
+    });
+  });
+
   describe('when a new match takes the place of its form', () => {
     it('goes forward', () => {
-      expect(pageMotion(buildNavigation({ action: 'REPLACE', pathname: '/matches/1' }))).toBe(
-        'forward',
-      );
+      expect(
+        pageMotion(
+          buildNavigation({ action: 'REPLACE', from: '/matches/new', pathname: '/matches/1' }),
+        ),
+      ).toBe('forward');
     });
   });
 

@@ -13,6 +13,10 @@ export interface Navigation {
    */
   animatedByBrowser: boolean;
   /**
+   * The path of the page being left.
+   */
+  from: string;
+  /**
    * The path of the page being opened.
    */
   pathname: string;
@@ -24,10 +28,16 @@ export interface Navigation {
 
 /**
  * Which way a navigation goes. The browser's buttons follow the history. A link
- * to the home page goes up, whatever came before it, like the up arrow of an
- * Android app, and any other link goes deeper.
+ * to the home page, or to the page the current one belongs to, goes up, like
+ * the up arrow of an Android app, and any other link goes deeper.
  */
-export function pageMotion({ action, animatedByBrowser, pathname, steps }: Navigation): PageMotion {
+export function pageMotion({
+  action,
+  animatedByBrowser,
+  from,
+  pathname,
+  steps,
+}: Navigation): PageMotion {
   if (action === 'POP') {
     if (animatedByBrowser) {
       return 'none';
@@ -36,7 +46,7 @@ export function pageMotion({ action, animatedByBrowser, pathname, steps }: Navig
     return steps > 0 ? 'forward' : 'back';
   }
 
-  return pathname === '/' ? 'back' : 'forward';
+  return pathname === '/' || from.startsWith(`${pathname}/`) ? 'back' : 'forward';
 }
 
 let animatedByBrowser = false;

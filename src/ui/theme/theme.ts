@@ -1,20 +1,29 @@
 import { alpha, createTheme, type Theme } from '@mui/material/styles';
 
+import { type BidOutcome } from '~/domain/playerStats';
+
 /**
  * The four colors of the Elfer Raus deck the family plays Trunfo with.
  */
 export const SUITS = ['red', 'green', 'orange', 'blue'] as const;
 export type Suit = (typeof SUITS)[number];
 
+/**
+ * The colors that tell how a bid turned out, in charts.
+ */
+type OutcomeColors = Record<BidOutcome, string>;
+
 declare module '@mui/material/styles' {
   interface Palette {
     felt: { contrastText: string; dark: string; main: string };
+    outcome: OutcomeColors;
     suit: Record<Suit, string>;
     suitText: Record<Suit, string>;
   }
 
   interface PaletteOptions {
     felt?: { contrastText: string; dark: string; main: string };
+    outcome?: OutcomeColors;
     suit?: Record<Suit, string>;
     suitText?: Record<Suit, string>;
   }
@@ -54,6 +63,15 @@ const suitText: Record<Suit, string> = {
   blue: '#0041ae',
 };
 
+/**
+ * Told apart by people with any color vision, next to each other and on the
+ * paper of each theme. A chart still names them, never by color alone.
+ */
+const outcome: Record<'dark' | 'light', OutcomeColors> = {
+  light: { hit: '#1e7a3c', zeroHit: '#3b6fd0', missed: '#b3261e' },
+  dark: { hit: '#3fa868', zeroHit: '#5b8fe0', missed: '#e0675c' },
+};
+
 const display = '"Playfair Display", "Times New Roman", serif';
 const body = '"Inter Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
@@ -72,6 +90,7 @@ export const theme: Theme = createTheme({
         divider: alpha('#1d2721', 0.12),
         suit,
         suitText,
+        outcome: outcome.light,
         felt: { main: '#1b5e43', dark: '#0f3a29', contrastText: '#fffdf7' },
       },
     },
@@ -87,6 +106,7 @@ export const theme: Theme = createTheme({
         divider: alpha('#eef1ea', 0.12),
         suit,
         suitText,
+        outcome: outcome.dark,
         felt: { main: '#1b4a36', dark: '#0f2b1f', contrastText: '#fffdf7' },
       },
     },

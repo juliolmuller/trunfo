@@ -102,6 +102,7 @@ export function PageTransition({ children }: { children: ReactNode }): ReactNode
   const location = useLocation();
   const action = useNavigationType();
   const lastIndex = useRef<null | number>(null);
+  const lastPathname = useRef(location.pathname);
 
   // Runs after the old page is captured and before anything moves.
   useLayoutEffect(() => {
@@ -110,10 +111,12 @@ export function PageTransition({ children }: { children: ReactNode }): ReactNode
     document.documentElement.dataset['pageMotion'] = pageMotion({
       action,
       animatedByBrowser: isAnimatedByBrowser(),
+      from: lastPathname.current,
       pathname: location.pathname,
       steps: index - (lastIndex.current ?? index),
     });
     lastIndex.current = index;
+    lastPathname.current = location.pathname;
   }, [action, location]);
 
   useEffect(() => {

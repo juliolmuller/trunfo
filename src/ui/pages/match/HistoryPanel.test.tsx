@@ -1,4 +1,5 @@
 import { fireEvent, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MatchStatus } from '~/domain/types';
@@ -26,7 +27,11 @@ describe('HistoryPanel', () => {
       user: null,
     };
 
-    renderWithTheme(<HistoryPanel view={view} />);
+    renderWithTheme(
+      <MemoryRouter>
+        <HistoryPanel view={view} />
+      </MemoryRouter>,
+    );
     fireEvent.click(screen.getByRole('button', { name: /Partida 1/ }));
 
     const button = await screen.findByRole('button', { name: 'Corrigir' });

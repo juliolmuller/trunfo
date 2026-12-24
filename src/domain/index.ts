@@ -2,6 +2,7 @@ export * from './bidding';
 export * from './ownership';
 export * from './permissions';
 export * from './players';
+export * from './playerStats';
 export * from './profile';
 export * from './reporting';
 export * from './scoreboard';

@@ -537,6 +537,59 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
   await expect(page.locator('.MuiCard-root').filter({ hasText: 'Encerrado' })).toBeVisible();
 });
 
+test('anyone opens the page of a player from the scoreboard or the history, and goes back to it @desktop', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Tira-teima', { ownerPlays: false });
+
+  await addGuest(page, 'Vó Lurdes');
+  await addGuest(page, 'Tio Zé');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await dealHand(page, 1);
+
+  // Nothing to show about a player before the first closed hand.
+  await expect(page.getByRole('link', { name: /Vó Lurdes/ })).toHaveCount(0);
+
+  await recordFor(page, 'Palpites', 'Vó Lurdes', 'Registrar palpite', 1);
+  await recordFor(page, 'Palpites', 'Tio Zé', 'Registrar palpite', 0);
+  await page.getByRole('button', { name: 'Começar as rodadas' }).click();
+  await page.getByRole('button', { name: 'Coletar resultados' }).click();
+  await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 1);
+  await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 0);
+  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+
+  // A visitor without an account sees it too.
+  const visitor = await newPerson(browser, baseURL);
+
+  await visitor.setViewportSize(page.viewportSize()!);
+  await visitor.goto(url);
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Tira-teima' })).toBeVisible();
+  await openTab(visitor, 'Placar');
+  // The whole row opens it, not only the name.
+  await scoreRow(visitor, 'Vó Lurdes').click();
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Vó Lurdes' })).toBeVisible();
+  await expect(visitor.getByText('1º lugar · +10 pontos')).toBeVisible();
+  await expect(visitor.getByRole('row', { name: /1 · 1 carta/ })).toContainText('+10');
+  await visitor.getByRole('link', { name: 'Voltar ao jogo' }).click();
+  await expect(scoreRow(visitor, 'Vó Lurdes')).toBeVisible();
+
+  // Back from a player of a past hand, the hand is still open.
+  await openTab(visitor, 'Histórico');
+  await visitor.getByRole('button', { name: /Partida 1/ }).click();
+
+  const past = visitor.getByRole('region').getByRole('link', { name: 'Tio Zé' });
+
+  await past.click();
+  await expect(visitor.getByRole('heading', { level: 1, name: 'Tio Zé' })).toBeVisible();
+  await expect(visitor.getByText('Taxa de acertos')).toBeVisible();
+  await visitor.goBack();
+  await expect(past).toBeVisible();
+});
+
 test('the owner offers a match to someone from another match, who takes it', async ({
   page,
   browser,
