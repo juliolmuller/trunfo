@@ -382,6 +382,24 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await moveOn('Começar as rodadas', 'Cartas na mesa');
   await moveOn('Coletar resultados', 'Resultados');
 
+  // The page keys choose whose result comes next, and the focus goes along, in
+  // sight.
+  await page.keyboard.type('1');
+
+  for (const [key, player] of [
+    ['PageDown', 'Caio'],
+    ['PageUp', 'Bia'],
+  ] as const) {
+    await page.keyboard.press(key);
+
+    const first = page
+      .getByRole('radiogroup', { name: `Quantas rodadas ${player} fez?` })
+      .getByRole('radio', { name: '0', exact: true });
+
+    await expect(first).toBeFocused();
+    await expect(first).toHaveCSS('outline-style', 'solid');
+  }
+
   // Caio's result is typed without waiting for Bia's to be saved.
   await page.keyboard.type('10');
   await page.keyboard.press('Enter');

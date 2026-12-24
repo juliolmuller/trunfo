@@ -280,7 +280,8 @@ describe('running a hand from the keyboard', () => {
       show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
       await user.keyboard('2{PageDown}');
 
-      expect(screen.getByRole('radiogroup')).toHaveFocus();
+      expect(asked()).toBe('Quantas rodadas Player 2 fez?');
+      expect(screen.getByRole('radio', { name: '0' })).toHaveFocus();
 
       const more = screen.getByRole('button', { name: 'Mais opções: Player 1' });
 

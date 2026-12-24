@@ -347,9 +347,12 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
 
       row?.scrollIntoView({ block: 'nearest' });
 
-      // The focus follows only when it was on the entry the page key replaced.
+      // The focus follows only when it was on the entry the page key replaced, to
+      // the option Tab would reach.
       if (focusedRef.current?.isConnected === false) {
-        row?.querySelector<HTMLElement>('[role="radiogroup"]')?.focus({ preventScroll: true });
+        row
+          ?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')
+          ?.focus({ preventScroll: true });
       }
 
       focusedRef.current = null;
