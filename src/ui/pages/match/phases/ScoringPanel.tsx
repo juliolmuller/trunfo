@@ -310,6 +310,9 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   const recordAction = useAction();
   const cardRef = useRef<HTMLDivElement>(null);
 
+  // What had the focus when a page key was pressed.
+  const focusedRef = useRef<Element | null>(null);
+
   // Only chooses whose result comes next: nothing is saved, and a number being
   // entered for the player left behind is dropped.
   useKeyTarget(cardRef, 'page', (event) => {
@@ -326,6 +329,7 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
       return false;
     }
 
+    focusedRef.current = event.target instanceof Element ? event.target : null;
     setChosenId(next);
 
     return true;
@@ -338,7 +342,17 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   useEffect(() => {
     if (lastChosenIdRef.current !== chosenId) {
       lastChosenIdRef.current = chosenId;
-      cardRef.current?.querySelector('[data-collecting]')?.scrollIntoView({ block: 'nearest' });
+
+      const row = cardRef.current?.querySelector('[data-collecting]');
+
+      row?.scrollIntoView({ block: 'nearest' });
+
+      // The focus follows only when it was on the entry the page key replaced.
+      if (focusedRef.current?.isConnected === false) {
+        row?.querySelector<HTMLElement>('[role="radiogroup"]')?.focus({ preventScroll: true });
+      }
+
+      focusedRef.current = null;
     }
   }, [chosenId]);
 

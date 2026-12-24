@@ -276,6 +276,20 @@ describe('running a hand from the keyboard', () => {
       expect(asked()).toBe('Quantas rodadas Player 1 fez?');
     });
 
+    it('takes the focus along only when it was on the entry left behind', async () => {
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+      await user.keyboard('2{PageDown}');
+
+      expect(screen.getByRole('radiogroup')).toHaveFocus();
+
+      const more = screen.getByRole('button', { name: 'Mais opções: Player 1' });
+
+      act(() => more.focus());
+      await user.keyboard('{PageDown}');
+
+      expect(more).toHaveFocus();
+    });
+
     it('drops the number typed for the player left behind', async () => {
       show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
       await user.keyboard('2{PageDown}');
@@ -305,7 +319,9 @@ describe('running a hand from the keyboard', () => {
       );
 
       expect(asked()).toBe('Quantas rodadas Player 1 fez?');
-      expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce();
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([
+        screen.getByRole('radiogroup').closest('li'),
+      ]);
     });
 
     it('keeps the entry where it is when the chosen result is cleared later', async () => {
