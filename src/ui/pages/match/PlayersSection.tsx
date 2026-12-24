@@ -122,7 +122,11 @@ function AddGuestForm({
 
   return (
     <Box component="form" onSubmit={(event: FormEvent) => submit(event)}>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        spacing={{ xs: 2, sm: 1 }}
+        sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' } }}
+      >
         <TextField
           size="small"
           inputRef={inputRef}
@@ -136,7 +140,11 @@ function AddGuestForm({
             }
           }}
           helperText={late ? t('players.addGuest.lateHint') : t('players.addGuest.hint')}
-          slotProps={{ htmlInput: { maxLength: MAX_NAME_LENGTH } }}
+          slotProps={{
+            htmlInput: { maxLength: MAX_NAME_LENGTH },
+            // On a phone the hint lines up with the edges of the field.
+            formHelperText: { sx: { mx: { xs: 0, sm: 1.75 } } },
+          }}
         />
         <Button
           type="submit"

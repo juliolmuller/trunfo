@@ -475,6 +475,19 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await visitor.getByRole('banner').getByRole('button', { name: 'Compartilhar' }).click();
   await expect(visitor.getByText('Link copiado!')).toBeVisible();
 
+  // The owner has it there too, left of their account, with their menu beside the title.
+  const share = (await page
+    .getByRole('banner')
+    .getByRole('button', { name: 'Compartilhar' })
+    .boundingBox())!;
+  const account = (await page.getByRole('button', { name: 'Sua conta' }).boundingBox())!;
+  const title = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
+  const menu = (await page.getByRole('button', { name: 'Ações do dono do jogo' }).boundingBox())!;
+
+  expect(share.x + share.width).toBeLessThanOrEqual(account.x);
+  expect(menu.x).toBeGreaterThanOrEqual(title.x + title.width);
+  expect(menu.y + menu.height / 2).toBeCloseTo(title.y + title.height / 2, 0);
+
   await addGuest(page, 'Tio Zé');
   await expect(visitor.getByRole('listitem').filter({ hasText: 'Tio Zé' })).toBeVisible();
 
