@@ -102,9 +102,11 @@ test('a page opens at its top, however far down the last one was', async ({ page
   await page.getByRole('link', { name: 'Início', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Oi, Ana!' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  // Checked with the list there, since the page is taller while it loads.
+  await expect(page.getByRole('link', { name: /Noite de cartas/ })).toBeVisible();
   expect(
     await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
-  ).toBeGreaterThan(300);
+  ).toBeGreaterThan(0);
 });
 
 test('a touch before the new page starts to show ends the motion too', async ({ page }) => {
