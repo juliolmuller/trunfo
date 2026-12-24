@@ -12,7 +12,11 @@ import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { OwnerMenu } from './OwnerMenu';
 import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
-export function MatchHeader({ tableShown, view }: ShortcutsButtonProps): ReactNode {
+export function MatchHeader({
+  onManagePlayers,
+  tableShown,
+  view,
+}: ShortcutsButtonProps & { onManagePlayers: () => void }): ReactNode {
   const { match } = view;
   const { notify } = useFeedback();
   const shareButtonRef = useRef<HTMLButtonElement>(null);
@@ -76,7 +80,7 @@ export function MatchHeader({ tableShown, view }: ShortcutsButtonProps): ReactNo
         >
           {t('match.share')}
         </Button>
-        {view.isOwner && <OwnerMenu view={view} />}
+        {view.isOwner && <OwnerMenu view={view} onManagePlayers={onManagePlayers} />}
       </Stack>
     </Stack>
   );

@@ -101,10 +101,15 @@ function lettersOf(view: MatchView, tableShown: boolean): Shortcut[] {
     return [share];
   }
 
+  // Between hands J is a key of the owner's menu, so it works in any section.
+  const managesPlayers = view.match.status === MatchStatus.AWAITING;
+  const players: Shortcut = {
+    does: managesPlayers ? 'players.manage' : 'keyboard.does.addPlayer',
+    keys: ['J'],
+  };
+
   return [
-    ...(tableShown && hasRoomForPlayer(view.match)
-      ? [{ does: 'keyboard.does.addPlayer', keys: ['J'] } satisfies Shortcut]
-      : []),
+    ...((managesPlayers || tableShown) && hasRoomForPlayer(view.match) ? [players] : []),
     { does: 'owner.editSettings', keys: ['C'] },
     { does: 'owner.changeStatus', keys: ['S'] },
     share,
