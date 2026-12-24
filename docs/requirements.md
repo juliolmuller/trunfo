@@ -176,6 +176,16 @@ Each player has a page of their own in the match, with only their data ([D29](./
 
 - The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed (see [Reopening](#open-questions)).
 
+## Installing the app
+
+The app can be installed on the phone. It offers this in a message at the bottom of the screen ([D30](./decisions.md#d30-the-app-offers-its-own-installation)), only when all of these hold:
+
+- the user is signed in;
+- the device's screen is taller than wide;
+- the app isn't installed yet, and the browser can install it.
+
+_Instalar_ opens the browser's own installation window. Safari on an iPhone has none, so there the message says how to do it by hand. After a no, the offer stays away from that device for 30 days.
+
 ## Open questions
 
 Ownership transfer is settled in [D13](./decisions.md#d13-answers-to-open-questions).

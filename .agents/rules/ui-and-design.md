@@ -45,6 +45,7 @@ The app must be installable and feel native once installed:
 - A web app manifest with name, short name, description (in Portuguese), theme and background colors, and icons including maskable ones.
 - A service worker that caches the app shell and static assets, so the app opens instantly and offline. Match data still needs the network; when offline, show the last known state and say it may be out of date.
 - When a new version is deployed, tell the player and let them reload, instead of reloading under them in the middle of a hand.
+- A message from the app itself, such as a new version or the offer to install, goes through `AppPrompts`, which shows one at a time.
 - Standalone display, a correct theme color for the status bar, and safe-area insets on phones with notches.
 
 ## Accessibility

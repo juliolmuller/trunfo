@@ -324,3 +324,15 @@ Ju asked for a page with one player's statistics in a match, opened from any lis
 - A hit zero bid counts as a hit, and is also shown apart, since by default it scores nothing.
 - Everything is computed from the recorded hands. Nothing new is stored, so corrections show at once and past matches have it too.
 - The charts are drawn with the app's own components: they are a line and a few bars, too little to pay for a chart library on a phone.
+
+## D30. The app offers its own installation
+
+**Date:** 2026-12-24 · **Status:** accepted
+
+Ju asked for a message offering to install the app on the phone, only for signed-in users and on a screen taller than wide. So:
+
+- The message replaces the browser's own banner. The browser's menu can still install the app at any time, for anyone.
+- The size that counts is the device's screen, not only the page, so a narrow window on a laptop gets no offer.
+- Safari on an iPhone doesn't let a page open the installation, so the message there explains the steps in the share menu. Other browsers on the iPhone get no offer, since their menus differ, and neither do the ones inside other apps, which can't install.
+- A no, in the message or in the browser's window, lasts 30 days on that device: long enough not to insist at every match, without giving up for good.
+- The notice of a new version comes first, since both use the same place on the screen.

@@ -13,10 +13,10 @@ import { PageLoader } from '../components/PageLoader';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
 import { AppBarActionsProvider, AppBarActionsSlot } from './AppBarActions';
+import { AppPrompts } from './AppPrompts';
 import { FIXED_LAYERS } from './fixedLayers';
 import { PageContainer } from './PageContainer';
 import { PageTransition } from './PageTransition';
-import { UpdatePrompt } from './UpdatePrompt';
 
 /**
  * What a route can tell the layout through its `handle`.
@@ -124,7 +124,7 @@ export function AppLayout(): ReactNode {
             </Box>
           </PageTransition>
         </Box>
-        <UpdatePrompt />
+        <AppPrompts />
         {/* Every page opens at its top. Going back returns to where it was, as far
           as what the page shows at once reaches. */}
         <ScrollRestoration />
