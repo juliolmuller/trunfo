@@ -6,22 +6,40 @@ test.beforeEach(async () => {
   await resetEmulators();
 });
 
+interface MotionWindow {
+  motionRunning: boolean;
+  seenMotion: Set<string>;
+}
+
 /**
  * The names of the animations that ran on the old and the new page while `act`
- * changed the page.
+ * changed the page. It waits for them to end, however slow the machine is, so
+ * that none is left for the next call to see. With `still`, no motion is
+ * expected, and it only gives one the time to show.
  */
-async function motionOf(page: Page, act: () => Promise<unknown>): Promise<string[]> {
+async function motionOf(
+  page: Page,
+  act: () => Promise<unknown>,
+  { still = false } = {},
+): Promise<string[]> {
   await page.evaluate(() => {
     const seen = new Set<string>();
-
-    Object.assign(window, { seenMotion: seen });
+    const motion = Object.assign(window, { motionRunning: false, seenMotion: seen });
 
     const watch = (): void => {
+      // The watcher of an earlier call gives way to this one.
+      if (motion.seenMotion !== seen) {
+        return;
+      }
+
+      motion.motionRunning = false;
+
       for (const animation of document.getAnimations()) {
         const name = (animation as CSSAnimation).animationName;
 
         if (name?.startsWith('trunfo-page-')) {
           seen.add(name);
+          motion.motionRunning = true;
         }
       }
 
@@ -31,11 +49,18 @@ async function motionOf(page: Page, act: () => Promise<unknown>): Promise<string
     watch();
   });
   await act();
-  await page.waitForTimeout(600);
 
-  return page.evaluate(() =>
-    [...(window as unknown as { seenMotion: Set<string> }).seenMotion].sort(),
-  );
+  if (still) {
+    await page.waitForTimeout(600);
+  } else {
+    await page.waitForFunction(() => {
+      const { motionRunning, seenMotion } = window as unknown as MotionWindow;
+
+      return seenMotion.size > 0 && !motionRunning;
+    });
+  }
+
+  return page.evaluate(() => [...(window as unknown as MotionWindow).seenMotion].sort());
 }
 
 const FADE = ['trunfo-page-fade-in', 'trunfo-page-fade-out'];
@@ -73,7 +98,9 @@ test('a person moves between the pages as in an Android app @desktop', async ({ 
   // Without motion for those who asked their device for less of it.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(
-    await motionOf(page, () => page.getByRole('link', { name: 'Noite de cartas' }).click()),
+    await motionOf(page, () => page.getByRole('link', { name: 'Noite de cartas' }).click(), {
+      still: true,
+    }),
   ).toEqual([]);
   await expect(matchHeading).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
