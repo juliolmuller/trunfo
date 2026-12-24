@@ -34,6 +34,8 @@ import { useDialog } from '../../components/useDialog';
 import { t, tp } from '../../i18n/t';
 import { ignoreHeldEnter } from '../../keyboard/ignoreHeldEnter';
 import { useKeyboard } from '../../keyboard/KeyboardProvider';
+import { useEntryState } from '../../layout/useEntryState';
+import { LinkedPlayerBadge } from './PlayerLink';
 import { type MatchView } from './types';
 
 /**
@@ -196,7 +198,7 @@ function EditHandDialog({
 function HandDetails({ view, hand }: { hand: Hand; view: MatchView }): ReactNode {
   return (
     <Box sx={{ overflowX: 'auto' }}>
-      <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', minWidth: 320 }}>
+      <Box component="table" sx={{ width: '100%', borderCollapse: 'collapse', minWidth: 280 }}>
         <thead>
           <Box
             component="tr"
@@ -244,6 +246,7 @@ function HandDetails({ view, hand }: { hand: Hand; view: MatchView }): ReactNode
                 component="tr"
                 key={playerId}
                 sx={{
+                  'height': 48,
                   'borderTop': 1,
                   'borderColor': 'divider',
                   '& td': {
@@ -262,9 +265,12 @@ function HandDetails({ view, hand }: { hand: Hand; view: MatchView }): ReactNode
                     left: 0,
                     bgcolor: 'background.paper',
                     pl: '0 !important',
+                    // Long names are cut, so the numbers stay on the screen.
+                    maxWidth: 0,
+                    width: '100%',
                   }}
                 >
-                  <PlayerBadge player={player} size="small" />
+                  <LinkedPlayerBadge player={player} size="small" cover />
                 </Box>
                 <td>{entry?.bid ?? '–'}</td>
                 <td>{entry?.tricksWon ?? '–'}</td>
@@ -285,6 +291,8 @@ function HandDetails({ view, hand }: { hand: Hand; view: MatchView }): ReactNode
 export function HistoryPanel({ view }: { view: MatchView }): ReactNode {
   const hands = useMemo(() => closedHands(view.hands).reverse(), [view.hands]);
   const dialogs = useDialog<'edit'>();
+  // Still open when the person comes back from a player's page.
+  const [openHands, setOpenHands] = useEntryState<readonly string[]>('history.openHands', []);
   // The hand as it was when the dialog opened: corrections are checked against
   // it, so one saved meanwhile elsewhere is refused instead of overwritten.
   const [editing, setEditing] = useState<Hand | null>(null);
@@ -303,6 +311,14 @@ export function HistoryPanel({ view }: { view: MatchView }): ReactNode {
               key={hand.id}
               disableGutters
               variant="outlined"
+              expanded={openHands.includes(hand.id)}
+              onChange={(_, expanded) =>
+                setOpenHands(
+                  expanded
+                    ? [...openHands, hand.id]
+                    : openHands.filter((handId) => handId !== hand.id),
+                )
+              }
               sx={{ '&:not(:last-of-type)': { borderBottom: 0 } }}
             >
               <AccordionSummary expandIcon={<ExpandMore />}>

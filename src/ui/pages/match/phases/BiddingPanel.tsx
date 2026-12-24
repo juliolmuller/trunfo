@@ -22,11 +22,11 @@ import { BidSumRule, type Hand, type MatchPlayer } from '~/domain/types';
 import { PlayingCard } from '../../../cards/PlayingCard';
 import { LiveAnnouncer } from '../../../components/LiveAnnouncer';
 import { BELOW_END_OF_ROW } from '../../../components/menuPosition';
-import { PlayerBadge } from '../../../components/PlayerBadge';
 import { useAction } from '../../../components/useAction';
 import { useDialog } from '../../../components/useDialog';
 import { t } from '../../../i18n/t';
 import { EnterButton } from '../../../keyboard/EnterButton';
+import { LinkedPlayerBadge } from '../PlayerLink';
 import { type MatchView } from '../types';
 import { type EntryHandover, useEntryHandover } from './entryHandover';
 import { HandHeader } from './HandHeader';
@@ -225,7 +225,7 @@ function BidRow({
     >
       <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
-          <PlayerBadge player={player} isMe={player.id === view.me?.id} />
+          <LinkedPlayerBadge player={player} isMe={player.id === view.me?.id} />
         </Box>
         <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
           {hand.leadPlayer === player.id && (

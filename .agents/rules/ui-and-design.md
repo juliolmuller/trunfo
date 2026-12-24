@@ -22,6 +22,8 @@ In practice:
 - Use MUI icons. Do not mix icon sets.
 - An action a page adds to the top bar goes through `AppBarActions`, so the layout knows nothing about the page.
 - Keep the look distinct from stock Material Design: a custom palette, type scale, shape and component defaults are expected.
+- A list of the match's players shows them with `LinkedPlayerBadge`, so each opens their page ([D29](../../docs/decisions.md#d29-each-player-has-a-page-inside-the-match)).
+- Charts that tell hits from misses use the `outcome` colors of the theme, always with a label.
 
 ## Responsive: mobile first, desktop well used
 

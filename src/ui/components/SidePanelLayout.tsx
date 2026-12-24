@@ -3,6 +3,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  type Ref,
   useCallback,
   useId,
   useRef,
@@ -37,6 +38,10 @@ export interface SidePanelLayoutProps {
    */
   panel?: ReactNode;
   /**
+   * The element that scrolls the panel.
+   */
+  panelRef?: Ref<HTMLElement>;
+  /**
    * The name of the divider that resizes the panel, for assistive technology.
    */
   resizeLabel: string;
@@ -54,6 +59,7 @@ export interface SidePanelLayoutProps {
  */
 export function SidePanelLayout({
   panel,
+  panelRef,
   children,
   resizeLabel,
   storageKey,
@@ -145,6 +151,7 @@ export function SidePanelLayout({
           <Box
             component="aside"
             id={panelId}
+            ref={panelRef}
             sx={{
               height: '100%',
               overflowY: 'auto',
