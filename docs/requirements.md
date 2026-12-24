@@ -153,6 +153,8 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 - Enter also runs the main action of the phase: start the match, deal, start playing, collect the results and close the hand.
 - A number typed for a player who submits it themselves meanwhile is dropped, never recorded for the next player.
 - With no number selected, Backspace opens the last bid or result the owner recorded in the phase, for correction. It needs Enter to save, like any other.
+- While collecting the results, Page Down and Page Up choose whose result comes next, without saving anything.
+- Correcting a past hand, the bids and results are typed, with Tab between them, where the hints are shown. Phones keep the lists. Enter saves there, and also when renaming a player or setting a starting score.
 - Letters open the less frequent actions: `J` adds a player (between hands, it first moves the match to the players, as the menu does), `C` opens the settings, `S` changes the status, `X` cancels the hand, `E` closes the match, `L` shares the link and, on the home page, `N` starts a match. Each works only for whoever can do it, when they can. `X` and `E` ask first.
 - `?` lists the keys that work at the moment. The same list has a switch, kept on each device, that limits the keys to the control in focus.
 

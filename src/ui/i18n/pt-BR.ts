@@ -79,6 +79,7 @@ export const ptBR = {
   'keyboard.does.correct': 'Corrigir o último valor que você registrou',
   'keyboard.does.eraseOrCorrect':
     'Apagar o número ou, sem número, corrigir o último que você registrou',
+  'keyboard.does.choosePlayer': 'Escolher de quem é o próximo resultado',
   'keyboard.does.addPlayer': 'Adicionar um jogador',
   'keyboard.does.share': 'Compartilhar o link',
   'keyboard.does.close': 'Fechar a janela ou sair do campo, sem salvar',

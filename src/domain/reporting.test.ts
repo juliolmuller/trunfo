@@ -8,6 +8,7 @@ import {
   isValidTricks,
   nextToReport,
   scoringProblem,
+  stepToReport,
   tricksWonSum,
 } from './reporting';
 
@@ -86,5 +87,19 @@ describe('nextToReport', () => {
     it('returns null', () => {
       expect(nextToReport(buildHand({ tricksWon: [1, 0, 2] }))).toBeNull();
     });
+  });
+});
+
+describe('stepToReport', () => {
+  it('skips who has a result and goes around the table', () => {
+    const hand = buildHand({ tricksWon: [null, 1] });
+
+    expect(stepToReport(hand, 'p1', 1)).toBe('p3');
+    expect(stepToReport(hand, 'p3', 1)).toBe('p1');
+    expect(stepToReport(hand, 'p1', -1)).toBe('p3');
+  });
+
+  it('goes nowhere when only this player is missing', () => {
+    expect(stepToReport(buildHand({ tricksWon: [null, 1, 1] }), 'p1', 1)).toBeNull();
   });
 });

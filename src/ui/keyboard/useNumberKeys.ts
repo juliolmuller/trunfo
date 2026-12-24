@@ -140,6 +140,11 @@ export function useNumberKeys({
       return false;
     }
 
+    // The entry stays with its player until the number is saved.
+    if (saving && (key === 'PageDown' || key === 'PageUp')) {
+      return true;
+    }
+
     if (!digit && !moves && key !== 'Backspace' && key !== 'Enter') {
       return false;
     }

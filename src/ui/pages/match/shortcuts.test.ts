@@ -62,6 +62,14 @@ describe('shortcutsFor', () => {
     );
   });
 
+  it('lists choosing the next result only while more than one is missing', () => {
+    const scoring = (tricksWon: Array<null | number>): string[] =>
+      texts(buildView(MatchStatus.SCORING, true, { bids: [1, 1, 1], tricksWon }));
+
+    expect(scoring([1])).toContain('keyboard.does.choosePlayer');
+    expect(scoring([1, 1])).not.toContain('keyboard.does.choosePlayer');
+  });
+
   it('lists managing the players between hands, in any section', () => {
     const shown = shortcutsFor(buildView(MatchStatus.AWAITING, true), { tableShown: false });
 

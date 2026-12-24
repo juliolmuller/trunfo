@@ -258,6 +258,105 @@ describe('running a hand from the keyboard', () => {
     });
   });
 
+  describe('choosing whose result comes next', () => {
+    const asked = (): string => screen.getByRole('radiogroup').getAttribute('aria-label') ?? '';
+
+    beforeEach(() => {
+      Element.prototype.scrollIntoView = vi.fn();
+    });
+
+    it('goes to the next and the previous player without a result', async () => {
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [null, 1] }));
+      await user.keyboard('{PageDown}');
+
+      expect(asked()).toBe('Quantas rodadas Player 3 fez?');
+
+      await user.keyboard('{PageUp}');
+
+      expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+    });
+
+    it('takes the focus along only when it was on the entry left behind', async () => {
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+      await user.keyboard('2{PageDown}');
+
+      expect(asked()).toBe('Quantas rodadas Player 2 fez?');
+      expect(screen.getByRole('radio', { name: '0' })).toHaveFocus();
+
+      const more = screen.getByRole('button', { name: 'Mais opções: Player 1' });
+
+      act(() => more.focus());
+      await user.keyboard('{PageDown}');
+
+      expect(more).toHaveFocus();
+    });
+
+    it('drops the number typed for the player left behind', async () => {
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+      await user.keyboard('2{PageDown}');
+
+      expect(checked()).toBeNull();
+      expect(reportTricks).not.toHaveBeenCalled();
+    });
+
+    it('waits for a result being saved', async () => {
+      vi.mocked(reportTricks).mockReturnValueOnce(new Promise(() => undefined));
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+      await user.keyboard('2{Enter}{PageDown}');
+
+      expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+    });
+
+    it('goes back to the table order once the chosen result is recorded', async () => {
+      const view = show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+
+      await user.keyboard('{PageUp}2{Enter}');
+
+      expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p3', 2);
+
+      vi.mocked(Element.prototype.scrollIntoView).mockClear();
+      view.rerender(
+        screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [null, null, 2] })),
+      );
+
+      expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toEqual([
+        screen.getByRole('radiogroup').closest('li'),
+      ]);
+    });
+
+    it('keeps the entry where it is when the chosen result is cleared later', async () => {
+      const view = show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+
+      await user.keyboard('{PageUp}');
+      view.rerender(
+        screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [null, null, 2] })),
+      );
+      pass(1000);
+      await user.keyboard('2');
+      view.rerender(screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] })));
+
+      expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+      expect(checked()).toBe('2');
+    });
+
+    it('waits for a correction still being saved after its dialog closes', async () => {
+      vi.mocked(reportTricks).mockReturnValueOnce(new Promise(() => undefined));
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [2] }));
+      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Registrar resultado' }));
+      await user.keyboard('1{Enter}{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+      const before = asked();
+
+      await user.keyboard('{PageDown}');
+
+      expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p1', 1);
+      expect(asked()).toBe(before);
+    });
+  });
+
   describe('correcting the last value with Backspace', () => {
     it('opens the last bid the owner recorded and saves the new number', async () => {
       const view = show(MatchStatus.BIDDING, bidding([], 'p1'));

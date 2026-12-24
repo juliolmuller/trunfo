@@ -30,15 +30,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import {
-  type FormEvent,
-  type KeyboardEvent,
-  type ReactNode,
-  type Ref,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { type FormEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from 'react';
 
 import {
   addGuest,
@@ -70,6 +62,7 @@ import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
+import { ignoreHeldEnter } from '../../keyboard/ignoreHeldEnter';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { GuestAvatarDialog } from './GuestAvatarDialog';
 import { type PlayerReorder, SortablePlayers } from './SortablePlayers';
@@ -81,16 +74,6 @@ import { type MatchView } from './types';
  */
 function isWholeNumber(value: string): boolean {
   return value.trim() !== '' && Number.isInteger(Number(value));
-}
-
-/**
- * Makes holding Enter count as one press. Otherwise its repeats would save a
- * dialog as it opens or, once it closed, press the button that got the focus.
- */
-function ignoreHeldEnter(event: KeyboardEvent): void {
-  if (event.key === 'Enter' && event.repeat) {
-    event.preventDefault();
-  }
 }
 
 function AddGuestForm({
@@ -196,6 +179,16 @@ function PlayerActions({
     const closeThis = dialogs.closer();
 
     run(() => renamePlayer(view.match.id, target, name)).then((ok) => ok && closeThis());
+  };
+
+  const saveScore = (event: FormEvent): void => {
+    event.preventDefault();
+
+    const closeThis = dialogs.closer();
+
+    run(() => setStartingScore(view.match.id, target, Number(score))).then(
+      (ok) => ok && closeThis(),
+    );
   };
 
   return (
@@ -373,38 +366,35 @@ function PlayerActions({
         fullWidth
         maxWidth="xs"
       >
-        <DialogTitle>{t('players.startingScore.title', { name: player.name })}</DialogTitle>
-        <DialogContent>
-          <DialogContentText>{t('players.startingScore.body')}</DialogContentText>
-          <TextField
-            autoFocus
-            type="number"
-            label={t('players.startingScore.label')}
-            value={score}
-            onChange={(event) => setScore(event.target.value)}
-            error={!scoreValid}
-            helperText={scoreValid ? undefined : t('players.startingScore.invalid')}
-            slotProps={{ htmlInput: { inputMode: 'numeric', step: 1 } }}
-            sx={{ mt: 2 }}
-          />
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
-          <Button
-            variant="contained"
-            disabled={!scoreValid}
-            loading={pending}
-            onClick={() => {
-              const closeThis = dialogs.closer();
-
-              run(() => setStartingScore(view.match.id, target, Number(score))).then(
-                (ok) => ok && closeThis(),
-              );
-            }}
-          >
-            {t('common.save')}
-          </Button>
-        </DialogActions>
+        <Box
+          component="form"
+          noValidate
+          onKeyDown={ignoreHeldEnter}
+          onSubmit={saveScore}
+          sx={{ display: 'contents' }}
+        >
+          <DialogTitle>{t('players.startingScore.title', { name: player.name })}</DialogTitle>
+          <DialogContent>
+            <DialogContentText>{t('players.startingScore.body')}</DialogContentText>
+            <TextField
+              autoFocus
+              type="number"
+              label={t('players.startingScore.label')}
+              value={score}
+              onChange={(event) => setScore(event.target.value)}
+              error={!scoreValid}
+              helperText={scoreValid ? undefined : t('players.startingScore.invalid')}
+              slotProps={{ htmlInput: { inputMode: 'numeric', step: 1 } }}
+              sx={{ mt: 2 }}
+            />
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={dialogs.close}>{t('common.cancel')}</Button>
+            <Button type="submit" variant="contained" disabled={!scoreValid} loading={pending}>
+              {t('common.save')}
+            </Button>
+          </DialogActions>
+        </Box>
       </Dialog>
 
       <ConfirmDialog

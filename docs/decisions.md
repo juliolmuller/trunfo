@@ -300,3 +300,14 @@ Ju asked for a transition between pages, using something standard on Android so 
 - It is built on React's `<ViewTransition>`, which React Router recommends over its own deprecated option, so no library was added. React skips it for the back button, so the root route puts those navigations off until the browser's event is over.
 - When the browser draws its own transition, as for a swipe back, the app adds none. Pages don't move either with reduced motion, nor in browsers without view transitions. The tabs' motion is plain CSS, so only reduced motion turns it off.
 - A page now opens at its top. It used to keep how far down the last one was scrolled.
+
+## D28. Past hands are typed, and results come in any order
+
+**Date:** 2026-12-23 · **Status:** accepted
+
+Completes the plan started in [D24](#d24-the-owner-runs-a-hand-from-the-keyboard):
+
+- Correcting a past hand uses number fields where there is a keyboard. A hand of 20 players has 40 values, and a list for each takes a click, a search and another click. Phones keep the lists, which are easier to tap.
+- A number above the cards per hand stays in its field with the reason, instead of being cut to the maximum, so a typo is never saved as another number.
+- Page Down and Page Up move the entry between the players without a result. Digits and arrows were taken by the number itself, and Tab must keep moving the focus.
+- After a result entered out of order, the entry goes back to the first player missing in table order, so nobody is skipped.

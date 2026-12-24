@@ -10,12 +10,18 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type ReactNode, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { closeHand, reportTricks } from '~/data/matches';
 import { biddingOrder } from '~/domain/bidding';
 import { canReportOwnTricks } from '~/domain/permissions';
-import { nextToReport, scoringProblem, tricksWonSum } from '~/domain/reporting';
+import {
+  hasReported,
+  nextToReport,
+  scoringProblem,
+  stepToReport,
+  tricksWonSum,
+} from '~/domain/reporting';
 import { entryScore, isBidHit } from '~/domain/scoring';
 import { type Hand, type MatchPlayer } from '~/domain/types';
 
@@ -27,6 +33,7 @@ import { useAction } from '../../../components/useAction';
 import { useDialog } from '../../../components/useDialog';
 import { t } from '../../../i18n/t';
 import { EnterButton } from '../../../keyboard/EnterButton';
+import { useKeyTarget } from '../../../keyboard/KeyboardProvider';
 import { type MatchView } from '../types';
 import { type EntryHandover, useEntryHandover } from './entryHandover';
 import { HandHeader } from './HandHeader';
@@ -145,6 +152,7 @@ function ResultRow({
 
   return (
     <ListItem
+      data-collecting={collecting || undefined}
       disableGutters
       divider
       sx={{
@@ -285,14 +293,72 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   const problem = scoringProblem(hand);
   const sum = tricksWonSum(hand);
   const canReport = canReportOwnTricks(view.match, hand, view.user?.id);
-  // The owner collects the results one at a time, in table order from the lead
-  // player, right in that player's row.
-  const collectingId = view.canManage ? nextToReport(hand) : null;
+  // The owner collects the results one at a time, right in that player's row: in
+  // table order from the lead player, unless they chose someone else.
+  const [chosenId, setChosenId] = useState<null | string>(null);
+
+  // The choice ends with that player's result, so clearing the result later
+  // doesn't take the entry away from whoever has it by then.
+  if (chosenId !== null && (!hand.players.includes(chosenId) || hasReported(hand, chosenId))) {
+    setChosenId(null);
+  }
+
+  const collectingId = view.canManage ? (chosenId ?? nextToReport(hand)) : null;
   const registeredFor = (playerId: string): null | number =>
     hand.entries[playerId]?.tricksWon ?? null;
   const handover = useEntryHandover(view, collectingId, registeredFor);
   const recordAction = useAction();
   const cardRef = useRef<HTMLDivElement>(null);
+
+  // What had the focus when a page key was pressed.
+  const focusedRef = useRef<Element | null>(null);
+
+  // Only chooses whose result comes next: nothing is saved, and a number being
+  // entered for the player left behind is dropped.
+  useKeyTarget(cardRef, 'page', (event) => {
+    const direction = event.key === 'PageDown' ? 1 : event.key === 'PageUp' ? -1 : null;
+
+    // A correction closed while it was being saved holds the entry where it is.
+    if (direction && collectingId && recordAction.pending) {
+      return true;
+    }
+
+    const next = direction && collectingId ? stepToReport(hand, collectingId, direction) : null;
+
+    if (next === null) {
+      return false;
+    }
+
+    focusedRef.current = event.target instanceof Element ? event.target : null;
+    setChosenId(next);
+
+    return true;
+  });
+
+  // Shows the row the entry jumped to, both when it is chosen and when the entry
+  // goes back to the table order.
+  const lastChosenIdRef = useRef(chosenId);
+
+  useEffect(() => {
+    if (lastChosenIdRef.current !== chosenId) {
+      lastChosenIdRef.current = chosenId;
+
+      const row = cardRef.current?.querySelector('[data-collecting]');
+
+      row?.scrollIntoView({ block: 'nearest' });
+
+      // The focus follows only when it was on the entry the page key replaced, to
+      // the option Tab would reach.
+      if (focusedRef.current?.isConnected === false) {
+        row
+          ?.querySelector<HTMLElement>('[role="radio"][tabindex="0"]')
+          ?.focus({ preventScroll: true });
+      }
+
+      focusedRef.current = null;
+    }
+  }, [chosenId]);
+
   const lastRecord = useLastRecord({
     canCorrect: view.canManage,
     element: cardRef,

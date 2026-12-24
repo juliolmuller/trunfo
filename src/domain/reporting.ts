@@ -43,6 +43,24 @@ export function nextToReport(
   );
 }
 
+/**
+ * The player without a result who comes after (`1`) or before (`-1`) the one
+ * given, in the same order as `nextToReport`, going around the table. `null`
+ * when nobody else is missing.
+ */
+export function stepToReport(
+  hand: Pick<Hand, 'entries' | 'leadPlayer' | 'players'>,
+  playerId: string,
+  direction: -1 | 1,
+): null | string {
+  const order = biddingOrder(hand);
+  const from = order.indexOf(playerId);
+  const around = [...order.slice(from + 1), ...order.slice(0, Math.max(from, 0))];
+  const missing = around.filter((id) => !hasReported(hand, id));
+
+  return missing.at(direction > 0 ? 0 : -1) ?? null;
+}
+
 export type ScoringProblem = 'missingResults' | 'sumMismatch';
 
 /**

@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { moveSeat, renamePlayer, setGuestAvatar } from '~/data/matches';
+import { moveSeat, renamePlayer, setGuestAvatar, setStartingScore } from '~/data/matches';
 import { MatchStatus } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
@@ -21,7 +21,7 @@ vi.mock('~/data/matches', () => ({
   renamePlayer: vi.fn(() => Promise.resolve()),
   SeatMoveInProgressError: class extends Error {},
   setGuestAvatar: vi.fn(() => Promise.resolve()),
-  setStartingScore: vi.fn(),
+  setStartingScore: vi.fn(() => Promise.resolve()),
 }));
 
 describe('PlayersSection', () => {
@@ -211,6 +211,35 @@ describe('PlayersSection', () => {
         expect(fireEvent.keyDown(element, { key: 'Enter' })).toBe(true);
         expect(fireEvent.keyDown(element, { key: 'Enter', repeat: true })).toBe(false);
       }
+    });
+  });
+
+  describe('setting the starting score of a late joiner', () => {
+    const late = buildPlayer({ id: 'late', name: 'Léo', lateJoiner: true });
+
+    const openField = async (): Promise<HTMLElement> => {
+      renderWithTheme(
+        <PlayersSection view={{ ...view, match: { ...view.match, players: [late] } }} />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Mais opções: Léo' }));
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Ajustar pontuação inicial' }));
+
+      return screen.findByRole('spinbutton');
+    };
+
+    it('saves with Enter', async () => {
+      const field = await openField();
+
+      await userEvent.clear(field);
+      await userEvent.type(field, '-10{Enter}');
+
+      expect(setStartingScore).toHaveBeenCalledExactlyOnceWith('match-1', late, -10);
+    });
+
+    it('does not save with the Enter still held from the menu', async () => {
+      const field = await openField();
+
+      expect(fireEvent.keyDown(field, { key: 'Enter', repeat: true })).toBe(false);
     });
   });
 
