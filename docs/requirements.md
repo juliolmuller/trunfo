@@ -99,6 +99,7 @@ The owner can set any status by hand. The rules below say what the app checks wh
 ### Joining
 
 - Each match has a unique code of 6 characters, shown on its page while it is `PLAYERS_JOINING`. Typing it on the home page opens the match, signed in or not. In any other status the code opens nothing, and the app says the match is not accepting players; it works again if the owner reopens the match to players. The security rules enforce this ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)).
+- Below the code, the owner also sees a QR code with the match's link, for the people at the table to scan. Being the link, it opens the match in any status.
 - Users can join a match by themselves only while it is `PLAYERS_JOINING`.
 - At most 20 players can be at the table; players who left don't count. Joining, adding a player or bringing one back is refused while 20 are at the table, and the security rules enforce this.
 - The owner can add `guest` players in any status before `CLOSED`. A `user` player always joins by themselves, so no one is put in a match without agreeing ([D14](./decisions.md#d14-users-join-matches-by-themselves)). A player added or joining after the first hand is a late joiner. They start with `0` points, and the owner can then set the starting score the players agreed on ([D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).

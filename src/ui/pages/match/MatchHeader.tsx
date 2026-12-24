@@ -17,6 +17,7 @@ import { useKeyboard } from '../../keyboard/KeyboardProvider';
 import { useKeyHint } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { AppBarActions } from '../../layout/AppBarActions';
+import { matchUrl } from './matchUrl';
 import { OwnerMenu } from './OwnerMenu';
 import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
@@ -39,7 +40,7 @@ export function MatchHeader({
   const rowIsEmpty = sharesFromAppBar && !available && enabled;
 
   const share = async (): Promise<void> => {
-    const url = `${window.location.origin}/matches/${match.id}`;
+    const url = matchUrl(match.id);
     const data = {
       title: t('match.share.title', { name: match.name }),
       text: t('match.share.text'),
