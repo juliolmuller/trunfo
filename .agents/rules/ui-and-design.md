@@ -20,9 +20,9 @@ In practice:
 - All visual decisions live in the MUI theme: palette, typography, shape, spacing, breakpoints and component defaults. Components use theme tokens (`theme.palette`, `theme.spacing`), never literal colors, sizes or font names.
 - Customize appearance through the theme's component overrides and variants before styling a single instance.
 - Use MUI icons. Do not mix icon sets.
+- Keep the look distinct from stock Material Design: a custom palette, type scale, shape and component defaults are expected.
 - A list of the match's players shows them with `LinkedPlayerBadge`, so each opens their page ([D29](../../docs/decisions.md#d29-each-player-has-a-page-inside-the-match)).
 - Charts that tell hits from misses use the `outcome` colors of the theme, always with a label.
-- Keep the look distinct from stock Material Design: a custom palette, type scale, shape and component defaults are expected.
 
 ## Responsive: mobile first, desktop well used
 
