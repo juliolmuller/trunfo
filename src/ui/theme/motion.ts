@@ -9,6 +9,11 @@
 export const PAGE_MOTION_MS = 450;
 
 /**
+ * `motionDurationMedium2`, the length of a change of tab.
+ */
+export const TAB_MOTION_MS = 300;
+
+/**
  * When the old page is gone and the new one starts to show: the 35% of the
  * motion that the library fades at, reached this early with its easing.
  */

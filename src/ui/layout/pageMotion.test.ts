@@ -85,6 +85,7 @@ describe('leavePopState', () => {
     popState(false);
 
     expect(await settledWithinEvent()).toBe(false);
+    await expect(leavePopState()).resolves.toBeNull();
   });
 
   describe('when the browser animated the way back itself', () => {

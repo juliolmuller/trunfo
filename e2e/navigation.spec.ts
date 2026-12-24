@@ -34,14 +34,13 @@ async function motionOf(page: Page, act: () => Promise<unknown>): Promise<string
   await page.waitForTimeout(600);
 
   return page.evaluate(() =>
-    [...(window as unknown as { seenMotion: Set<string> }).seenMotion]
-      .filter((name) => !name.includes('fade'))
-      .sort(),
+    [...(window as unknown as { seenMotion: Set<string> }).seenMotion].sort(),
   );
 }
 
-const FORWARD = ['trunfo-page-from-right', 'trunfo-page-to-left'];
-const BACK = ['trunfo-page-from-left', 'trunfo-page-to-right'];
+const FADE = ['trunfo-page-fade-in', 'trunfo-page-fade-out'];
+const FORWARD = [...FADE, 'trunfo-page-from-right', 'trunfo-page-to-left'];
+const BACK = [...FADE, 'trunfo-page-from-left', 'trunfo-page-to-right'];
 
 test('a person moves between the pages as in an Android app @desktop', async ({ page }) => {
   await signIn(page, 'Ana');
@@ -95,10 +94,63 @@ test('a page opens at its top, however far down the last one was', async ({ page
     await addGuest(page, name);
   }
 
+  // Short enough for both pages to scroll, so the browser alone would not bring
+  // the home page to its top.
+  await page.setViewportSize({ width: 412, height: 360 });
   await page.evaluate(() => window.scrollTo(0, 300));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(300);
   await page.getByRole('link', { name: 'Início', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Oi, Ana!' })).toBeVisible();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+  ).toBeGreaterThan(300);
+});
+
+test('a touch before the new page starts to show ends the motion too', async ({ page }) => {
+  const errors: string[] = [];
+
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && /transition/i.test(message.text())) {
+      errors.push(message.text());
+    }
+  });
+  await page.goto('/nada-aqui');
+  await expect(page.getByRole('link', { name: 'Voltar ao início' })).toBeVisible();
+
+  // The touch comes once the page has changed, while its pictures are still
+  // being taken: too short a time for a real one to be aimed at.
+  await page.evaluate(() => {
+    const start = document.startViewTransition.bind(document);
+
+    document.startViewTransition = (options) => {
+      const transition = start(options);
+
+      transition.updateCallbackDone
+        .then(() => window.dispatchEvent(new PointerEvent('pointerdown')))
+        .catch(() => undefined);
+      transition.ready
+        .then(async () => {
+          const began = performance.now();
+
+          await transition.finished;
+          Object.assign(window, { motionTook: performance.now() - began });
+        })
+        .catch(() => undefined);
+
+      return transition;
+    };
+  });
+  await page.getByRole('link', { name: 'Voltar ao início' }).click();
+
+  const took = await page.waitForFunction(
+    () => (window as unknown as { motionTook?: number }).motionTook,
+  );
+
+  // The whole motion takes 450 ms once it starts.
+  expect(await took.jsonValue()).toBeLessThan(300);
+  expect(errors).toEqual([]);
 });
 
 test('a tap while the page still moves reaches the new page', async ({ page }) => {

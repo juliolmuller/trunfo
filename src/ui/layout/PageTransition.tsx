@@ -66,24 +66,23 @@ const styles = (
  * finished, which leaves the pictures there for a few more frames.
  */
 function endPageMotion(): void {
-  const moving = document
+  const transition = document.activeViewTransition;
+
+  if (transition) {
+    // A transition skipped while it still prepares fails, and the page says so
+    // in the console, for nothing. One that fails by itself has no motion.
+    transition.ready.then(() => transition.skipTransition()).catch(() => undefined);
+
+    return;
+  }
+
+  document
     .getAnimations()
     .filter(
       ({ effect }) =>
         effect instanceof KeyframeEffect && effect.pseudoElement?.startsWith('::view-transition'),
-    );
-
-  // The new page is the last to get its pictures. A transition skipped before
-  // that fails, and the page says so in the console, for nothing.
-  if (!moving.some((animation) => (animation as CSSAnimation).animationName === FADE_IN)) {
-    return;
-  }
-
-  if (document.activeViewTransition) {
-    document.activeViewTransition.skipTransition();
-  } else {
-    moving.forEach((animation) => animation.finish());
-  }
+    )
+    .forEach((animation) => animation.finish());
 }
 
 function historyIndex(): number {

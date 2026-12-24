@@ -25,7 +25,7 @@ import { t } from '../../i18n/t';
 import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { BottomTabs } from '../../layout/BottomTabs';
 import { PageContainer } from '../../layout/PageContainer';
-import { EMPHASIZED_DECELERATE } from '../../theme/motion';
+import { EMPHASIZED_DECELERATE, TAB_MOTION_MS } from '../../theme/motion';
 import { NotFoundPage } from '../not-found/NotFoundPage';
 import { HistoryPanel } from './HistoryPanel';
 import { MatchHeader } from './MatchHeader';
@@ -205,7 +205,7 @@ export function MatchPage(): ReactNode {
                 sx={
                   tabChanged
                     ? {
-                        animation: `${fadeThrough} 300ms ${EMPHASIZED_DECELERATE}`,
+                        animation: `${fadeThrough} ${TAB_MOTION_MS}ms ${EMPHASIZED_DECELERATE}`,
                         transformOrigin: '50% 30vh',
                       }
                     : undefined
