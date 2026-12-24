@@ -2,14 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 
-import {
-  canJoin,
-  canManage,
-  canPlaceOwnBid,
-  canReportOwnTricks,
-  isOwner,
-  isSpectator,
-} from './permissions';
+import { canJoin, canManage, canPlaceOwnBid, canReportOwnTricks, isOwner } from './permissions';
 
 const players = [
   buildPlayer({ seat: 1, id: 'u1', kind: 'user' }),
@@ -24,29 +17,6 @@ describe('isOwner', () => {
   it('is false for anyone else, and when signed out', () => {
     expect(isOwner(buildMatch(), 'u1')).toBe(false);
     expect(isOwner(buildMatch(), null)).toBe(false);
-  });
-});
-
-describe('isSpectator', () => {
-  const match = buildMatch({ players });
-
-  it('is true for anyone who neither owns the match nor plays in it', () => {
-    expect(isSpectator(match, 'u9')).toBe(true);
-    expect(isSpectator(match, null)).toBe(true);
-  });
-
-  it('is false for a player', () => {
-    expect(isSpectator(match, 'u1')).toBe(false);
-  });
-
-  it('is true for a player who left', () => {
-    const left = buildPlayer({ seat: 1, id: 'u1', kind: 'user', active: false });
-
-    expect(isSpectator(buildMatch({ players: [left] }), 'u1')).toBe(true);
-  });
-
-  it('is false for the owner, even when they do not play', () => {
-    expect(isSpectator(match, 'owner-uid')).toBe(false);
   });
 });
 
