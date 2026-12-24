@@ -39,6 +39,12 @@ describe('isSpectator', () => {
     expect(isSpectator(match, 'u1')).toBe(false);
   });
 
+  it('is true for a player who left', () => {
+    const left = buildPlayer({ seat: 1, id: 'u1', kind: 'user', active: false });
+
+    expect(isSpectator(buildMatch({ players: [left] }), 'u1')).toBe(true);
+  });
+
   it('is false for the owner, even when they do not play', () => {
     expect(isSpectator(match, 'owner-uid')).toBe(false);
   });

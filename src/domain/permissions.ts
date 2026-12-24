@@ -14,14 +14,14 @@ export function isOwner(match: Pick<Match, 'owner'>, userId: null | string | und
 }
 
 /**
- * Whether the person only follows the match: they neither own it nor play in
- * it, signed in or not.
+ * Whether the person only follows the match, signed in or not: they neither own
+ * it nor have a seat at the table. A player who left is a spectator too.
  */
 export function isSpectator(
   match: Pick<Match, 'owner' | 'players'>,
   userId: null | string | undefined,
 ): boolean {
-  return !isOwner(match, userId) && !playerOfUser(match, userId);
+  return !isOwner(match, userId) && !playerOfUser(match, userId)?.active;
 }
 
 export function isClosed(match: Pick<Match, 'status'>): boolean {

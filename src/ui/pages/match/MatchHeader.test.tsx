@@ -13,7 +13,8 @@ import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { AppBarActionsProvider, AppBarActionsSlot } from '../../layout/AppBarActions';
 import { MatchHeader } from './MatchHeader';
 
-vi.mock('./OwnerMenu', () => ({ OwnerMenu: () => null }));
+vi.mock('~/data/hooks', () => ({ useMyMatches: () => ({ matches: [], error: null }) }));
+vi.mock('~/data/matches', () => ({}));
 
 const realMatchMedia = window.matchMedia;
 
@@ -92,6 +93,9 @@ describe('MatchHeader', () => {
       await person.click(shareIn('banner')!);
 
       expect(await screen.findByText('Link copiado!')).toBeInTheDocument();
+      expect(await navigator.clipboard.readText()).toBe(
+        `${window.location.origin}/matches/match-1`,
+      );
     });
 
     it('still shares with the L key', async () => {
@@ -101,6 +105,9 @@ describe('MatchHeader', () => {
       await person.keyboard('l');
 
       expect(await screen.findByText('Link copiado!')).toBeInTheDocument();
+      expect(await navigator.clipboard.readText()).toBe(
+        `${window.location.origin}/matches/match-1`,
+      );
     });
   });
 
