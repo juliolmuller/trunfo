@@ -63,7 +63,9 @@ const styles = (
  * picture is lost. So the first touch ends the motion, and the tap it starts
  * lands on the page itself. Skipping the transition takes the pictures away at
  * once. Browsers without `activeViewTransition` can only have the animations
- * finished, which leaves the pictures there for a few more frames.
+ * finished, which leaves the pictures there for a few more frames. Either way a
+ * tap shorter than what is left of the pictures is lost, and needs a second
+ * one.
  */
 function endPageMotion(): void {
   const transition = document.activeViewTransition;

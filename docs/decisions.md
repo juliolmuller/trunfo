@@ -298,5 +298,5 @@ Ju asked for a transition between pages, using something standard on Android so 
 - The top bar, the bottom tabs and the messages stay in place. A touch while the page moves ends the motion, so the tap isn't lost.
 - The match's bottom tabs use Material's [fade through](https://github.com/material-components/material-components-android/blob/master/docs/theming/Motion.md#fade-through) instead, since they are side by side and none is deeper than another. Only the section that comes in is animated.
 - It is built on React's `<ViewTransition>`, which React Router recommends over its own deprecated option, so no library was added. React skips it for the back button, so the root route puts those navigations off until the browser's event is over.
-- When the browser draws its own transition, as for a swipe back, the app adds none. There is none either with reduced motion, nor in browsers without view transitions.
+- When the browser draws its own transition, as for a swipe back, the app adds none. Pages don't move either with reduced motion, nor in browsers without view transitions. The tabs' motion is plain CSS, so only reduced motion turns it off.
 - A page now opens at its top. It used to keep how far down the last one was scrolled.
