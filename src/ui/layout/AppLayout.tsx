@@ -4,7 +4,7 @@ import Box from '@mui/material/Box';
 import Link from '@mui/material/Link';
 import Toolbar from '@mui/material/Toolbar';
 import { type ReactNode, Suspense } from 'react';
-import { Outlet, Link as RouterLink, useMatches } from 'react-router';
+import { Outlet, Link as RouterLink, ScrollRestoration, useMatches } from 'react-router';
 
 import { useOnline } from '~/data/hooks';
 
@@ -12,7 +12,9 @@ import { BrandMark } from '../components/BrandMark';
 import { PageLoader } from '../components/PageLoader';
 import { t } from '../i18n/t';
 import { AccountMenu } from './AccountMenu';
+import { FIXED_LAYERS } from './fixedLayers';
 import { PageContainer } from './PageContainer';
+import { PageTransition } from './PageTransition';
 import { UpdatePrompt } from './UpdatePrompt';
 
 /**
@@ -59,6 +61,7 @@ export function AppLayout(): ReactNode {
           borderBottom: 1,
           borderColor: 'divider',
           pt: 'env(safe-area-inset-top)',
+          viewTransitionName: FIXED_LAYERS.appBar,
         }}
       >
         <Toolbar
@@ -97,23 +100,31 @@ export function AppLayout(): ReactNode {
           outline: 'none',
         }}
       >
-        <Suspense
-          fallback={
-            <PageContainer>
-              <PageLoader />
-            </PageContainer>
-          }
-        >
-          {fullBleed ? (
-            <Outlet />
-          ) : (
-            <PageContainer>
-              <Outlet />
-            </PageContainer>
-          )}
-        </Suspense>
+        <PageTransition>
+          {/* One box around the whole page, so its parts move together. */}
+          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <Suspense
+              fallback={
+                <PageContainer>
+                  <PageLoader />
+                </PageContainer>
+              }
+            >
+              {fullBleed ? (
+                <Outlet />
+              ) : (
+                <PageContainer>
+                  <Outlet />
+                </PageContainer>
+              )}
+            </Suspense>
+          </Box>
+        </PageTransition>
       </Box>
       <UpdatePrompt />
+      {/* Every page opens at its top. Going back returns to where it was, as far
+        as what the page shows at once reaches. */}
+      <ScrollRestoration />
     </Box>
   );
 }

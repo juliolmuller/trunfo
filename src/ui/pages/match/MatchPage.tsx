@@ -5,7 +5,7 @@ import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
-import { useTheme } from '@mui/material/styles';
+import { keyframes, useTheme } from '@mui/material/styles';
 import Tab from '@mui/material/Tab';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useMemo, useState } from 'react';
@@ -25,6 +25,7 @@ import { t } from '../../i18n/t';
 import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { BottomTabs } from '../../layout/BottomTabs';
 import { PageContainer } from '../../layout/PageContainer';
+import { EMPHASIZED_DECELERATE, TAB_MOTION_MS } from '../../theme/motion';
 import { NotFoundPage } from '../not-found/NotFoundPage';
 import { HistoryPanel } from './HistoryPanel';
 import { MatchHeader } from './MatchHeader';
@@ -36,11 +37,21 @@ import { type MatchView } from './types';
 
 type TabKey = 'history' | 'scoreboard' | 'table';
 
+/**
+ * Material's fade through, which Android uses between the destinations of a
+ * bottom bar: they are side by side, so nothing slides.
+ */
+const fadeThrough = keyframes`
+  from { opacity: 0; transform: scale(0.92); }
+`;
+
 export function MatchPage(): ReactNode {
   const { matchId } = useParams();
   const { user } = useAuth();
   const { match, hands, stale, error } = useMatch(matchId);
   const [tab, setTab] = useState<TabKey>('table');
+  // The first section comes in with the page, so only a change of tab animates.
+  const [tabChanged, setTabChanged] = useState(false);
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
 
@@ -136,6 +147,7 @@ export function MatchPage(): ReactNode {
   // its top.
   const openTab = (next: TabKey): void => {
     setTab(next);
+    setTabChanged(true);
     window.scrollTo(0, 0);
   };
 
@@ -189,6 +201,15 @@ export function MatchPage(): ReactNode {
                 </BottomTabs>
               )}
               <Box
+                key={shownTab}
+                sx={
+                  tabChanged
+                    ? {
+                        animation: `${fadeThrough} ${TAB_MOTION_MS}ms ${EMPHASIZED_DECELERATE}`,
+                        transformOrigin: '50% 30vh',
+                      }
+                    : undefined
+                }
                 {...(hasHands && {
                   'role': 'tabpanel',
                   'id': `panel-${shownTab}`,
