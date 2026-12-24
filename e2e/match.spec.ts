@@ -511,6 +511,12 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
   await openTab(page, 'Histórico');
   await page.getByRole('button', { name: /Partida 1/ }).click();
   await expect(page.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
+
+  // The closed match leaves the owner's list until they ask for it.
+  await page.goto('/');
+  await expect(page.getByText('Nenhum jogo aberto agora')).toBeVisible();
+  await page.getByRole('switch', { name: 'Exibir jogos encerrados' }).check();
+  await expect(page.locator('.MuiCard-root').filter({ hasText: 'Encerrado' })).toBeVisible();
 });
 
 test('the owner offers a match to someone from another match, who takes it', async ({

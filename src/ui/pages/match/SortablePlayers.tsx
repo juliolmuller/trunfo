@@ -37,6 +37,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import { movePlayer } from '~/domain/players';
 import { type MatchPlayer } from '~/domain/types';
@@ -569,34 +570,38 @@ export function SortablePlayers({
         )}
       </SortableContext>
 
-      <DragOverlay
-        dropAnimation={dropAnimation}
-        // With the keyboard, the lifted row glides to its next place, or jumps when motion is reduced.
-        transition={reducedMotion ? 'none' : undefined}
-      >
-        {active && (
-          // A list of its own, so the lifted row looks the same as in the list.
-          // Only a picture of the row being moved: screen readers follow the
-          // announcements and the row in the list instead.
-          <List component="div" disablePadding aria-hidden inert>
-            <PlayerRow
-              actions={
-                // Only the look of the actions: the lifted row is a picture of the real one.
-                renderActions && (
-                  <IconButton size="small" tabIndex={-1} aria-hidden>
-                    <MoreHoriz fontSize="small" />
-                  </IconButton>
-                )
-              }
-              handle={{ tabIndex: -1 }}
-              isMe={active.id === meId}
-              player={active}
-              renderCaption={renderCaption}
-              variant="lifted"
-            />
-          </List>
-        )}
-      </DragOverlay>
+      {/* Out of the section, whose own motion would shift what follows the pointer. */}
+      {createPortal(
+        <DragOverlay
+          dropAnimation={dropAnimation}
+          // With the keyboard, the lifted row glides to its next place, or jumps when motion is reduced.
+          transition={reducedMotion ? 'none' : undefined}
+        >
+          {active && (
+            // A list of its own, so the lifted row looks the same as in the list.
+            // Only a picture of the row being moved: screen readers follow the
+            // announcements and the row in the list instead.
+            <List component="div" disablePadding aria-hidden inert>
+              <PlayerRow
+                actions={
+                  // Only the look of the actions: the lifted row is a picture of the real one.
+                  renderActions && (
+                    <IconButton size="small" tabIndex={-1} aria-hidden>
+                      <MoreHoriz fontSize="small" />
+                    </IconButton>
+                  )
+                }
+                handle={{ tabIndex: -1 }}
+                isMe={active.id === meId}
+                player={active}
+                renderCaption={renderCaption}
+                variant="lifted"
+              />
+            </List>
+          )}
+        </DragOverlay>,
+        document.body,
+      )}
     </DndContext>
   );
 }

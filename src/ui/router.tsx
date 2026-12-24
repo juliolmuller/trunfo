@@ -2,6 +2,7 @@ import { createBrowserRouter } from 'react-router';
 
 import { PageLoader } from './components/PageLoader';
 import { AppLayout, type RouteHandle } from './layout/AppLayout';
+import { leavePopState } from './layout/pageMotion';
 import { RouteError } from './layout/RouteError';
 
 /**
@@ -12,6 +13,9 @@ export const router = createBrowserRouter([
     Component: AppLayout,
     // Shown while the first page's code loads, before AppLayout can mount.
     HydrateFallback: PageLoader,
+    // Lets the back button animate too.
+    loader: leavePopState,
+    shouldRevalidate: () => true,
     children: [
       {
         ErrorBoundary: RouteError,
