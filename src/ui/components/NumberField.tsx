@@ -40,6 +40,13 @@ export function NumberField({
 
     if (direction) {
       event.preventDefault();
+
+      // A number that is too high stays until it is retyped: a step would swap
+      // the typo for the maximum.
+      if (tooHigh) {
+        return;
+      }
+
       change(text === '' ? '0' : String(Math.min(max, Math.max(0, Number(text) + direction))));
     }
   };

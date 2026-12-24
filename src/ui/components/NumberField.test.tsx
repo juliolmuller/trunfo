@@ -46,6 +46,14 @@ describe('NumberField', () => {
     expect(onChange).toHaveBeenLastCalledWith(5);
   });
 
+  it('keeps a number that is too high when the arrows are pressed', async () => {
+    await userEvent.tab();
+    await userEvent.keyboard('13{ArrowDown}{ArrowUp}');
+
+    expect(field()).toHaveValue('13');
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
   it('steps with the arrows, down to zero', async () => {
     await userEvent.tab();
     await userEvent.keyboard('{ArrowUp}');

@@ -331,8 +331,13 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
     return true;
   });
 
+  // Shows the row the entry jumped to, both when it is chosen and when the entry
+  // goes back to the table order.
+  const lastChosenIdRef = useRef(chosenId);
+
   useEffect(() => {
-    if (chosenId !== null) {
+    if (lastChosenIdRef.current !== chosenId) {
+      lastChosenIdRef.current = chosenId;
       cardRef.current?.querySelector('[data-collecting]')?.scrollIntoView({ block: 'nearest' });
     }
   }, [chosenId]);

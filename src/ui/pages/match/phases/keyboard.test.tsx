@@ -299,11 +299,13 @@ describe('running a hand from the keyboard', () => {
 
       expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p3', 2);
 
+      vi.mocked(Element.prototype.scrollIntoView).mockClear();
       view.rerender(
         screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [null, null, 2] })),
       );
 
       expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+      expect(Element.prototype.scrollIntoView).toHaveBeenCalledOnce();
     });
 
     it('keeps the entry where it is when the chosen result is cleared later', async () => {
