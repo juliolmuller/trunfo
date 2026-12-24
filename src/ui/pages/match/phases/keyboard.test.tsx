@@ -305,6 +305,37 @@ describe('running a hand from the keyboard', () => {
 
       expect(asked()).toBe('Quantas rodadas Player 1 fez?');
     });
+
+    it('keeps the entry where it is when the chosen result is cleared later', async () => {
+      const view = show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] }));
+
+      await user.keyboard('{PageUp}');
+      view.rerender(
+        screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [null, null, 2] })),
+      );
+      pass(1000);
+      await user.keyboard('2');
+      view.rerender(screenOf(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1] })));
+
+      expect(asked()).toBe('Quantas rodadas Player 1 fez?');
+      expect(checked()).toBe('2');
+    });
+
+    it('waits for a correction still being saved after its dialog closes', async () => {
+      vi.mocked(reportTricks).mockReturnValueOnce(new Promise(() => undefined));
+      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [2] }));
+      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Registrar resultado' }));
+      await user.keyboard('1{Enter}{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+      const before = asked();
+
+      await user.keyboard('{PageDown}');
+
+      expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p1', 1);
+      expect(asked()).toBe(before);
+    });
   });
 
   describe('correcting the last value with Backspace', () => {

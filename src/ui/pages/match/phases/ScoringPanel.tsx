@@ -296,12 +296,14 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   // The owner collects the results one at a time, right in that player's row: in
   // table order from the lead player, unless they chose someone else.
   const [chosenId, setChosenId] = useState<null | string>(null);
-  const chosen = chosenId !== null && hand.players.includes(chosenId) ? chosenId : null;
-  const collectingId = view.canManage
-    ? chosen !== null && !hasReported(hand, chosen)
-      ? chosen
-      : nextToReport(hand)
-    : null;
+
+  // The choice ends with that player's result, so clearing the result later
+  // doesn't take the entry away from whoever has it by then.
+  if (chosenId !== null && (!hand.players.includes(chosenId) || hasReported(hand, chosenId))) {
+    setChosenId(null);
+  }
+
+  const collectingId = view.canManage ? (chosenId ?? nextToReport(hand)) : null;
   const registeredFor = (playerId: string): null | number =>
     hand.entries[playerId]?.tricksWon ?? null;
   const handover = useEntryHandover(view, collectingId, registeredFor);
@@ -312,6 +314,12 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   // entered for the player left behind is dropped.
   useKeyTarget(cardRef, 'page', (event) => {
     const direction = event.key === 'PageDown' ? 1 : event.key === 'PageUp' ? -1 : null;
+
+    // A correction closed while it was being saved holds the entry where it is.
+    if (direction && collectingId && recordAction.pending) {
+      return true;
+    }
+
     const next = direction && collectingId ? stepToReport(hand, collectingId, direction) : null;
 
     if (next === null) {

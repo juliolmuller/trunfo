@@ -55,7 +55,7 @@ export function NumberField({
       onKeyDown={step}
       error={tooHigh}
       helperText={tooHigh ? t('keyboard.tooHigh', { max }) : undefined}
-      slotProps={{ htmlInput: { autoComplete: 'off', inputMode: 'numeric', maxLength: 3 } }}
+      slotProps={{ htmlInput: { autoComplete: 'off', inputMode: 'numeric' } }}
       sx={{ width: 110 }}
     />
   );

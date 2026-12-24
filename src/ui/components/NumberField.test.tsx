@@ -31,6 +31,14 @@ describe('NumberField', () => {
     expect(onChange).toHaveBeenLastCalledWith(null);
   });
 
+  it('checks every digit typed, even after leading zeros', async () => {
+    await userEvent.tab();
+    await userEvent.keyboard('00013');
+
+    expect(field()).toHaveAccessibleDescription('O máximo é 12.');
+    expect(onChange).toHaveBeenLastCalledWith(null);
+  });
+
   it('ignores what is not a digit', async () => {
     await userEvent.tab();
     await userEvent.keyboard('-5');
