@@ -15,7 +15,14 @@ import Typography from '@mui/material/Typography';
 import { type ReactNode, useRef, useState } from 'react';
 
 import { givePlayerTurn, placeBid, startPlaying } from '~/data/matches';
-import { allowedBids, biddingOrder, bidsProblem, bidSum, nextPlayerTurn } from '~/domain/bidding';
+import {
+  allowedBids,
+  biddingOrder,
+  bidsProblem,
+  bidSum,
+  hasBid,
+  nextPlayerTurn,
+} from '~/domain/bidding';
 import { canPlaceOwnBid } from '~/domain/permissions';
 import { BidSumRule, type Hand, type MatchPlayer } from '~/domain/types';
 
@@ -306,6 +313,39 @@ function BidRow({
 }
 
 /**
+ * Whether anyone has placed a bid in the hand.
+ */
+function hasAnyBid(hand: Hand): boolean {
+  return hand.players.some((playerId) => hasBid(hand, playerId));
+}
+
+/**
+ * The sum of the bids, on the card at the top of the panel. It turns over with
+ * the first bid, so an empty table never reads as a total of zero.
+ */
+function BidSumCard({ hand }: { hand: Hand }): ReactNode {
+  const started = hasAnyBid(hand);
+  const sum = bidSum(hand);
+
+  return (
+    <Stack spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
+      <PlayingCard
+        width={48}
+        value={started ? sum : ''}
+        suit="green"
+        faceDown={!started}
+        label={
+          started ? t('bidding.sum', { sum, tricks: hand.cardsPerHand }) : t('bidding.sumHidden')
+        }
+      />
+      <Typography variant="caption" aria-hidden sx={{ color: 'text.secondary', lineHeight: 1.2 }}>
+        {t('bidding.sumCaption')}
+      </Typography>
+    </Stack>
+  );
+}
+
+/**
  * Bidding: players bid one at a time, from the lead player, clockwise.
  */
 export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): ReactNode {
@@ -337,16 +377,19 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
         : t('bidding.turnOf', { name: turnPlayer.name });
   }
 
+  // The sum goes with the turn, so a screen reader also hears a correction, which
+  // changes the sum and not the turn.
+  const announcement = [
+    turnPlayer ? t('bidding.announce', { name: turnPlayer.name }) : t('bidding.allPlaced'),
+    ...(hasAnyBid(hand) ? [t('bidding.sum', { sum, tricks: hand.cardsPerHand })] : []),
+  ].join(' ');
+
   return (
     <Card ref={cardRef}>
       <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack spacing={2}>
-          <HandHeader hand={hand} title={t('bidding.title')} />
-          <LiveAnnouncer
-            message={
-              turnPlayer ? t('bidding.announce', { name: turnPlayer.name }) : t('bidding.allPlaced')
-            }
-          />
+          <HandHeader hand={hand} title={t('bidding.title')} aside={<BidSumCard hand={hand} />} />
+          <LiveAnnouncer message={announcement} />
           <Typography
             variant="h5"
             component="p"
@@ -376,7 +419,11 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
 
           <Typography
             variant="body2"
-            sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+            sx={{
+              color: 'text.secondary',
+              fontVariantNumeric: 'tabular-nums',
+              textAlign: 'center',
+            }}
           >
             {t('bidding.sum', { sum, tricks: hand.cardsPerHand })}
           </Typography>

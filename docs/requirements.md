@@ -121,6 +121,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - The owner can set `playerTurn` to any player at any time, and can record a bid for any player.
 - The owner's screen shows the bid control for whoever has the turn, user or guest, in that player's row, so the owner can enter every bid one at a time in order. A user player who is not the owner sees the control only on their own turn.
 - Under `mustEqual`, the bids that can only take one value are filled in by the app in the same write as the bid that forces them: `0` for everyone left once the bids reach `r`, and `r − Σa` for the last player, who is never asked ([D13](./decisions.md#d13-answers-to-open-questions)).
+- The card at the top of the bidding screen shows the sum of the bids placed so far (`Σa`), for everyone following the match. It stays face down until the first bid.
 - The match can move to `PLAYING` only when every player has a bid and the bids follow the match's [bid sum rule](./rules.md#bid-sum-rule).
 
 ### Playing

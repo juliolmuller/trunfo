@@ -353,6 +353,8 @@ export const ptBR = {
   'bidding.noneAllowed':
     'Os palpites anteriores já passam do número de cartas. O dono do jogo precisa corrigir algum.',
   'bidding.sum': 'Soma dos palpites: {sum} de {tricks}',
+  'bidding.sumCaption': 'Total',
+  'bidding.sumHidden': 'Nenhum palpite ainda',
   'bidding.problem.missingBids': 'Faltam palpites.',
   'bidding.problem.sumMustEqual': 'A soma dos palpites tem que dar {tricks}.',
   'bidding.problem.sumMustNotEqual': 'A soma dos palpites não pode dar {tricks}.',
