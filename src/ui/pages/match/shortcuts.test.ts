@@ -77,6 +77,15 @@ describe('shortcutsFor', () => {
     expect(shown.map(({ does }) => does)).not.toContain('keyboard.does.addPlayer');
   });
 
+  it.each([MatchStatus.BIDDING, MatchStatus.PLAYING, MatchStatus.SCORING])(
+    'lists nothing about the players while the match is %s',
+    (status) => {
+      const keys = shortcutsFor(buildView(status, true)).flatMap((shortcut) => shortcut.keys);
+
+      expect(keys).not.toContain('J');
+    },
+  );
+
   it('lists only the general keys for who is just watching', () => {
     expect(texts(buildView(MatchStatus.BIDDING, false, { playerTurn: 'p1' }))).toEqual([
       'keyboard.does.share',

@@ -336,3 +336,13 @@ Ju asked for a message offering to install the app on the phone, only for signed
 - Safari on an iPhone doesn't let a page open the installation, so the message there explains the steps in the share menu. Safari also doesn't tell a page that the app is already installed, so someone who goes back to the site in Safari can see the steps again. Answering _Entendi_ keeps them away for 30 days. Other browsers on the iPhone get no offer, since their menus differ, and neither do the ones inside other apps, which can't install.
 - A no, in the message or in the browser's window, lasts 30 days on that device: long enough not to insist at every match, without giving up for good.
 - The notice of a new version comes first, since both use the same place on the screen. The short messages about what the person just did use it too, so both wait for them.
+
+## D31. Players are managed only while the match receives them
+
+**Date:** 2026-12-25 · **Status:** accepted · **Supersedes:** "in any phase until the match is closed" in [D23](#d23-the-owner-chooses-the-avatar-of-guests)
+
+Ju asked for no player management section in any status of a match in progress, since changing who plays is rare. So:
+
+- The list where the owner adds, renames, reorders and removes players, and sets avatars and starting scores, shows only while the match is `PLAYERS_JOINING`.
+- Between hands (`AWAITING`), _Gerenciar jogadores_ in the match menu, or `J`, takes the match back there. During a hand there is no way in: a wrong name or a newcomer waits for the hand to end.
+- This is about what the app offers. The security rules still accept adding a guest or fixing a name during a hand, which harms nothing: a hand lists only the players dealt into it.

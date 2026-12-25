@@ -32,7 +32,6 @@ import { HistoryPanel } from './HistoryPanel';
 import { MatchHeader } from './MatchHeader';
 import { PhasePanel } from './phases/PhasePanel';
 import { PlayerLinks } from './PlayerLink';
-import { PlayersSection } from './PlayersSection';
 import { ScoreboardPanel } from './ScoreboardPanel';
 import { TableOrderProvider } from './TableOrder';
 import { type MatchView } from './types';
@@ -142,18 +141,7 @@ export function MatchPage(): ReactNode {
     );
   }
 
-  // The joining page has its own list of players, and between hands the owner
-  // goes back to it from the menu.
-  const showsPlayers =
-    view.canManage
-    && view.match.status !== MatchStatus.PLAYERS_JOINING
-    && view.match.status !== MatchStatus.AWAITING;
-  const table = (
-    <Stack spacing={2}>
-      <PhasePanel view={view} />
-      {showsPlayers && <PlayersSection view={view} collapsible />}
-    </Stack>
-  );
+  const table = <PhasePanel view={view} />;
   const history = <HistoryPanel view={view} />;
   // A section with nothing in it is hidden, so the page stays simple: the
   // scoreboard shows from the first hand, the history from the first closed
