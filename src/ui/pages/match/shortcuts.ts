@@ -111,7 +111,7 @@ function lettersOf(view: MatchView, tableShown: boolean): Shortcut[] {
   }
 
   // Between hands J is a key of the owner's menu, so it works in any section.
-  // It then adds players on the joining page, and does nothing during a hand.
+  // It then adds players on the joining page, and does nothing in the phases of a hand.
   const { status } = view.match;
   const managesPlayers = status === MatchStatus.AWAITING;
   const addsPlayers =

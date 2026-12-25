@@ -339,7 +339,7 @@ Ju asked for a message offering to install the app on the phone, only for signed
 
 ## D31. Players are managed only while the match receives them
 
-**Date:** 2026-12-25 · **Status:** accepted · **Supersedes:** "in any phase until the match is closed" in [D23](#d23-the-owner-chooses-the-avatar-of-guests)
+**Date:** 2026-12-25 · **Status:** accepted · **Supersedes:** in what the app offers, "at any time while they are at the table and the match is not closed" in [D16](#d16-the-owner-sets-a-late-joiners-starting-score) and "in any phase until the match is closed" in [D23](#d23-the-owner-chooses-the-avatar-of-guests)
 
 Ju asked for no player management section in any status of a match in progress, since changing who plays is rare. So:
 
