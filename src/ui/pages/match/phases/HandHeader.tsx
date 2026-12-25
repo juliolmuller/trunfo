@@ -10,9 +10,18 @@ import { t, tp } from '../../../i18n/t';
 const MAX_FAN = 10;
 
 /**
- * "Partida 3 · 3 cartas", with the hand's cards dealt face down.
+ * "Partida 3 · 3 cartas", with the hand's cards dealt face down, or whatever
+ * the phase shows in their place.
  */
-export function HandHeader({ hand, title }: { hand: Hand; title: string }): ReactNode {
+export function HandHeader({
+  aside,
+  hand,
+  title,
+}: {
+  aside?: ReactNode;
+  hand: Hand;
+  title: string;
+}): ReactNode {
   const shown = Math.min(hand.cardsPerHand, MAX_FAN);
 
   return (
@@ -30,14 +39,16 @@ export function HandHeader({ hand, title }: { hand: Hand; title: string }): Reac
           {title}
         </Typography>
       </Stack>
-      <CardFan
-        key={hand.id}
-        cards={Array.from({ length: shown }, () => ({ faceDown: true }))}
-        cardWidth={30}
-        spread={Math.max(3, 14 - shown)}
-        dealt
-        sx={{ mx: 0, flexShrink: 0 }}
-      />
+      {aside ?? (
+        <CardFan
+          key={hand.id}
+          cards={Array.from({ length: shown }, () => ({ faceDown: true }))}
+          cardWidth={30}
+          spread={Math.max(3, 14 - shown)}
+          dealt
+          sx={{ mx: 0, flexShrink: 0 }}
+        />
+      )}
     </Stack>
   );
 }

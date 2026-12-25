@@ -38,4 +38,30 @@ describe('BiddingPanel', () => {
 
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
   });
+
+  describe('the card at the top', () => {
+    const renderBids = (bids: Array<null | number>): void => {
+      const current = buildHand({ bids, playerTurn: 'p3' });
+
+      renderWithTheme(<BiddingPanel view={{ ...view, currentHand: current }} hand={current} />);
+    };
+
+    it('shows the sum of the bids placed so far', () => {
+      renderBids([2, 3, null]);
+
+      expect(screen.getByRole('img', { name: 'Soma dos palpites: 5 de 3' })).toHaveTextContent('5');
+    });
+
+    it('shows zero when the only bids placed are zero', () => {
+      renderBids([0, null, null]);
+
+      expect(screen.getByRole('img', { name: 'Soma dos palpites: 0 de 3' })).toHaveTextContent('0');
+    });
+
+    it('stays face down without any bid', () => {
+      renderBids([null, null, null]);
+
+      expect(screen.getByRole('img', { name: 'Nenhum palpite ainda' })).not.toHaveTextContent('0');
+    });
+  });
 });
