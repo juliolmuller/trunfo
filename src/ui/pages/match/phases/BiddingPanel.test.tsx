@@ -25,6 +25,12 @@ describe('BiddingPanel', () => {
     user: null,
   };
 
+  const renderBids = (bids: Array<null | number>): void => {
+    const current = buildHand({ bids, playerTurn: 'p3' });
+
+    renderWithTheme(<BiddingPanel view={{ ...view, currentHand: current }} hand={current} />);
+  };
+
   it('opens the menu of a player below its button, aligned to the right edge', () => {
     renderWithTheme(<BiddingPanel view={view} hand={hand} />);
 
@@ -39,13 +45,23 @@ describe('BiddingPanel', () => {
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
   });
 
+  describe('what a screen reader hears', () => {
+    it('is only the turn, before the first bid', () => {
+      renderBids([null, null, null]);
+
+      expect(screen.getByText('Vez de Player 3 palpitar.')).toHaveAttribute('role', 'status');
+    });
+
+    it('is the turn and the sum of the bids, once there is one', () => {
+      renderBids([1, 0, null]);
+
+      expect(
+        screen.getByText('Vez de Player 3 palpitar. Soma dos palpites: 1 de 3'),
+      ).toHaveAttribute('role', 'status');
+    });
+  });
+
   describe('the card at the top', () => {
-    const renderBids = (bids: Array<null | number>): void => {
-      const current = buildHand({ bids, playerTurn: 'p3' });
-
-      renderWithTheme(<BiddingPanel view={{ ...view, currentHand: current }} hand={current} />);
-    };
-
     it('shows the sum of the bids placed so far', () => {
       renderBids([2, 3, null]);
 

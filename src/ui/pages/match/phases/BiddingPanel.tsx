@@ -313,11 +313,18 @@ function BidRow({
 }
 
 /**
+ * Whether anyone has placed a bid in the hand.
+ */
+function hasAnyBid(hand: Hand): boolean {
+  return hand.players.some((playerId) => hasBid(hand, playerId));
+}
+
+/**
  * The sum of the bids, on the card at the top of the panel. It turns over with
  * the first bid, so an empty table never reads as a total of zero.
  */
 function BidSumCard({ hand }: { hand: Hand }): ReactNode {
-  const started = hand.players.some((playerId) => hasBid(hand, playerId));
+  const started = hasAnyBid(hand);
   const sum = bidSum(hand);
 
   return (
@@ -370,16 +377,19 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
         : t('bidding.turnOf', { name: turnPlayer.name });
   }
 
+  // The sum goes with the turn, so a screen reader also hears a correction, which
+  // changes the sum and not the turn.
+  const announcement = [
+    turnPlayer ? t('bidding.announce', { name: turnPlayer.name }) : t('bidding.allPlaced'),
+    ...(hasAnyBid(hand) ? [t('bidding.sum', { sum, tricks: hand.cardsPerHand })] : []),
+  ].join(' ');
+
   return (
     <Card ref={cardRef}>
       <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack spacing={2}>
           <HandHeader hand={hand} title={t('bidding.title')} aside={<BidSumCard hand={hand} />} />
-          <LiveAnnouncer
-            message={
-              turnPlayer ? t('bidding.announce', { name: turnPlayer.name }) : t('bidding.allPlaced')
-            }
-          />
+          <LiveAnnouncer message={announcement} />
           <Typography
             variant="h5"
             component="p"
