@@ -77,6 +77,17 @@ describe('shortcutsFor', () => {
     expect(shown.map(({ does }) => does)).not.toContain('keyboard.does.addPlayer');
   });
 
+  it('lists managing the players between hands at a full table too', () => {
+    const awaiting = buildView(MatchStatus.AWAITING, true);
+    const players = Array.from({ length: MAX_PLAYERS }, (_, seat) =>
+      buildPlayer({ id: `p${seat}`, seat }),
+    );
+
+    expect(texts({ ...awaiting, match: { ...awaiting.match, players } })).toContain(
+      'players.manage',
+    );
+  });
+
   it.each([MatchStatus.BIDDING, MatchStatus.PLAYING, MatchStatus.SCORING])(
     'lists nothing about the players while the match is %s',
     (status) => {

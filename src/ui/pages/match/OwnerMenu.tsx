@@ -34,7 +34,6 @@ import {
   updateMatchDetails,
 } from '~/data/matches';
 import { ownershipCandidates } from '~/domain/ownership';
-import { hasRoomForPlayer } from '~/domain/players';
 import { areSettingsLocked, MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
 
@@ -306,8 +305,6 @@ export function OwnerMenu({
   const reopening = useAction();
   const betweenHands = view.match.status === MatchStatus.AWAITING;
   const closed = view.match.status === MatchStatus.CLOSED;
-  // J is for adding a player, so a full table has no use for it.
-  const managesByKey = betweenHands && hasRoomForPlayer(view.match);
   // The state the owner saw on asking to close, which closing is bound to.
   const [closingSeen, setClosingSeen] = useState(() => seenState(view));
 
@@ -340,7 +337,7 @@ export function OwnerMenu({
       : {
           C: () => open('settings'),
           E: () => open('close'),
-          J: managesByKey && !reopening.pending ? managePlayers : undefined,
+          J: betweenHands && !reopening.pending ? managePlayers : undefined,
           S: () => open('status'),
         },
   );
@@ -380,7 +377,7 @@ export function OwnerMenu({
               <GroupOutlined fontSize="small" />
             </ListItemIcon>
             {t('players.manage')}
-            {managesByKey && <MenuKey>J</MenuKey>}
+            <MenuKey>J</MenuKey>
           </MenuItem>
         )}
         {!closed && (

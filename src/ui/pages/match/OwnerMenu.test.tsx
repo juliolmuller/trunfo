@@ -138,7 +138,7 @@ describe('OwnerMenu', () => {
       expect(setStatus).toHaveBeenCalledOnce();
     });
 
-    it('ignores J with a full table, which the menu still opens', async () => {
+    it('goes to the players with J at a full table too', async () => {
       const players = Array.from({ length: MAX_PLAYERS }, (_, seat) =>
         buildPlayer({ id: `p${seat}`, seat }),
       );
@@ -146,11 +146,7 @@ describe('OwnerMenu', () => {
       show({ ...awaiting, match: { ...awaiting.match, players } });
       await userEvent.keyboard('j');
 
-      expect(setStatus).not.toHaveBeenCalled();
-
-      await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
-
-      expect(screen.getByRole('menuitem', { name: 'Gerenciar jogadores' })).toBeInTheDocument();
+      expect(setStatus).toHaveBeenCalledOnce();
     });
 
     it.each([

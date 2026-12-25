@@ -114,14 +114,15 @@ function lettersOf(view: MatchView, tableShown: boolean): Shortcut[] {
   // It then adds players on the joining page, and does nothing during a hand.
   const { status } = view.match;
   const managesPlayers = status === MatchStatus.AWAITING;
-  const addsPlayers = status === MatchStatus.PLAYERS_JOINING && tableShown;
+  const addsPlayers =
+    status === MatchStatus.PLAYERS_JOINING && tableShown && hasRoomForPlayer(view.match);
   const players: Shortcut = {
     does: managesPlayers ? 'players.manage' : 'keyboard.does.addPlayer',
     keys: ['J'],
   };
 
   return [
-    ...((managesPlayers || addsPlayers) && hasRoomForPlayer(view.match) ? [players] : []),
+    ...(managesPlayers || addsPlayers ? [players] : []),
     { does: 'owner.editSettings', keys: ['C'] },
     { does: 'owner.changeStatus', keys: ['S'] },
     share,

@@ -344,5 +344,5 @@ Ju asked for a message offering to install the app on the phone, only for signed
 Ju asked for no player management section in any status of a match in progress, since changing who plays is rare. So:
 
 - The list where the owner adds, renames, reorders and removes players, and sets avatars and starting scores, shows only while the match is `PLAYERS_JOINING`.
-- Between hands (`AWAITING`), _Gerenciar jogadores_ in the match menu, or `J`, takes the match back there. During a hand there is no way in: a wrong name or a newcomer waits for the hand to end.
+- Between hands (`AWAITING`), _Gerenciar jogadores_ in the match menu, or `J`, takes the match back there, at a full table too. In `BIDDING`, `PLAYING` and `SCORING` neither does it, so a wrong name or a newcomer usually waits for the hand to end. If it can't wait, the owner can still set the match to `PLAYERS_JOINING` by hand, as any status.
 - This is about what the app offers. The security rules still accept adding a guest or fixing a name during a hand, which harms nothing: a hand lists only the players dealt into it.
