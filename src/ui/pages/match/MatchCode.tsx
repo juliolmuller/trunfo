@@ -29,15 +29,27 @@ export function MatchCode({ code }: { code: string }): ReactNode {
   };
 
   return (
-    <Box>
+    <Box sx={{ textAlign: { xs: 'center', sm: 'start' } }}>
       <Typography id={labelId} variant="body2" sx={{ opacity: 0.85 }}>
         {t('match.code')}
       </Typography>
-      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+      <Stack
+        direction="row"
+        spacing={0.5}
+        sx={{ alignItems: 'center', justifyContent: { xs: 'center', sm: 'flex-start' } }}
+      >
         <Typography
           role="group"
           aria-labelledby={labelId}
-          sx={{ fontSize: '1.75rem', fontWeight: 700, letterSpacing: '0.15em', lineHeight: 1.2 }}
+          sx={{
+            fontSize: '1.75rem',
+            fontWeight: 700,
+            letterSpacing: '0.15em',
+            lineHeight: 1.2,
+            // As wide as what follows the last character (its letter spacing, the gap
+            // and the button), so the code itself is centered on a phone.
+            pl: { xs: 'calc(0.15em + 52px)', sm: 0 },
+          }}
         >
           {code}
         </Typography>
