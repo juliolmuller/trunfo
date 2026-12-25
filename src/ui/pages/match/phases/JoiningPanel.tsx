@@ -22,6 +22,7 @@ import { t, tp } from '../../../i18n/t';
 import { EnterButton } from '../../../keyboard/EnterButton';
 import { useSignIn } from '../../../layout/AccountMenu';
 import { MatchCode } from '../MatchCode';
+import { MatchQrCode } from '../MatchQrCode';
 import { PlayersSection } from '../PlayersSection';
 import { type MatchView } from '../types';
 
@@ -69,7 +70,14 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
           <Stack
             direction={{ xs: 'column', sm: 'row' }}
             spacing={2}
-            sx={{ alignItems: { sm: 'center' } }}
+            useFlexGap
+            sx={{
+              // The QR code makes the owner's card tall: the avatars stay by the title.
+              alignItems: { sm: view.isOwner ? 'flex-start' : 'center' },
+              // The card is narrow where the columns begin. Beside many avatars the QR
+              // code would be cut there, so it goes below them.
+              flexWrap: { sm: 'wrap' },
+            }}
           >
             {players.length === 0 ? (
               <CardFan
@@ -95,7 +103,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
                   },
                 }}
                 sx={{
-                  'alignSelf': 'center',
+                  'alignSelf': { xs: 'center', sm: 'auto' },
                   'flexShrink': 0,
                   '& .MuiAvatar-root': { borderColor: 'felt.main' },
                 }}
@@ -110,6 +118,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
                 {t('status.players joining')}
               </Typography>
               {match.code && <MatchCode code={match.code} />}
+              {view.isOwner && <MatchQrCode matchId={match.id} />}
               {view.me?.active && (
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                   <CheckCircleOutline fontSize="small" />

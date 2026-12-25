@@ -42,6 +42,23 @@ test('the owner creates a match with its settings and adds guest players', async
   );
 });
 
+test('the QR code of a match shows whole beside many players, where its card is narrowest', async ({
+  page,
+}) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Mesa cheia');
+
+  for (const name of ['Bia', 'Caio', 'Davi', 'Edu', 'Fê']) {
+    await addGuest(page, name);
+  }
+
+  // The width at which the welcome card and the players become two columns.
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await expect(page.getByRole('img', { name: 'QR Code com o link do jogo' })).toBeInViewport({
+    ratio: 1,
+  });
+});
+
 test('the owner drags a player to another seat @desktop', async ({ page }) => {
   await signIn(page, 'Ana');
   await createMatch(page, 'Ceia de Natal');
