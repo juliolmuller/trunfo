@@ -124,8 +124,7 @@ describe('running a hand from the keyboard', () => {
 
     it('gives the keys only to an open dialog', async () => {
       show(MatchStatus.BIDDING, bidding([], 'p1'));
-      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 3' }));
-      await user.click(screen.getByRole('menuitem', { name: 'Registrar palpite' }));
+      await user.click(screen.getByRole('button', { name: 'Registrar palpite: Player 3' }));
       await user.keyboard('4{Enter}');
 
       expect(placeBid).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p3', 4);
@@ -343,8 +342,7 @@ describe('running a hand from the keyboard', () => {
     it('waits for a correction still being saved after its dialog closes', async () => {
       vi.mocked(reportTricks).mockReturnValueOnce(new Promise(() => undefined));
       show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [2] }));
-      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
-      await user.click(screen.getByRole('menuitem', { name: 'Registrar resultado' }));
+      await user.click(screen.getByRole('button', { name: 'Registrar resultado: Player 1' }));
       await user.keyboard('1{Enter}{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
@@ -414,8 +412,7 @@ describe('running a hand from the keyboard', () => {
       await user.keyboard('4{Enter}');
       view.rerender(screenOf(MatchStatus.BIDDING, bidding([3, 4], 'p3')));
       vi.mocked(placeBid).mockRejectedValueOnce(new Error('offline'));
-      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
-      await user.click(screen.getByRole('menuitem', { name: 'Registrar palpite' }));
+      await user.click(screen.getByRole('button', { name: 'Registrar palpite: Player 1' }));
       await user.keyboard('5{Enter}');
       await user.click(screen.getByRole('button', { name: 'Cancelar' }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -483,10 +480,6 @@ describe('running a hand from the keyboard', () => {
     it('holds a correction while the result is being cleared, and the reverse', async () => {
       show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [2] }));
 
-      const pick = async (name: string): Promise<void> => {
-        await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
-        await user.click(screen.getByRole('menuitem', { name }));
-      };
       let cleared = (): void => undefined;
 
       vi.mocked(reportTricks).mockReturnValueOnce(
@@ -494,8 +487,9 @@ describe('running a hand from the keyboard', () => {
           cleared = resolve;
         }),
       );
-      await pick('Liberar para informar de novo');
-      await pick('Registrar resultado');
+      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
+      await user.click(screen.getByRole('menuitem', { name: 'Liberar para informar de novo' }));
+      await user.click(screen.getByRole('button', { name: 'Registrar resultado: Player 1' }));
       await user.keyboard('1{Enter}');
 
       expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p1', null);

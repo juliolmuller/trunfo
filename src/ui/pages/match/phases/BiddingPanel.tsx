@@ -1,4 +1,5 @@
 import MoreVert from '@mui/icons-material/MoreVert';
+import RecordVoiceOverOutlined from '@mui/icons-material/RecordVoiceOverOutlined';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
@@ -7,6 +8,7 @@ import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -40,6 +42,7 @@ import { HandHeader } from './HandHeader';
 import { type OnRecord, useLastRecord } from './lastRecord';
 import { NumberEntry } from './NumberEntry';
 import { OwnerHandMenu } from './OwnerHandMenu';
+import { PressableRow } from './PressableRow';
 import { type RecordAction, RecordDialog } from './RecordDialog';
 
 const glow = keyframes`
@@ -230,10 +233,43 @@ function BidRow({
         transition: 'background-color 300ms ease',
       }}
     >
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <LinkedPlayerBadge player={player} isMe={player.id === view.me?.id} />
-        </Box>
+      <PressableRow
+        label={`${t('bidding.record')}: ${player.name}`}
+        onPress={view.canManage ? () => dialogs.open('record') : undefined}
+        badge={<LinkedPlayerBadge player={player} isMe={player.id === view.me?.id} />}
+        actions={
+          view.canManage && (
+            <>
+              <IconButton
+                size="small"
+                aria-label={`${t('common.more')}: ${player.name}`}
+                onClick={(event) => setAnchor(event.currentTarget)}
+              >
+                <MoreVert fontSize="small" />
+              </IconButton>
+              <Menu
+                anchorEl={anchor}
+                open={!!anchor}
+                onClose={() => setAnchor(null)}
+                {...BELOW_END_OF_ROW}
+              >
+                <MenuItem
+                  disabled={onTurn || recordAction.pending}
+                  onClick={() => {
+                    setAnchor(null);
+                    recordAction.run(() => givePlayerTurn(view.match.id, hand.id, player.id));
+                  }}
+                >
+                  <ListItemIcon>
+                    <RecordVoiceOverOutlined fontSize="small" />
+                  </ListItemIcon>
+                  {t('bidding.giveTurn')}
+                </MenuItem>
+              </Menu>
+            </>
+          )
+        }
+      >
         <Stack direction="row" spacing={0.5} sx={{ flexShrink: 0 }}>
           {hand.leadPlayer === player.id && (
             <Chip size="small" variant="outlined" label={t('bidding.leadBadge')} />
@@ -252,52 +288,17 @@ function BidRow({
               : t('bidding.bidOf', { name: player.name, bid })
           }
         />
-        {view.canManage && (
-          <>
-            <IconButton
-              size="small"
-              aria-label={`${t('common.more')}: ${player.name}`}
-              onClick={(event) => setAnchor(event.currentTarget)}
-            >
-              <MoreVert fontSize="small" />
-            </IconButton>
-            <Menu
-              anchorEl={anchor}
-              open={!!anchor}
-              onClose={() => setAnchor(null)}
-              {...BELOW_END_OF_ROW}
-            >
-              <MenuItem
-                onClick={() => {
-                  setAnchor(null);
-                  dialogs.open('record');
-                }}
-              >
-                {t('bidding.record')}
-              </MenuItem>
-              <MenuItem
-                disabled={onTurn || recordAction.pending}
-                onClick={() => {
-                  setAnchor(null);
-                  recordAction.run(() => givePlayerTurn(view.match.id, hand.id, player.id));
-                }}
-              >
-                {t('bidding.giveTurn')}
-              </MenuItem>
-            </Menu>
-            {dialogs.dialog === 'record' && (
-              <BidDialog
-                action={recordAction}
-                view={view}
-                hand={hand}
-                player={player}
-                onClose={dialogs.close}
-                onRecord={onRecord}
-              />
-            )}
-          </>
-        )}
-      </Stack>
+      </PressableRow>
+      {view.canManage && dialogs.dialog === 'record' && (
+        <BidDialog
+          action={recordAction}
+          view={view}
+          hand={hand}
+          player={player}
+          onClose={dialogs.close}
+          onRecord={onRecord}
+        />
+      )}
       {collecting && (
         <BidEntry
           key={`${hand.id}-${player.id}`}

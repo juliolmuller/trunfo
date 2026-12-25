@@ -121,7 +121,7 @@ export async function pick(page: Page, group: string, value: number): Promise<vo
 }
 
 /**
- * The owner records a value for a player through the row's menu.
+ * The owner records a value for a player by pressing their row.
  */
 export async function recordFor(
   page: Page,
@@ -132,9 +132,8 @@ export async function recordFor(
 ): Promise<void> {
   await page
     .getByRole('list', { name: list })
-    .getByRole('button', { name: `Mais opções: ${player}` })
+    .getByRole('button', { name: `${action}: ${player}` })
     .click();
-  await page.getByRole('menuitem', { name: action }).click();
 
   const dialog = page.getByRole('dialog');
 

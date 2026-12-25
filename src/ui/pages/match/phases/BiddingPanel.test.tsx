@@ -1,9 +1,12 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { act, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
+import { theme } from '~/ui/theme/theme';
 
 import { type MatchView } from '../types';
 import { BiddingPanel } from './BiddingPanel';
@@ -43,6 +46,52 @@ describe('BiddingPanel', () => {
     fireEvent.click(button);
 
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
+  });
+
+  describe('the row of a player', () => {
+    it('opens the entry of their bid when pressed', async () => {
+      renderWithTheme(<BiddingPanel view={view} hand={hand} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar palpite: Player 2' }));
+
+      expect(screen.getByRole('dialog', { name: 'Palpite de Player 2' })).toBeInTheDocument();
+    });
+
+    it('opens it with Enter too', async () => {
+      renderWithTheme(<BiddingPanel view={view} hand={hand} />);
+      act(() => screen.getByRole('button', { name: 'Registrar palpite: Player 2' }).focus());
+      await userEvent.keyboard('{Enter}');
+
+      expect(screen.getByRole('dialog', { name: 'Palpite de Player 2' })).toBeInTheDocument();
+    });
+
+    it('closes the entry when the person no longer manages the match', async () => {
+      const { rerender } = renderWithTheme(<BiddingPanel view={view} hand={hand} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar palpite: Player 2' }));
+      rerender(
+        <ThemeProvider theme={theme}>
+          <BiddingPanel view={{ ...view, canManage: false }} hand={hand} />
+        </ThemeProvider>,
+      );
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('can only be pressed by who manages the match', () => {
+      renderWithTheme(<BiddingPanel view={{ ...view, canManage: false }} hand={hand} />);
+
+      expect(screen.queryByRole('button', { name: /^Registrar palpite/ })).not.toBeInTheDocument();
+    });
+
+    it('keeps only the other action in the menu, with an icon', () => {
+      renderWithTheme(<BiddingPanel view={view} hand={hand} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Mais opções: Player 2' }));
+
+      const item = screen.getByRole('menuitem');
+
+      expect(item).toHaveTextContent('Dar a vez');
+      expect(item.querySelector('svg')).toBeInTheDocument();
+    });
   });
 
   describe('what a screen reader hears', () => {
