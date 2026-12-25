@@ -89,11 +89,11 @@ describe('scoreboard with equal total scores', () => {
   const both = ['p1', 'p2'];
 
   it('puts the player with more hands played ahead, over every other criterion', () => {
-    // Both total 0. The late joiner has the higher sums of bids and tricks won.
-    const late = buildPlayer({ id: 'late', seat: 1, startingScore: -30 });
+    // Both total −20. The late joiner is ahead in the other three criteria.
+    const late = buildPlayer({ id: 'late', seat: 1, startingScore: -50 });
     const hands = [
-      buildHand({ index: 0, closedAt, players: ['p2'], bids: [0], tricksWon: [0] }),
-      buildHand({ index: 1, closedAt, players: ['late', 'p2'], bids: [3, 0], tricksWon: [3, 0] }),
+      buildHand({ index: 0, closedAt, players: ['p2'], bids: [0], tricksWon: [1] }),
+      buildHand({ index: 1, closedAt, players: ['late', 'p2'], bids: [3, 0], tricksWon: [3, 1] }),
     ];
 
     expect(ranks(hands, [late, buildPlayer({ seat: 2 })])).toEqual([
