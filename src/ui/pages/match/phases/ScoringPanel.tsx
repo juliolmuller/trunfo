@@ -260,7 +260,7 @@ function ResultRow({
           </Box>
         </Stack>
       </PressableRow>
-      {dialogs.dialog === 'record' && (
+      {view.canManage && dialogs.dialog === 'record' && (
         <ResultDialog
           action={recordAction}
           view={view}

@@ -289,7 +289,7 @@ function BidRow({
           }
         />
       </PressableRow>
-      {dialogs.dialog === 'record' && (
+      {view.canManage && dialogs.dialog === 'record' && (
         <BidDialog
           action={recordAction}
           view={view}

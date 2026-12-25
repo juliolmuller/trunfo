@@ -1,9 +1,12 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { act, fireEvent, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
+import { theme } from '~/ui/theme/theme';
 
 import { type MatchView } from '../types';
 import { ScoringPanel } from './ScoringPanel';
@@ -40,13 +43,36 @@ describe('ScoringPanel', () => {
   });
 
   describe('the row of a player', () => {
-    it('opens the entry of their result when pressed', () => {
+    it('opens the entry of their result when pressed', async () => {
       renderWithTheme(<ScoringPanel view={view} hand={hand} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Registrar resultado: Player 2' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar resultado: Player 2' }));
 
       expect(
         screen.getByRole('dialog', { name: 'Rodadas feitas por Player 2' }),
       ).toBeInTheDocument();
+    });
+
+    it('opens it with Enter too', async () => {
+      renderWithTheme(<ScoringPanel view={view} hand={hand} />);
+      act(() => screen.getByRole('button', { name: 'Registrar resultado: Player 2' }).focus());
+      await userEvent.keyboard('{Enter}');
+
+      expect(
+        screen.getByRole('dialog', { name: 'Rodadas feitas por Player 2' }),
+      ).toBeInTheDocument();
+    });
+
+    it('closes the entry when the person no longer manages the match', async () => {
+      const { rerender } = renderWithTheme(<ScoringPanel view={view} hand={hand} />);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Registrar resultado: Player 2' }));
+      rerender(
+        <ThemeProvider theme={theme}>
+          <ScoringPanel view={{ ...view, canManage: false }} hand={hand} />
+        </ThemeProvider>,
+      );
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('counts holding Enter as one press', () => {

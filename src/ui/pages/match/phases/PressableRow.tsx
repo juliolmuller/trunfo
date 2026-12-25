@@ -34,8 +34,8 @@ export function PressableRow({
         sx={{
           flex: 1,
           minWidth: 0,
-          // The link stays above the button, only as wide as the name, so the
-          // space after it belongs to the line.
+          // The link, with the avatar and the name, stays above the button. It is
+          // only as wide as they are, so the space after it belongs to the line.
           ...(onPress && {
             '& > a': { alignSelf: 'flex-start', maxWidth: '100%', position: 'relative', zIndex: 2 },
           }),
