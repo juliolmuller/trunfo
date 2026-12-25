@@ -292,14 +292,16 @@ describe('MatchPage', () => {
       expect(screen.queryByText('Gerenciar jogadores')).not.toBeInTheDocument();
     });
 
-    it('folds the players below the table while a hand is on', () => {
-      showAs(MatchStatus.BIDDING);
+    it.each([MatchStatus.BIDDING, MatchStatus.PLAYING, MatchStatus.SCORING])(
+      'keeps the players out of the page while the match is %s',
+      (status) => {
+        showAs(status);
 
-      expect(screen.getByRole('button', { name: /Gerenciar jogadores/ })).toHaveAttribute(
-        'aria-expanded',
-        'false',
-      );
-    });
+        expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+        expect(screen.queryByText(/Gerenciar jogadores/)).not.toBeInTheDocument();
+        expect(screen.queryByRole('textbox', { name: 'Nome do jogador' })).not.toBeInTheDocument();
+      },
+    );
   });
 
   describe('once a hand has been closed', () => {

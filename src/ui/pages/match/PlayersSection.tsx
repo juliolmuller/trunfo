@@ -1,15 +1,11 @@
 import ArrowDownward from '@mui/icons-material/ArrowDownward';
 import ArrowUpward from '@mui/icons-material/ArrowUpward';
 import EditOutlined from '@mui/icons-material/EditOutlined';
-import ExpandMore from '@mui/icons-material/ExpandMore';
 import FaceOutlined from '@mui/icons-material/FaceOutlined';
 import MoreHoriz from '@mui/icons-material/MoreHoriz';
 import PersonAddAlt1Outlined from '@mui/icons-material/PersonAddAlt1Outlined';
 import PersonRemoveAlt1Outlined from '@mui/icons-material/PersonRemoveAlt1Outlined';
 import ScoreboardOutlined from '@mui/icons-material/ScoreboardOutlined';
-import Accordion from '@mui/material/Accordion';
-import AccordionDetails from '@mui/material/AccordionDetails';
-import AccordionSummary from '@mui/material/AccordionSummary';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -30,7 +26,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import { type FormEvent, type ReactNode, type Ref, useLayoutEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, type Ref, useRef, useState } from 'react';
 
 import {
   addGuest,
@@ -509,89 +505,21 @@ function PlayersList({ view }: { view: MatchView }): ReactNode {
 
 /**
  * The players at the table. Everyone sees the list; the owner also reorders,
- * renames, removes and adds players. While a hand is on, it is folded.
+ * renames, removes and adds players. Shown only while the match receives
+ * players
+ * (docs/decisions.md#d31-players-are-managed-only-while-the-match-receives-them).
  */
-export function PlayersSection({
-  view,
-  collapsible = false,
-}: {
-  collapsible?: boolean;
-  view: MatchView;
-}): ReactNode {
+export function PlayersSection({ view }: { view: MatchView }): ReactNode {
   const count = activePlayers(view.match.players).length;
   const sectionRef = useRef<HTMLDivElement>(null);
   const guestNameRef = useRef<HTMLInputElement>(null);
-  const [expanded, setExpanded] = useState(false);
-  const focusOnUnfoldRef = useRef(false);
-
-  // The field can take the focus as soon as the section starts to unfold, so
-  // the name can be typed right away. The page scrolls to it once unfolded.
-  useLayoutEffect(() => {
-    if (expanded && focusOnUnfoldRef.current) {
-      focusOnUnfoldRef.current = false;
-      guestNameRef.current?.focus({ preventScroll: true });
-    }
-  }, [expanded]);
-
-  const addPlayer = (): void => {
-    if (collapsible && !expanded) {
-      focusOnUnfoldRef.current = true;
-      setExpanded(true);
-    } else {
-      guestNameRef.current?.focus();
-    }
-  };
 
   useLetterKeys(sectionRef, {
-    J: view.canManage && hasRoomForPlayer(view.match) ? addPlayer : undefined,
+    J:
+      view.canManage && hasRoomForPlayer(view.match)
+        ? () => guestNameRef.current?.focus()
+        : undefined,
   });
-
-  const content = (
-    <Stack spacing={2}>
-      {view.canManage && (
-        <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-          {t('players.tableOrderHint')}
-        </Typography>
-      )}
-      <PlayersList view={view} />
-      {view.canManage && <AddGuestForm view={view} inputRef={guestNameRef} />}
-    </Stack>
-  );
-
-  if (collapsible) {
-    return (
-      // The card draws the border and the corners. An accordion styles its own
-      // corners by its position among siblings, which leaves them uneven.
-      <Card ref={sectionRef}>
-        <Accordion
-          disableGutters
-          square
-          expanded={expanded}
-          onChange={(_, open) => setExpanded(open)}
-          slotProps={{
-            transition: {
-              onEntered: () => {
-                if (document.activeElement === guestNameRef.current) {
-                  guestNameRef.current?.scrollIntoView({ block: 'center' });
-                }
-              },
-            },
-          }}
-          sx={{ '&::before': { display: 'none' } }}
-        >
-          <AccordionSummary expandIcon={<ExpandMore />} sx={{ py: 0.5 }}>
-            <Typography variant="h5" component="h2">
-              {t('players.manage')}{' '}
-              <Typography component="span" sx={{ color: 'text.secondary' }}>
-                ({t('players.count', { count, max: MAX_PLAYERS })})
-              </Typography>
-            </Typography>
-          </AccordionSummary>
-          <AccordionDetails>{content}</AccordionDetails>
-        </Accordion>
-      </Card>
-    );
-  }
 
   return (
     <Card ref={sectionRef}>
@@ -611,7 +539,15 @@ export function PlayersSection({
             {t('players.count', { count, max: MAX_PLAYERS })}
           </Typography>
         </Stack>
-        {content}
+        <Stack spacing={2}>
+          {view.canManage && (
+            <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+              {t('players.tableOrderHint')}
+            </Typography>
+          )}
+          <PlayersList view={view} />
+          {view.canManage && <AddGuestForm view={view} inputRef={guestNameRef} />}
+        </Stack>
       </CardContent>
     </Card>
   );

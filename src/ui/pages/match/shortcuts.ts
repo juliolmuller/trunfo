@@ -111,14 +111,18 @@ function lettersOf(view: MatchView, tableShown: boolean): Shortcut[] {
   }
 
   // Between hands J is a key of the owner's menu, so it works in any section.
-  const managesPlayers = view.match.status === MatchStatus.AWAITING;
+  // It then adds players on the joining page, and does nothing in the phases of a hand.
+  const { status } = view.match;
+  const managesPlayers = status === MatchStatus.AWAITING;
+  const addsPlayers =
+    status === MatchStatus.PLAYERS_JOINING && tableShown && hasRoomForPlayer(view.match);
   const players: Shortcut = {
     does: managesPlayers ? 'players.manage' : 'keyboard.does.addPlayer',
     keys: ['J'],
   };
 
   return [
-    ...((managesPlayers || tableShown) && hasRoomForPlayer(view.match) ? [players] : []),
+    ...(managesPlayers || addsPlayers ? [players] : []),
     { does: 'owner.editSettings', keys: ['C'] },
     { does: 'owner.changeStatus', keys: ['S'] },
     share,

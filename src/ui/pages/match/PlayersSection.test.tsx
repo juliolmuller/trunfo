@@ -300,15 +300,14 @@ describe('PlayersSection', () => {
 
   describe('adding a player with J', () => {
     const show = (): void => {
-      Element.prototype.scrollIntoView = vi.fn();
       renderWithTheme(
         <KeyboardProvider>
-          <PlayersSection view={view} collapsible />
+          <PlayersSection view={view} />
         </KeyboardProvider>,
       );
     };
 
-    it('unfolds the section and goes to the name, without typing the letter', async () => {
+    it('goes to the name, without typing the letter', async () => {
       show();
       await userEvent.keyboard('j');
 
