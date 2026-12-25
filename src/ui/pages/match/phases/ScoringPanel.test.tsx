@@ -1,5 +1,5 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -27,20 +27,6 @@ describe('ScoringPanel', () => {
     rows: [],
     user: null,
   };
-
-  it('opens the menu of a player below its button, aligned to the right edge', () => {
-    renderWithTheme(<ScoringPanel view={view} hand={hand} />);
-
-    const button = screen.getByRole('button', { name: 'Mais opções: Player 2' });
-
-    // jsdom has no layout: the button gets a place, and the menu a size.
-    vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(200);
-    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
-    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 100, 40, 40));
-    fireEvent.click(button);
-
-    expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
-  });
 
   describe('the row of a player', () => {
     it('opens the entry of their result when pressed', async () => {
@@ -83,14 +69,12 @@ describe('ScoringPanel', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('keeps only the other action in the menu, with an icon', () => {
+    it('has no menu', () => {
       renderWithTheme(<ScoringPanel view={view} hand={hand} />);
-      fireEvent.click(screen.getByRole('button', { name: 'Mais opções: Player 2' }));
 
-      const item = screen.getByRole('menuitem');
-
-      expect(item).toHaveTextContent('Liberar para informar de novo');
-      expect(item.querySelector('svg')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /^Mais opções: Player/ }),
+      ).not.toBeInTheDocument();
     });
   });
 });

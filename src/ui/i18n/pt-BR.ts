@@ -389,7 +389,6 @@ export const ptBR = {
   'scoring.close': 'Encerrar a partida',
   'scoring.closeError': 'Não deu para encerrar a partida. Confira os resultados e tente de novo.',
   'scoring.record': 'Registrar resultado',
-  'scoring.clear': 'Liberar para informar de novo',
   'scoring.pending': 'Aguardando',
   'scoring.result': '{name}: palpitou {bid}, fez {tricks}',
   'scoring.hit': 'Acertou!',

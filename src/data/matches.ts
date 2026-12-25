@@ -1410,22 +1410,18 @@ export async function startScoring(matchId: string, handId: string): Promise<voi
 }
 
 /**
- * Records a player's tricks won in the current hand, or clears them with
- * `null`.
+ * Records a player's tricks won in the current hand.
  */
 export async function reportTricks(
   matchId: string,
   handId: string,
   playerId: string,
-  tricksWon: null | number,
+  tricksWon: number,
 ): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const { hand } = await currentHandIn(transaction, matchId, handId);
 
-    if (
-      !hand.players.includes(playerId)
-      || (tricksWon !== null && !isValidTricks(hand, tricksWon))
-    ) {
+    if (!hand.players.includes(playerId) || !isValidTricks(hand, tricksWon)) {
       throw new InvalidRecordError();
     }
 

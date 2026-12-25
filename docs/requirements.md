@@ -143,9 +143,8 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 
 - A bid or a tricks-won value is `null` until it is submitted.
 - Once a player submits a value, they cannot change it themselves.
-- To fix it, the owner either records the correct value on the player's behalf, by pressing the player's row, or gives the player another chance, from the row's menu:
-  - in bidding, by setting `playerTurn` back to that player, which unlocks their bid so they can submit it again;
-  - in scoring, by clearing the player's value back to `null`.
+- To fix it, the owner records the correct value on the player's behalf, by pressing the player's row.
+- In bidding, the owner can instead give the player another chance, from the row's menu, by setting `playerTurn` back to them, which unlocks their bid so they can submit it again. In scoring there is no such action ([D32](./decisions.md#d32-only-the-owner-corrects-a-result)).
 
 ### Keyboard
 

@@ -310,14 +310,13 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
   await expect(page.getByText(/somam 3, mas a partida teve 2/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Encerrar a partida' })).toBeDisabled();
 
-  // Bruno's result is wrong: the owner gives him another chance.
-  await page
-    .getByRole('list', { name: 'Resultados' })
-    .getByRole('button', { name: 'Mais opções: Bruno' })
-    .click();
-  await page.getByRole('menuitem', { name: 'Liberar para informar de novo' }).click();
-  await pick(bruno, 'Quantas rodadas você fez?', 0);
-  await bruno.getByRole('button', { name: 'Confirmar resultado' }).click();
+  // Ana hit her bid. The score of each result shows only where there is room.
+  await expect(
+    page.getByRole('list', { name: 'Resultados' }).getByText('+10', { exact: true }),
+  ).toBeVisible({ visible: page.viewportSize()!.width >= 900 });
+
+  // Bruno's result is wrong: the owner corrects it.
+  await recordFor(page, 'Resultados', 'Bruno', 'Registrar resultado', 0);
 
   await page.getByRole('button', { name: 'Encerrar a partida' }).click();
 

@@ -1,15 +1,9 @@
-import LockOpenOutlined from '@mui/icons-material/LockOpenOutlined';
-import MoreVert from '@mui/icons-material/MoreVert';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
-import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
-import ListItemIcon from '@mui/material/ListItemIcon';
-import Menu from '@mui/material/Menu';
-import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -28,7 +22,6 @@ import { entryScore, isBidHit } from '~/domain/scoring';
 import { type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
-import { BELOW_END_OF_ROW } from '../../../components/menuPosition';
 import { ScoreValue } from '../../../components/ScoreValue';
 import { useAction } from '../../../components/useAction';
 import { useDialog } from '../../../components/useDialog';
@@ -44,6 +37,14 @@ import { NumberEntry } from './NumberEntry';
 import { OwnerHandMenu } from './OwnerHandMenu';
 import { PressableRow } from './PressableRow';
 import { type RecordAction, RecordDialog } from './RecordDialog';
+
+/**
+ * How wide the list must be, in pixels, for its rows to also show the score.
+ * Below that, as on a phone, the space goes to the player's name. It is the
+ * list that counts and not the screen, since the side panel can leave little
+ * room on a wide one.
+ */
+const SCORE_MIN_WIDTH = 380;
 
 /**
  * The card where tricks won are entered: by a player for themselves, or by the
@@ -146,7 +147,6 @@ function ResultRow({
   recordAction: RecordAction;
   view: MatchView;
 }): ReactNode {
-  const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const dialogs = useDialog<'record'>();
   const entry = hand.entries[player.id];
   const tricksWon = entry?.tricksWon ?? null;
@@ -188,38 +188,6 @@ function ResultRow({
             }
           />
         }
-        actions={
-          view.canManage && (
-            <>
-              <IconButton
-                size="small"
-                aria-label={`${t('common.more')}: ${player.name}`}
-                onClick={(event) => setAnchor(event.currentTarget)}
-              >
-                <MoreVert fontSize="small" />
-              </IconButton>
-              <Menu
-                anchorEl={anchor}
-                open={!!anchor}
-                onClose={() => setAnchor(null)}
-                {...BELOW_END_OF_ROW}
-              >
-                <MenuItem
-                  disabled={tricksWon === null || recordAction.pending}
-                  onClick={() => {
-                    setAnchor(null);
-                    recordAction.run(() => reportTricks(view.match.id, hand.id, player.id, null));
-                  }}
-                >
-                  <ListItemIcon>
-                    <LockOpenOutlined fontSize="small" />
-                  </ListItemIcon>
-                  {t('scoring.clear')}
-                </MenuItem>
-              </Menu>
-            </>
-          )
-        }
       >
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexShrink: 0 }}>
           <PlayingCard
@@ -255,7 +223,14 @@ function ResultRow({
                 : undefined
             }
           />
-          <Box sx={{ width: 48, textAlign: 'right' }}>
+          <Box
+            sx={(theme) => ({
+              display: 'none',
+              width: 48,
+              textAlign: 'right',
+              [theme.containerQueries.up(SCORE_MIN_WIDTH)]: { display: 'block' },
+            })}
+          >
             {score !== null && <ScoreValue value={score} />}
           </Box>
         </Stack>
@@ -377,7 +352,11 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
           {canReport && !view.canManage && view.me && (
             <ReportEntry view={view} hand={hand} handover={handover} player={view.me} />
           )}
-          <List disablePadding aria-label={t('scoring.title')}>
+          <List
+            disablePadding
+            aria-label={t('scoring.title')}
+            sx={{ containerType: 'inline-size' }}
+          >
             {players.map((player) => (
               <ResultRow
                 key={player.id}
