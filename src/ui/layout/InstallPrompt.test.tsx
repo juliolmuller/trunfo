@@ -1,6 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { useAuth } from '~/data/hooks';
 import { type User } from '~/domain/types';
@@ -167,6 +167,22 @@ describe('InstallPrompt', () => {
     });
 
     expect(screen.getByText(OFFER)).toBeVisible();
+  });
+
+  it('offers again on a page that stays on the screen for 30 days', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    offerInstallation();
+    localStorage.setItem('trunfo.install.snoozedUntil', String(Date.now() + 30 * DAY));
+    renderWithTheme(<InstallPrompt />);
+
+    act(() => vi.advanceTimersByTime(29 * DAY));
+    expect(screen.queryByText(OFFER)).not.toBeInTheDocument();
+
+    act(() => vi.advanceTimersByTime(DAY));
+    expect(screen.getByText(OFFER)).toBeInTheDocument();
   });
 
   describe('when in Safari on an iPhone, which has no installation window', () => {

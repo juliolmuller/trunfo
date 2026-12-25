@@ -12,10 +12,12 @@ import { BOTTOM_INSET } from './bottomBar';
 import { FIXED_LAYERS } from './fixedLayers';
 import { promptInstallation, useInstallMethod } from './installation';
 
+const DAY = 24 * 60 * 60 * 1000;
+
 /**
  * How long the offer stays away after a no: 30 days.
  */
-const SNOOZE = 30 * 24 * 60 * 60 * 1000;
+const SNOOZE = 30 * DAY;
 
 /**
  * Tall enough for a thumb, though the text is small.
@@ -37,9 +39,9 @@ export function InstallPrompt({ hidden = false }: InstallPromptProps): ReactNode
   const { user } = useAuth();
   const method = useInstallMethod();
   const upright = useUprightScreen();
-  const openedAt = useOpenedAt();
+  const now = useNow();
   const [snoozedUntil, setSnoozedUntil] = useDevicePreference('trunfo.install.snoozedUntil', 0);
-  const offered = !!user && !!method && upright && openedAt >= snoozedUntil;
+  const offered = !!user && !!method && upright && now >= snoozedUntil;
   const snooze = (): void => setSnoozedUntil(Date.now() + SNOOZE);
 
   const install = async (): Promise<void> => {
@@ -93,25 +95,31 @@ export function InstallPrompt({ hidden = false }: InstallPromptProps): ReactNode
 }
 
 /**
- * When the user last opened the app or came back to it. A phone can keep a page
- * open for weeks, so the time it first loaded isn't enough.
+ * The time now, as exact as an offer that comes back after days needs: read
+ * when the page opens, when the user comes back to it, and once a day while it
+ * stays on the screen. A phone can keep a page open for weeks.
  */
-function useOpenedAt(): number {
-  const [openedAt, setOpenedAt] = useState(() => Date.now());
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     const update = (): void => {
       if (document.visibilityState === 'visible') {
-        setOpenedAt(Date.now());
+        setNow(Date.now());
       }
     };
 
+    const timer = setInterval(update, DAY);
+
     document.addEventListener('visibilitychange', update);
 
-    return () => document.removeEventListener('visibilitychange', update);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', update);
+    };
   }, []);
 
-  return openedAt;
+  return now;
 }
 
 /**
