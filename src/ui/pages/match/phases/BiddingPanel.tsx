@@ -409,7 +409,11 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
 
           <Typography
             variant="body2"
-            sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+            sx={{
+              color: 'text.secondary',
+              fontVariantNumeric: 'tabular-nums',
+              textAlign: 'center',
+            }}
           >
             {t('bidding.sum', { sum, tricks: hand.cardsPerHand })}
           </Typography>
