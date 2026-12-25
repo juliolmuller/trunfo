@@ -12,6 +12,7 @@ interface FeedbackApi {
 }
 
 const FeedbackContext = createContext<FeedbackApi>({ notify: () => undefined });
+const FeedbackShowingContext = createContext(false);
 
 /**
  * Short messages at the bottom of the screen: saved, copied, failed.
@@ -31,7 +32,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }): ReactNo
 
   return (
     <FeedbackContext value={api}>
-      {children}
+      <FeedbackShowingContext value={!!current}>{children}</FeedbackShowingContext>
       <Snackbar
         key={current?.key}
         open={!!current}
@@ -58,4 +59,11 @@ export function FeedbackProvider({ children }: { children: ReactNode }): ReactNo
 
 export function useFeedback(): FeedbackApi {
   return useContext(FeedbackContext);
+}
+
+/**
+ * Whether a message is on the screen now, for whatever else shows in its place.
+ */
+export function useFeedbackShowing(): boolean {
+  return useContext(FeedbackShowingContext);
 }

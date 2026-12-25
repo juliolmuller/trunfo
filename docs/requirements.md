@@ -182,10 +182,10 @@ Each player has a page of their own in the match, with only their data ([D29](./
 The app can be installed on the phone. It offers this in a message at the bottom of the screen ([D30](./decisions.md#d30-the-app-offers-its-own-installation)), only when all of these hold:
 
 - the user is signed in;
-- the device's screen is taller than wide;
-- the app isn't installed yet, and the browser can install it.
+- the device's screen is taller than wide, and so is the page, so a phone on its side gets no offer;
+- the browser can install the app and doesn't have it installed. Safari doesn't tell a page that the app is installed, so there only the installed app itself gets no offer.
 
-_Instalar_ opens the browser's own installation window. Safari on an iPhone has none, so there the message says how to do it by hand. After a no, the offer stays away from that device for 30 days.
+_Instalar_ opens the browser's own installation window. Safari on an iPhone has none, so there the message says how to do it by hand. After a no, or after _Entendi_ in Safari, the offer stays away from that device for 30 days. It gives its place to the notice of a new version and to the short messages about what the person just did, and comes back after them.
 
 ## Open questions
 

@@ -40,7 +40,8 @@ function subscribe(onChange: () => void): () => void {
 
 /**
  * How the app can be installed right now, or `null` when it can't: it already
- * is, or the browser doesn't support it.
+ * is, or the browser doesn't support it. Safari doesn't tell a page that the
+ * app is installed, only that the page is the installed app.
  */
 export function useInstallMethod(): InstallMethod | null {
   return useSyncExternalStore(subscribe, () => {
@@ -70,11 +71,12 @@ export async function promptInstallation(): Promise<'accepted' | 'dismissed'> {
 }
 
 /**
- * Safari on an iPhone installs apps only by hand, from its share menu. Other
- * browsers there, and the ones inside other apps, have no `Version/`.
+ * Safari on an iPhone installs apps only by hand, from its share menu. The
+ * other browsers there add their own name to the text or replace a part of it,
+ * and the ones inside other apps leave a part of it out.
  */
 function isSafariOnPhone(): boolean {
-  return /iPhone/.test(navigator.userAgent) && /Version\/.*Safari\//.test(navigator.userAgent);
+  return /iPhone.* Version\/[\d.]+ Mobile\/\w+ Safari\/[\d.]+$/.test(navigator.userAgent);
 }
 
 function isInstalledOnPhone(): boolean {

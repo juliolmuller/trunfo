@@ -2,7 +2,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Snackbar from '@mui/material/Snackbar';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 
 import { useAuth } from '~/data/hooks';
 
@@ -16,6 +16,11 @@ import { promptInstallation, useInstallMethod } from './installation';
  * How long the offer stays away after a no: 30 days.
  */
 const SNOOZE = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Tall enough for a thumb, though the text is small.
+ */
+const BUTTON = { minHeight: 48 };
 
 interface InstallPromptProps {
   /**
@@ -32,9 +37,9 @@ export function InstallPrompt({ hidden = false }: InstallPromptProps): ReactNode
   const { user } = useAuth();
   const method = useInstallMethod();
   const upright = useUprightScreen();
-  const [openedAt] = useState(() => Date.now());
+  const openedAt = useOpenedAt();
   const [snoozedUntil, setSnoozedUntil] = useDevicePreference('trunfo.install.snoozedUntil', 0);
-  const open = !hidden && !!user && !!method && upright && openedAt >= snoozedUntil;
+  const offered = !!user && !!method && upright && openedAt >= snoozedUntil;
   const snooze = (): void => setSnoozedUntil(Date.now() + SNOOZE);
 
   const install = async (): Promise<void> => {
@@ -49,10 +54,11 @@ export function InstallPrompt({ hidden = false }: InstallPromptProps): ReactNode
 
   return (
     <>
-      {/* The offer stays until it is answered, so the end of the page scrolls clear of it. */}
-      {open && <Box aria-hidden sx={{ height: '9rem', flexShrink: 0 }} />}
+      {/* The offer stays until it is answered, so the end of the page scrolls clear of it.
+        The room stays while the offer is hidden, so the page doesn't jump. */}
+      {offered && <Box aria-hidden sx={{ height: '9rem', flexShrink: 0 }} />}
       <Snackbar
-        open={open}
+        open={offered && !hidden}
         message={t(method === 'instructions' ? 'app.install.instructions' : 'app.install.offer')}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
         sx={{
@@ -61,15 +67,21 @@ export function InstallPrompt({ hidden = false }: InstallPromptProps): ReactNode
         }}
         action={
           method === 'instructions' ? (
-            <Button color="secondary" size="small" variant="contained" onClick={snooze}>
+            <Button color="secondary" size="small" sx={BUTTON} variant="contained" onClick={snooze}>
               {t('app.install.understood')}
             </Button>
           ) : (
             <>
-              <Button color="inherit" size="small" onClick={snooze}>
+              <Button color="inherit" size="small" sx={BUTTON} onClick={snooze}>
                 {t('app.install.later')}
               </Button>
-              <Button color="secondary" size="small" variant="contained" onClick={install}>
+              <Button
+                color="secondary"
+                size="small"
+                sx={BUTTON}
+                variant="contained"
+                onClick={install}
+              >
                 {t('app.install.accept')}
               </Button>
             </>
@@ -78,6 +90,28 @@ export function InstallPrompt({ hidden = false }: InstallPromptProps): ReactNode
       />
     </>
   );
+}
+
+/**
+ * When the user last opened the app or came back to it. A phone can keep a page
+ * open for weeks, so the time it first loaded isn't enough.
+ */
+function useOpenedAt(): number {
+  const [openedAt, setOpenedAt] = useState(() => Date.now());
+
+  useEffect(() => {
+    const update = (): void => {
+      if (document.visibilityState === 'visible') {
+        setOpenedAt(Date.now());
+      }
+    };
+
+    document.addEventListener('visibilitychange', update);
+
+    return () => document.removeEventListener('visibilitychange', update);
+  }, []);
+
+  return openedAt;
 }
 
 /**

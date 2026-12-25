@@ -168,6 +168,22 @@ describe('InstallPrompt', () => {
     });
   });
 
+  it('offers again to someone who comes back to a page left open for 30 days', async () => {
+    const now = Date.now();
+
+    offerInstallation();
+    renderWithTheme(<InstallPrompt />);
+    await userEvent.click(screen.getByRole('button', { name: 'Agora não' }));
+    await waitFor(() => expect(screen.queryByText(OFFER)).not.toBeInTheDocument());
+
+    vi.spyOn(Date, 'now').mockReturnValue(now + 31 * DAY);
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(screen.getByText(OFFER)).toBeVisible();
+  });
+
   describe('when in Safari on an iPhone, which has no installation window', () => {
     beforeEach(() => {
       vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_SAFARI);
@@ -187,6 +203,18 @@ describe('InstallPrompt', () => {
 
     it('offers nothing in the installed app', () => {
       Object.assign(navigator, { standalone: true });
+      renderWithTheme(<InstallPrompt />);
+
+      expect(screen.queryByText(OFFER)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['Edge', IPHONE_SAFARI.replace('Mobile/', 'EdgiOS/140.0.3485.94 Mobile/')],
+      ['Brave', `${IPHONE_SAFARI} Brave`],
+      ['DuckDuckGo', `${IPHONE_SAFARI} Ddg/26.0`],
+      ['Chrome', IPHONE_SAFARI.replace(/Version\/[\d.]+/, 'CriOS/140.0.7339.101')],
+    ])('offers nothing in %s, whose menu differs', (_, userAgent) => {
+      vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
       renderWithTheme(<InstallPrompt />);
 
       expect(screen.queryByText(OFFER)).not.toBeInTheDocument();
