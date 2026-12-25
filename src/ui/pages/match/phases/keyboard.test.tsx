@@ -282,12 +282,12 @@ describe('running a hand from the keyboard', () => {
       expect(asked()).toBe('Quantas rodadas Player 2 fez?');
       expect(screen.getByRole('radio', { name: '0' })).toHaveFocus();
 
-      const more = screen.getByRole('button', { name: 'Mais opções: Player 1' });
+      const row = screen.getByRole('button', { name: 'Registrar resultado: Player 1' });
 
-      act(() => more.focus());
+      act(() => row.focus());
       await user.keyboard('{PageDown}');
 
-      expect(more).toHaveFocus();
+      expect(row).toHaveFocus();
     });
 
     it('drops the number typed for the player left behind', async () => {
@@ -475,35 +475,6 @@ describe('running a hand from the keyboard', () => {
         'aria-disabled',
         'true',
       );
-    });
-
-    it('holds a correction while the result is being cleared, and the reverse', async () => {
-      show(MatchStatus.SCORING, buildHand({ bids: [1, 1, 1], tricksWon: [2] }));
-
-      let cleared = (): void => undefined;
-
-      vi.mocked(reportTricks).mockReturnValueOnce(
-        new Promise((resolve) => {
-          cleared = resolve;
-        }),
-      );
-      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
-      await user.click(screen.getByRole('menuitem', { name: 'Liberar para informar de novo' }));
-      await user.click(screen.getByRole('button', { name: 'Registrar resultado: Player 1' }));
-      await user.keyboard('1{Enter}');
-
-      expect(reportTricks).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'p1', null);
-
-      await act(async () => cleared());
-      vi.mocked(reportTricks).mockReturnValueOnce(new Promise(() => undefined));
-      await user.keyboard('1{Enter}{Escape}');
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      await user.click(screen.getByRole('button', { name: 'Mais opções: Player 1' }));
-
-      expect(reportTricks).toHaveBeenLastCalledWith('match-1', 'hand-0', 'p1', 1);
-      expect(
-        screen.getByRole('menuitem', { name: 'Liberar para informar de novo' }),
-      ).toHaveAttribute('aria-disabled', 'true');
     });
 
     it('does nothing when the owner recorded no bid', async () => {

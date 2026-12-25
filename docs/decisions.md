@@ -346,3 +346,13 @@ Ju asked for no player management section in any status of a match in progress, 
 - The list where the owner adds, renames, reorders and removes players, and sets avatars and starting scores, shows only while the match is `PLAYERS_JOINING`.
 - Between hands (`AWAITING`), _Gerenciar jogadores_ in the match menu, or `J`, takes the match back there, at a full table too. In `BIDDING`, `PLAYING` and `SCORING` neither does it, so a wrong name or a newcomer usually waits for the hand to end. If it can't wait, the owner can still set the match to `PLAYERS_JOINING` by hand, as any status. To go on with that hand, they then set the previous status by hand too, with _Mudar status_ or `S`. _Começar o jogo_ is not for this: it leaves the match `AWAITING` with the hand still open, so the next deal is refused.
 - This is about what the app offers. The security rules still accept adding a guest or fixing a name during a hand, which harms nothing: a hand lists only the players dealt into it.
+
+## D32. Only the owner corrects a result
+
+**Date:** 2026-12-25 · **Status:** accepted · **Supersedes:** in what the app offers, "in scoring by clearing their value" in [D8](#d8-lock-submitted-bids-and-results)
+
+Ju found the menu of each row unnecessary while results are collected, since pressing the row already corrects the result. On a phone, it also left too little room for the player's name. So:
+
+- In `SCORING`, the rows have no menu, and the app no longer clears a result for the player to report it again. The owner records the right one. Bidding keeps its menu, to give a player the turn.
+- The score each result gives shows only where the list has room for it beside the name, as on tablets and laptops. It depends on the width of the list and not of the screen, since the scoreboard's side panel ([D17](#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens)) can take half of it.
+- This is about what the app offers. The security rules still let the owner clear a result.
