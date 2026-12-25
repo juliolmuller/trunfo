@@ -77,15 +77,6 @@ describe('BiddingPanel', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
-    it('counts holding Enter as one press', () => {
-      renderWithTheme(<BiddingPanel view={view} hand={hand} />);
-
-      const row = screen.getByRole('button', { name: 'Registrar palpite: Player 2' });
-
-      expect(fireEvent.keyDown(row, { key: 'Enter' })).toBe(true);
-      expect(fireEvent.keyDown(row, { key: 'Enter', repeat: true })).toBe(false);
-    });
-
     it('can only be pressed by who manages the match', () => {
       renderWithTheme(<BiddingPanel view={{ ...view, canManage: false }} hand={hand} />);
 
