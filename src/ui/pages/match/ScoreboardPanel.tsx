@@ -6,9 +6,9 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
-import { type ReactNode, useMemo } from 'react';
+import { type ReactNode, useId, useMemo } from 'react';
 
-import { closedHands, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
+import { closedHands, scoreboard, scoreboardPlayers, TIEBREAKERS } from '~/domain/scoreboard';
 
 import { LiveAnnouncer, visuallyHidden } from '../../components/LiveAnnouncer';
 import { ScoreValue } from '../../components/ScoreValue';
@@ -17,6 +17,40 @@ import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
 import { LinkedPlayerBadge } from './PlayerLink';
 import { type MatchView } from './types';
+
+/**
+ * How the scoreboard orders players with the same total, always in sight, so
+ * whoever follows the match can tell why one is ahead of the other.
+ */
+function TiebreakersNote(): ReactNode {
+  const titleId = useId();
+
+  return (
+    <Box
+      component="section"
+      aria-labelledby={titleId}
+      sx={{
+        mt: 1,
+        pt: 1.5,
+        borderTop: 1,
+        borderColor: 'divider',
+        color: 'text.secondary',
+        typography: 'caption',
+      }}
+    >
+      <Typography id={titleId} variant="caption" component="h3" sx={{ fontWeight: 700 }}>
+        {t('scoreboard.tiebreakers.title')}
+      </Typography>
+      {t('scoreboard.tiebreakers.intro')}
+      <Box component="ol" sx={{ my: 0.5, pl: 2.5 }}>
+        {TIEBREAKERS.map((tiebreaker) => (
+          <li key={tiebreaker}>{t(`scoreboard.tiebreakers.${tiebreaker}`)}</li>
+        ))}
+      </Box>
+      {t('scoreboard.tiebreakers.shared')}
+    </Box>
+  );
+}
 
 /**
  * The running total of every player at the table, leader first, with the last
@@ -206,6 +240,7 @@ export function ScoreboardPanel({
             })}
           </tbody>
         </Box>
+        <TiebreakersNote />
       </CardContent>
     </Card>
   );

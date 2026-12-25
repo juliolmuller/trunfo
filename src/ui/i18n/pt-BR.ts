@@ -407,6 +407,13 @@ export const ptBR = {
   'scoreboard.empty': 'O placar aparece depois da primeira partida.',
   'scoreboard.points': '{score} pontos',
   'scoreboard.rankLabel': '{rank}º lugar',
+  'scoreboard.tiebreakers.title': 'Critérios de desempate',
+  'scoreboard.tiebreakers.intro': 'Com a mesma pontuação, fica na frente quem tiver:',
+  'scoreboard.tiebreakers.handsPlayed': 'mais partidas jogadas',
+  'scoreboard.tiebreakers.handsWithoutLoss': 'mais partidas sem perder pontos',
+  'scoreboard.tiebreakers.totalBid': 'maior soma de palpites',
+  'scoreboard.tiebreakers.totalTricksWon': 'mais rodadas feitas',
+  'scoreboard.tiebreakers.shared': 'Se tudo for igual, a posição é a mesma.',
   'scoreboard.scoreChanged': 'Placar atualizado. {name} lidera com {score} pontos.',
 
   // History

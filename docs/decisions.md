@@ -375,3 +375,16 @@ Ju asked for the scoreboard to be the open tab when a hand is closed, instead of
 - When the owner closes a hand, phones on _Mesa_ go to the top of _Placar_, for everyone following the match. _Mesa_ is one tap away, and the owner deals the next hand from there.
 - Someone reading _Histórico_ stays there, since the owner may be correcting a hand in it.
 - Discarding a hand changes no tab, and neither does coming back to the app when the next hand has already been dealt. Wide screens always show the scoreboard, so nothing changes there.
+
+## D35. Four tiebreakers before a shared place
+
+**Date:** 2026-12-25 · **Status:** accepted
+
+Until now only the total score ranked the players, so ties were common. Ju chose four [tiebreakers](./rules.md#tiebreakers), in this order: hands played, hands with a score of zero or more, sum of bids, and tricks won. So:
+
+- Hands played comes first, so a late joiner never goes above someone with the same total who has played since the start.
+- The second counts hand scores and not hits. They differ only when a hit zero bid loses points (`zeroBidPoints` below 0).
+- The sum of bids counts every bid, hit or missed. It rewards who bid more and is simpler to explain than looking only at the hits.
+- Players equal in all four stay tied and share the place. Nothing else decides, and the seat only sets who is listed first.
+- The criteria are always written below the scoreboard, and not in a tooltip, which phones don't open by hovering and a shared screen never shows.
+- Nothing new is stored: every criterion comes from the recorded bids and tricks won, so past matches are ranked by them too, closed ones included.

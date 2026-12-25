@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildHand, buildPlayer, buildPlayers } from '~/test/factories';
 
 import { closedHands, scoreboard, scoreboardPlayers } from './scoreboard';
+import { type Hand } from './types';
 
 const closedAt = new Date('2026-12-15T21:00:00Z');
 const settings = { zeroBidScores: false, zeroBidPoints: 5 };
@@ -42,8 +43,8 @@ describe('scoreboard', () => {
     ]);
   });
 
-  it('gives tied players the same rank', () => {
-    expect(scoreboard(players, hands, settings).map((row) => row.rank)).toEqual([1, 2, 2]);
+  it('ranks players from 1, in order', () => {
+    expect(scoreboard(players, hands, settings).map((row) => row.rank)).toEqual([1, 2, 3]);
   });
 
   it('counts the bids hit', () => {
@@ -76,6 +77,108 @@ describe('scoreboard', () => {
 
       expect(rows.find((row) => row.player.id === 'p2')?.totalScore).toBe(15);
     });
+  });
+});
+
+describe('scoreboard with equal total scores', () => {
+  function ranks(hands: Hand[], players = buildPlayers(2)): Array<[string, number]> {
+    return scoreboard(players, hands, settings).map((row) => [row.player.id, row.rank]);
+  }
+
+  // `p1` always sits first, so a win of `p2` comes from the criterion alone.
+  const both = ['p1', 'p2'];
+
+  it('puts the player with more hands played ahead, over every other criterion', () => {
+    // Both total 0. The late joiner has the higher sums of bids and tricks won.
+    const late = buildPlayer({ id: 'late', seat: 1, startingScore: -30 });
+    const hands = [
+      buildHand({ index: 0, closedAt, players: ['p2'], bids: [0], tricksWon: [0] }),
+      buildHand({ index: 1, closedAt, players: ['late', 'p2'], bids: [3, 0], tricksWon: [3, 0] }),
+    ];
+
+    expect(ranks(hands, [late, buildPlayer({ seat: 2 })])).toEqual([
+      ['p2', 1],
+      ['late', 2],
+    ]);
+  });
+
+  describe('with the same number of hands played', () => {
+    it('puts the player with more hands of zero points or more ahead', () => {
+      // Both total −10: p1 with 1 such hand of 3, p2 with 2.
+      const hands = [
+        buildHand({ index: 0, closedAt, players: both, bids: [3, 0], tricksWon: [3, 0] }),
+        buildHand({ index: 1, closedAt, players: both, bids: [3, 0], tricksWon: [1, 0] }),
+        buildHand({ index: 2, closedAt, players: both, bids: [3, 0], tricksWon: [1, 1] }),
+      ];
+
+      expect(ranks(hands)).toEqual([
+        ['p2', 1],
+        ['p1', 2],
+      ]);
+    });
+
+    it('does not count a hit zero bid that loses points', () => {
+      const hands = [
+        buildHand({ index: 0, closedAt, players: both, bids: [0, 1], tricksWon: [0, 1] }),
+      ];
+      const rows = scoreboard(buildPlayers(2), hands, { zeroBidScores: true, zeroBidPoints: -5 });
+
+      expect(rows.map((row) => [row.player.id, row.handsWithoutLoss])).toEqual([
+        ['p2', 1],
+        ['p1', 0],
+      ]);
+    });
+  });
+
+  describe('with as many hands of zero points or more', () => {
+    it('puts the player with the higher sum of bids ahead', () => {
+      // Both miss by one: p1 bids 0 and wins 1, p2 bids 2 and wins 1.
+      const hands = [
+        buildHand({ index: 0, closedAt, players: both, bids: [0, 2], tricksWon: [1, 1] }),
+      ];
+
+      expect(ranks(hands)).toEqual([
+        ['p2', 1],
+        ['p1', 2],
+      ]);
+    });
+  });
+
+  describe('with the same sum of bids', () => {
+    it('puts the player with more tricks won ahead', () => {
+      const hands = [
+        buildHand({ index: 0, closedAt, players: both, bids: [1, 1], tricksWon: [0, 2] }),
+      ];
+
+      expect(ranks(hands)).toEqual([
+        ['p2', 1],
+        ['p1', 2],
+      ]);
+    });
+  });
+
+  describe('with every criterion equal', () => {
+    const players = buildPlayers(3);
+
+    it('gives the players the same rank, in seat order, and skips the ranks they fill', () => {
+      const hands = [buildHand({ index: 0, closedAt, bids: [0, 1, 1], tricksWon: [1, 1, 1] })];
+
+      expect(ranks(hands, players)).toEqual([
+        ['p2', 1],
+        ['p3', 1],
+        ['p1', 3],
+      ]);
+    });
+  });
+
+  it('never puts a criterion over the total score', () => {
+    const late = buildPlayer({ id: 'late', seat: 2, startingScore: 10 });
+    const hands = [buildHand({ index: 0, closedAt, players: ['p1'], bids: [0], tricksWon: [0] })];
+
+    expect(ranks(hands, [buildPlayer(), late])).toEqual([
+      ['late', 1],
+      ['p1', 2],
+    ]);
   });
 });
 
