@@ -376,6 +376,18 @@ describe('MatchPage', () => {
       expect(screen.getByRole('tabpanel')).toContainElement(document.activeElement as HTMLElement);
     });
 
+    it('orders the tabs as scoreboard, table and history, with the table open', () => {
+      setScreen('phone');
+      renderMatch();
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Placar',
+        'Mesa',
+        'Histórico',
+      ]);
+      expect(screen.getByRole('tab', { name: 'Mesa' })).toHaveAttribute('aria-selected', 'true');
+    });
+
     it('shows the history in its own tab on phones', async () => {
       setScreen('phone');
       renderMatch();
@@ -383,6 +395,103 @@ describe('MatchPage', () => {
       await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
 
       expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+    });
+  });
+
+  describe('when the hand in progress ends', () => {
+    const open = buildHand({ index: 1, bids: [1, 0, 1], tricksWon: [1, 1, 1] });
+    const past = buildHand({ bids: [1, 0, 1], tricksWon: [1, 1, 1], closedAt: new Date(0) });
+
+    const show = (hands: MatchState['hands'], currentHandId: null | string): void => {
+      const status = currentHandId ? MatchStatus.SCORING : MatchStatus.AWAITING;
+
+      state.match = {
+        match: buildMatch({ status, currentHandId }),
+        hands,
+        stale: false,
+        error: null,
+      };
+    };
+
+    // The page reads the match from a live listener, so it renders again by itself.
+    const update = (page: ReturnType<typeof renderMatch>): void =>
+      page.rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+
+    const closeHand = (page: ReturnType<typeof renderMatch>): void => {
+      show([past, { ...open, closedAt: new Date(1) }], null);
+      update(page);
+    };
+
+    const expectOpenTab = (name: string): void =>
+      expect(screen.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+
+    beforeEach(() => {
+      setScreen('phone');
+      show([past, open], open.id);
+    });
+
+    it('goes from the table to the top of the scoreboard on phones', () => {
+      const page = renderMatch();
+
+      closeHand(page);
+
+      expectOpenTab('Placar');
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+    });
+
+    it('lets the person go back to the table', async () => {
+      const page = renderMatch();
+
+      closeHand(page);
+      await userEvent.click(screen.getByRole('tab', { name: 'Mesa' }));
+      update(page);
+
+      expectOpenTab('Mesa');
+    });
+
+    it('stays on the history', async () => {
+      const page = renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+      closeHand(page);
+
+      expectOpenTab('Histórico');
+    });
+
+    it('stays on the table when the hand is discarded', () => {
+      const page = renderMatch();
+
+      show([past], null);
+      update(page);
+
+      expectOpenTab('Mesa');
+    });
+
+    it('stays on the table when the next hand is already dealt', () => {
+      const page = renderMatch();
+
+      show([past, { ...open, closedAt: new Date(1) }, buildHand({ index: 2 })], 'hand-2');
+      update(page);
+
+      expectOpenTab('Mesa');
+    });
+
+    it('keeps the place of the page on wide screens', () => {
+      setScreen('wide');
+
+      const page = renderMatch();
+
+      closeHand(page);
+
+      expect(window.scrollTo).not.toHaveBeenCalled();
     });
   });
 });
