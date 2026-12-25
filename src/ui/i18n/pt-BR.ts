@@ -15,6 +15,12 @@ export const ptBR = {
   'app.update.available': 'Tem uma versão nova do Trunfo.',
   'app.update.reload': 'Atualizar',
   'app.update.later': 'Depois',
+  'app.install.offer': 'Instale o Trunfo no seu celular e abra o placar direto da tela inicial.',
+  'app.install.instructions':
+    'Instale o Trunfo no seu celular: toque em Compartilhar e depois em “Adicionar à Tela de Início”.',
+  'app.install.accept': 'Instalar',
+  'app.install.later': 'Agora não',
+  'app.install.understood': 'Entendi',
   'app.offlineReady': 'O Trunfo já abre mesmo sem internet.',
   'app.loading': 'Carregando…',
   'app.error.title': 'Ops, essa tela deu problema',
