@@ -198,6 +198,8 @@ export const ptBR = {
   'match.share.title': 'Jogo de Trunfo: {name}',
   'match.share.text': 'Entre no jogo e acompanhe o placar ao vivo:',
   'match.share.copied': 'Link copiado!',
+  'match.qrCode': 'QR Code com o link do jogo',
+  'match.qrCode.hint': 'Aponte a câmera para abrir o jogo',
   'match.code': 'Código do jogo',
   'match.code.copy': 'Copiar o código',
   'match.code.copied': 'Código copiado!',

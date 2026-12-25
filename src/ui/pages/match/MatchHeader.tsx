@@ -1,4 +1,5 @@
 import ShareOutlined from '@mui/icons-material/ShareOutlined';
+import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
@@ -8,15 +9,13 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useRef } from 'react';
 
-import { isSpectator } from '~/domain/permissions';
-
 import { useFeedback } from '../../components/Feedback';
 import { StatusChip } from '../../components/StatusChip';
 import { t } from '../../i18n/t';
-import { useKeyboard } from '../../keyboard/KeyboardProvider';
 import { useKeyHint } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { AppBarActions } from '../../layout/AppBarActions';
+import { matchUrl } from './matchUrl';
 import { OwnerMenu } from './OwnerMenu';
 import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
@@ -29,17 +28,12 @@ export function MatchHeader({
   const { notify } = useFeedback();
   const shareButtonRef = useRef<HTMLButtonElement>(null);
   const shareHint = useKeyHint('L');
-  const { available, enabled } = useKeyboard();
+  // On a phone, sharing goes to the top bar as an icon and leaves the room below
+  // the title to the match.
   const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
-  // On a phone, sharing is all a spectator can do here, so it goes to the top
-  // bar as an icon and leaves the room below the title to the match.
-  const sharesFromAppBar = phone && isSpectator(match, view.user?.id);
-  // The shortcuts button hears its key even while it is hidden, so an empty row
-  // stays in the page and only gives up its room.
-  const rowIsEmpty = sharesFromAppBar && !available && enabled;
 
   const share = async (): Promise<void> => {
-    const url = `${window.location.origin}/matches/${match.id}`;
+    const url = matchUrl(match.id);
     const data = {
       title: t('match.share.title', { name: match.name }),
       text: t('match.share.text'),
@@ -63,36 +57,45 @@ export function MatchHeader({
   useLetterKeys(shareButtonRef, { L: () => share() });
 
   return (
-    <Stack
-      direction={{ xs: 'column', sm: 'row' }}
-      spacing={1.5}
-      sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', sm: 'minmax(0, 1fr) auto auto' },
+        // The actions sit at the right: of the title on a phone, where the status
+        // needs the whole width, and of both lines on wider screens.
+        gridTemplateAreas: {
+          xs: '"status status" "title actions"',
+          sm: '"status shortcuts actions" "title shortcuts actions"',
+        },
+        columnGap: 1,
+        rowGap: 0.75,
+        alignItems: 'center',
+      }}
     >
-      <Stack spacing={0.75} sx={{ minWidth: 0 }}>
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
-        >
-          <StatusChip status={match.status} />
-          {view.isOwner && (
-            <Typography variant="caption" sx={{ color: 'secondary.main', fontWeight: 700 }}>
-              {t('match.youAreOwner')}
-            </Typography>
-          )}
-        </Stack>
-        <Typography variant="h2" component="h1" sx={{ overflowWrap: 'anywhere' }}>
-          {match.name}
-        </Typography>
-      </Stack>
       <Stack
         direction="row"
         spacing={1}
-        useFlexGap
-        sx={{ flexShrink: 0, display: rowIsEmpty ? 'none' : 'flex' }}
+        sx={{ gridArea: 'status', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
       >
-        <ShortcutsButton tableShown={tableShown} view={view} />
-        {sharesFromAppBar ? (
+        <StatusChip status={match.status} />
+        {view.isOwner && (
+          <Typography variant="caption" sx={{ color: 'secondary.main', fontWeight: 700 }}>
+            {t('match.youAreOwner')}
+          </Typography>
+        )}
+      </Stack>
+      <Typography variant="h2" component="h1" sx={{ gridArea: 'title', overflowWrap: 'anywhere' }}>
+        {match.name}
+      </Typography>
+      {/* On a phone it shows only once a key is used, in a row of its own that
+        leaves the title its width. */}
+      <ShortcutsButton
+        gridArea={{ xs: 'auto / 1 / auto / -1', sm: 'shortcuts' }}
+        tableShown={tableShown}
+        view={view}
+      />
+      <Stack direction="row" spacing={1} useFlexGap sx={{ gridArea: 'actions' }}>
+        {phone ? (
           <AppBarActions>
             <Tooltip title={t('match.share')}>
               <IconButton
@@ -120,6 +123,6 @@ export function MatchHeader({
         )}
         {view.isOwner && <OwnerMenu view={view} onManagePlayers={onManagePlayers} />}
       </Stack>
-    </Stack>
+    </Box>
   );
 }
