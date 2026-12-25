@@ -388,3 +388,13 @@ Until now only the total score ranked the players, so ties were common. Ju chose
 - Players equal in all four stay tied and share the place. Nothing else decides, and the seat only sets who is listed first.
 - The criteria are always written below the scoreboard, and not in a tooltip, which phones don't open by hovering and a shared screen never shows.
 - Nothing new is stored: every criterion comes from the recorded bids and tricks won, so past matches are ranked by them too, closed ones included.
+
+## D36. Tied players share a step of the podium
+
+**Date:** 2026-12-25 · **Status:** accepted
+
+The podium showed the first three players listed, so a tie put someone on a lower step than their place, or left them out. Ju asked for room for two or more people in the first, second or third place. So:
+
+- Everyone whose place on the scoreboard is 1, 2 or 3 is on the podium, however many they are.
+- There is one step per place, and tied players stand together on it. Their score shows once, since it is the same.
+- Places are the scoreboard's own. After two winners comes the third place, with no second step, so the podium never disagrees with the scoreboard.

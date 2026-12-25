@@ -6,7 +6,8 @@ import { keyframes } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
 import { type ReactNode } from 'react';
 
-import { type ScoreboardRow } from '~/domain/scoreboard';
+import { podium, type PodiumPlace } from '~/domain/scoreboard';
+import { type MatchPlayer } from '~/domain/types';
 
 import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { formatScore } from '../../../i18n/format';
@@ -17,23 +18,35 @@ const rise = keyframes`
   from { opacity: 0; transform: translateY(24px); }
 `;
 
-const PODIUM_HEIGHTS = { 1: 96, 2: 68, 3: 48 } as const;
+const STEP_HEIGHTS: Record<number, number> = { 1: 96, 2: 68, 3: 48 };
 
-function Step({ row, place }: { place: 1 | 2 | 3; row: ScoreboardRow }): ReactNode {
+/**
+ * Where each place goes from left to right, with the first in the middle. The
+ * document keeps them from the first to the third.
+ */
+const STEP_ORDER: Record<number, number> = { 2: 1, 1: 2, 3: 3 };
+
+function StepPlayer({
+  first,
+  player,
+  tied,
+}: {
+  first: boolean;
+  player: MatchPlayer;
+  tied: boolean;
+}): ReactNode {
+  const size = first ? 80 : 60;
+
   return (
     <Stack
-      spacing={1}
-      sx={{
-        alignItems: 'center',
-        flex: 1,
-        minWidth: 0,
-        animation: `${rise} 600ms ${(3 - place) * 180}ms both ease-out`,
-      }}
+      spacing={tied ? 0.5 : 1}
+      // Side by side while each has room for a short name.
+      sx={{ alignItems: 'center', flex: '1 1 72px', maxWidth: 140, minWidth: 0 }}
     >
       <PlayerAvatar
-        person={row.player}
-        size={place === 1 ? 80 : 60}
-        sx={{ border: 3, borderColor: place === 1 ? 'secondary.main' : 'divider' }}
+        person={player}
+        size={tied ? size * 0.8 : size}
+        sx={{ border: 3, borderColor: first ? 'secondary.main' : 'divider' }}
       />
       <Typography
         sx={{
@@ -44,41 +57,81 @@ function Step({ row, place }: { place: 1 | 2 | 3; row: ScoreboardRow }): ReactNo
           whiteSpace: 'nowrap',
         }}
       >
-        {row.player.name}
-      </Typography>
-      <Box
-        sx={{
-          width: '100%',
-          height: PODIUM_HEIGHTS[place],
-          borderRadius: '12px 12px 0 0',
-          bgcolor: place === 1 ? 'secondary.main' : 'felt.main',
-          color: place === 1 ? 'secondary.contrastText' : 'felt.contrastText',
-          display: 'grid',
-          placeItems: 'center',
-        }}
-      >
-        <Typography
-          variant="numeral"
-          sx={{ fontSize: place === 1 ? '2rem' : '1.5rem' }}
-          aria-label={t('scoreboard.rankLabel', { rank: row.rank })}
-        >
-          {row.rank}º
-        </Typography>
-      </Box>
-      <Typography variant="body2" sx={{ fontWeight: 600 }}>
-        {t('scoreboard.points', { score: formatScore(row.totalScore) })}
+        {player.name}
       </Typography>
     </Stack>
   );
 }
 
 /**
- * The end of the match: the winner and a podium.
+ * A place on the podium. Tied players stand together on it, on a step twice as
+ * wide, in as many lines as they need.
+ */
+function Step({ place: { rank, rows } }: { place: PodiumPlace }): ReactNode {
+  const first = rank === 1;
+  const tied = rows.length > 1;
+
+  return (
+    <Stack
+      component="li"
+      spacing={1}
+      sx={{
+        alignItems: 'center',
+        flex: tied ? 2 : 1,
+        maxWidth: tied ? undefined : 140,
+        minWidth: 0,
+        order: STEP_ORDER[rank],
+        animation: `${rise} 600ms ${(3 - rank) * 180}ms both ease-out`,
+      }}
+    >
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'center',
+          columnGap: 0.5,
+          rowGap: 1.5,
+          width: '100%',
+        }}
+      >
+        {rows.map(({ player }) => (
+          <StepPlayer key={player.id} player={player} first={first} tied={tied} />
+        ))}
+      </Box>
+      <Box
+        sx={{
+          width: '100%',
+          height: STEP_HEIGHTS[rank],
+          borderRadius: '12px 12px 0 0',
+          bgcolor: first ? 'secondary.main' : 'felt.main',
+          color: first ? 'secondary.contrastText' : 'felt.contrastText',
+          display: 'grid',
+          placeItems: 'center',
+        }}
+      >
+        <Typography
+          variant="numeral"
+          sx={{ fontSize: first ? '2rem' : '1.5rem' }}
+          aria-label={t('scoreboard.rankLabel', { rank })}
+        >
+          {rank}º
+        </Typography>
+      </Box>
+      {/* Tied players have the same score, so it shows once. */}
+      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+        {t('scoreboard.points', { score: formatScore(rows[0]?.totalScore ?? 0) })}
+      </Typography>
+    </Stack>
+  );
+}
+
+/**
+ * The end of the match: the winner, or the tie for the lead, and a podium.
  */
 export function ClosedPanel({ view }: { view: MatchView }): ReactNode {
-  const rows = view.rows;
-  const [first, second, third] = rows;
-  const tied = rows.filter((row) => row.rank === 1).length > 1;
+  const places = podium(view.rows);
+  const leaders = places[0]?.rows ?? [];
+  const [leader] = leaders;
 
   return (
     <Card>
@@ -88,27 +141,39 @@ export function ClosedPanel({ view }: { view: MatchView }): ReactNode {
             <Typography variant="h2" component="h2">
               {t('closed.title')}
             </Typography>
-            {first && (
+            {leader && (
               <Typography sx={{ color: 'text.secondary' }}>
-                {tied
-                  ? t('closed.tie', { score: formatScore(first.totalScore) })
+                {leaders.length > 1
+                  ? t('closed.tie', { score: formatScore(leader.totalScore) })
                   : t('closed.winner', {
-                      name: first.player.name,
-                      score: formatScore(first.totalScore),
+                      name: leader.player.name,
+                      score: formatScore(leader.totalScore),
                     })}
               </Typography>
             )}
           </Stack>
-          {first && (
+          {leader && (
             <Stack
+              component="ol"
+              // Safari drops the role of a list without markers.
+              role="list"
               direction="row"
               spacing={1.5}
+              useFlexGap
               aria-label={t('closed.podium')}
-              sx={{ alignItems: 'flex-end', width: '100%', maxWidth: 420 }}
+              sx={{
+                alignItems: 'flex-end',
+                justifyContent: 'center',
+                listStyle: 'none',
+                m: 0,
+                p: 0,
+                width: '100%',
+                maxWidth: places.some((place) => place.rows.length > 1) ? 560 : 420,
+              }}
             >
-              {second ? <Step row={second} place={2} /> : <Box sx={{ flex: 1 }} />}
-              <Step row={first} place={1} />
-              {third ? <Step row={third} place={3} /> : <Box sx={{ flex: 1 }} />}
+              {places.map((place) => (
+                <Step key={place.rank} place={place} />
+              ))}
             </Stack>
           )}
         </Stack>

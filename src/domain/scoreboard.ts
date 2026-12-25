@@ -60,6 +60,14 @@ function compareRows(first: ScoreboardRow, second: ScoreboardRow): number {
 }
 
 /**
+ * One place on the podium, with everyone who shares it.
+ */
+export interface PodiumPlace {
+  rank: number;
+  rows: ScoreboardRow[];
+}
+
+/**
  * Closed hands, in the order they were played.
  */
 export function closedHands(hands: readonly Hand[]): Hand[] {
@@ -139,4 +147,15 @@ export function scoreboard(
   });
 
   return rows;
+}
+
+/**
+ * The first three places of a scoreboard, from the first. Tied players share
+ * one, so a place can have several players, a place filled by a tie above it is
+ * left out, and more than three players can be on the podium.
+ */
+export function podium(rows: readonly ScoreboardRow[]): PodiumPlace[] {
+  return [1, 2, 3]
+    .map((rank) => ({ rank, rows: rows.filter((row) => row.rank === rank) }))
+    .filter((place) => place.rows.length > 0);
 }

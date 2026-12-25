@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildHand, buildPlayer, buildPlayers } from '~/test/factories';
 
-import { closedHands, scoreboard, scoreboardPlayers } from './scoreboard';
+import { closedHands, podium, scoreboard, scoreboardPlayers } from './scoreboard';
 import { type Hand } from './types';
 
 const closedAt = new Date('2026-12-15T21:00:00Z');
@@ -179,6 +179,65 @@ describe('scoreboard with equal total scores', () => {
       ['late', 1],
       ['p1', 2],
     ]);
+  });
+});
+
+describe('podium', () => {
+  /**
+   * The players on each place, when `scores` are the totals by seat.
+   */
+  function places(...scores: number[]): Array<[number, string[]]> {
+    const players = scores.map((startingScore, index) =>
+      buildPlayer({ seat: index + 1, startingScore }),
+    );
+
+    return podium(scoreboard(players, [], settings)).map(({ rank, rows }) => [
+      rank,
+      rows.map((row) => row.player.id),
+    ]);
+  }
+
+  it('has one player on each of the first three places', () => {
+    expect(places(40, 30, 20, 10)).toEqual([
+      [1, ['p1']],
+      [2, ['p2']],
+      [3, ['p3']],
+    ]);
+  });
+
+  describe('with a tie in the first place', () => {
+    it('leaves out the places the tied players fill', () => {
+      expect(places(40, 40, 20, 10)).toEqual([
+        [1, ['p1', 'p2']],
+        [3, ['p3']],
+      ]);
+      expect(places(40, 40, 40, 40, 10)).toEqual([[1, ['p1', 'p2', 'p3', 'p4']]]);
+    });
+  });
+
+  describe('with a tie in the second place', () => {
+    it('keeps everyone tied and leaves out the third place', () => {
+      expect(places(40, 30, 30, 30, 10)).toEqual([
+        [1, ['p1']],
+        [2, ['p2', 'p3', 'p4']],
+      ]);
+    });
+  });
+
+  describe('with a tie in the third place', () => {
+    it('keeps everyone tied', () => {
+      expect(places(40, 30, 20, 20, 10)).toEqual([
+        [1, ['p1']],
+        [2, ['p2']],
+        [3, ['p3', 'p4']],
+      ]);
+    });
+  });
+
+  describe('without players', () => {
+    it('is empty', () => {
+      expect(places()).toEqual([]);
+    });
   });
 });
 
