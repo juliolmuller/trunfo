@@ -197,6 +197,19 @@ export async function openTab(page: Page, name: 'Histórico' | 'Mesa' | 'Placar'
 }
 
 /**
+ * On phones, the tab that is open, without anyone tapping it here. Wide screens
+ * have no tabs.
+ */
+export async function expectOpenTab(
+  page: Page,
+  name: 'Histórico' | 'Mesa' | 'Placar',
+): Promise<void> {
+  if (page.viewportSize()!.width < 900) {
+    await expect(page.getByRole('tab', { name })).toHaveAttribute('aria-selected', 'true');
+  }
+}
+
+/**
  * On phones the tabs sit at the bottom edge of the screen, and the end of the
  * page scrolls clear of them. Wide screens have no tabs.
  */

@@ -8,7 +8,7 @@ import Stack from '@mui/material/Stack';
 import { keyframes, useTheme } from '@mui/material/styles';
 import Tab from '@mui/material/Tab';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { useAuth, useMatch } from '~/data/hooks';
@@ -55,6 +55,37 @@ export function MatchPage(): ReactNode {
   const [tabChanged, setTabChanged] = useState(false);
   const theme = useTheme();
   const wide = useMediaQuery(theme.breakpoints.up('md'));
+
+  // The bar is in reach however far down the page is, and each section starts at
+  // its top.
+  const openTab = useCallback(
+    (next: TabKey): void => {
+      setTab(next);
+      setTabChanged(true);
+      window.scrollTo(0, 0);
+    },
+    [setTab],
+  );
+
+  // On phones, the end of a hand takes everyone from the table to the
+  // scoreboard, to see how it went. Not from the history, where the owner may be
+  // correcting a hand, nor when the next hand has already been dealt.
+  const openHandIdRef = useRef<null | string>(null);
+
+  useLayoutEffect(() => {
+    if (!hands) {
+      return;
+    }
+
+    const openHand = hands.find((hand) => hand.closedAt === null);
+    const handEnded = !openHand && hands.some((hand) => hand.id === openHandIdRef.current);
+
+    openHandIdRef.current = openHand?.id ?? null;
+
+    if (handEnded && !wide && tab === 'table') {
+      openTab('scoreboard');
+    }
+  }, [hands, openTab, tab, wide]);
 
   const view = useMemo<MatchView | null>(() => {
     if (!match || !hands) {
@@ -151,14 +182,6 @@ export function MatchPage(): ReactNode {
   const shownTab =
     (tab === 'scoreboard' && !hasHands) || (tab === 'history' && !hasHistory) ? 'table' : tab;
 
-  // The bar is in reach however far down the page is, and each section starts at
-  // its top.
-  const openTab = (next: TabKey): void => {
-    setTab(next);
-    setTabChanged(true);
-    window.scrollTo(0, 0);
-  };
-
   return withOffer(
     <KeyboardProvider>
       <TableOrderProvider>
@@ -188,18 +211,18 @@ export function MatchPage(): ReactNode {
               {hasHands && (
                 <BottomTabs value={shownTab} onChange={openTab} label={t('match.tabs.label')}>
                   <Tab
-                    value="table"
-                    label={t('match.tabs.table')}
-                    icon={<StyleOutlined />}
-                    id="tab-table"
-                    aria-controls="panel-table"
-                  />
-                  <Tab
                     value="scoreboard"
                     label={t('match.tabs.scoreboard')}
                     icon={<EmojiEventsOutlined />}
                     id="tab-scoreboard"
                     aria-controls="panel-scoreboard"
+                  />
+                  <Tab
+                    value="table"
+                    label={t('match.tabs.table')}
+                    icon={<StyleOutlined />}
+                    id="tab-table"
+                    aria-controls="panel-table"
                   />
                   {hasHistory && (
                     <Tab

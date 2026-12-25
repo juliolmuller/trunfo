@@ -4,6 +4,7 @@ import {
   addGuest,
   createMatch,
   dealHand,
+  expectOpenTab,
   expectTabsAtBottom,
   newPerson,
   openTab,
@@ -321,8 +322,9 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
   await page.getByRole('button', { name: 'Encerrar a partida' }).click();
 
   // Ana hit 1 (+10), Bruno hit 0 (0), Vó Lurdes bid 2 and made 1 (-10).
+  // On phones, the end of the hand opens the scoreboard for everyone.
   for (const person of [page, bruno]) {
-    await openTab(person, 'Placar');
+    await expectOpenTab(person, 'Placar');
     await expect(scoreRow(person, 'Ana')).toContainText('+10');
     await expect(scoreRow(person, 'Vó Lurdes')).toContainText('−10');
     await expectTabsAtBottom(person);
@@ -427,8 +429,12 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   ).toBeChecked();
   await page.keyboard.press('Enter');
 
-  await moveOn('Encerrar a partida', 'Próxima partida');
-  await openTab(page, 'Placar');
+  // On phones, the end of the hand opens the scoreboard.
+  await moveOn(
+    'Encerrar a partida',
+    page.viewportSize()!.width >= 900 ? 'Próxima partida' : 'Placar',
+  );
+  await expectOpenTab(page, 'Placar');
   await expect(scoreRow(page, 'Bia')).toContainText('+100');
   await expect(scoreRow(page, 'Caio')).toContainText('+20');
 

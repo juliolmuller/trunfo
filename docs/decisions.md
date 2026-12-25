@@ -356,3 +356,22 @@ Ju found the menu of each row unnecessary while results are collected, since pre
 - In `SCORING`, the rows have no menu, and the app no longer clears a result for the player to report it again. The owner records the right one. Bidding keeps its menu, to give a player the turn.
 - The score each result gives shows only where the list has room for it beside the name, as on tablets and laptops. It depends on the width of the list and not of the screen, since the scoreboard's side panel ([D17](#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens)) can take half of it.
 - This is about what the app offers. The security rules still let the owner clear a result.
+
+## D33. The scoreboard is the first tab on phones
+
+**Date:** 2026-12-25 · **Status:** accepted
+
+Ju asked for the _Mesa_ and _Placar_ tabs of [D22](#d22-phones-show-the-match-tabs-at-the-bottom-of-the-screen) to swap places. So:
+
+- From left to right, the tabs are _Placar_, _Mesa_ and _Histórico_. When each one shows is unchanged.
+- The match still opens on _Mesa_.
+
+## D34. The end of a hand opens the scoreboard on phones
+
+**Date:** 2026-12-25 · **Status:** accepted
+
+Ju asked for the scoreboard to be the open tab when a hand is closed, instead of the table. So:
+
+- When the owner closes a hand, phones on _Mesa_ go to the top of _Placar_, for everyone following the match. _Mesa_ is one tap away, and the owner deals the next hand from there.
+- Someone reading _Histórico_ stays there, since the owner may be correcting a hand in it.
+- Discarding a hand changes no tab, and neither does coming back to the app when the next hand has already been dealt. Wide screens always show the scoreboard, so nothing changes there.
