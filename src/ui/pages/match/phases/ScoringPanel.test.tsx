@@ -38,4 +38,42 @@ describe('ScoringPanel', () => {
 
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
   });
+
+  describe('the row of a player', () => {
+    it('opens the entry of their result when pressed', () => {
+      renderWithTheme(<ScoringPanel view={view} hand={hand} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Registrar resultado: Player 2' }));
+
+      expect(
+        screen.getByRole('dialog', { name: 'Rodadas feitas por Player 2' }),
+      ).toBeInTheDocument();
+    });
+
+    it('counts holding Enter as one press', () => {
+      renderWithTheme(<ScoringPanel view={view} hand={hand} />);
+
+      const row = screen.getByRole('button', { name: 'Registrar resultado: Player 2' });
+
+      expect(fireEvent.keyDown(row, { key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(row, { key: 'Enter', repeat: true })).toBe(false);
+    });
+
+    it('can only be pressed by who manages the match', () => {
+      renderWithTheme(<ScoringPanel view={{ ...view, canManage: false }} hand={hand} />);
+
+      expect(
+        screen.queryByRole('button', { name: /^Registrar resultado/ }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('keeps only the other action in the menu, with an icon', () => {
+      renderWithTheme(<ScoringPanel view={view} hand={hand} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Mais opções: Player 2' }));
+
+      const item = screen.getByRole('menuitem');
+
+      expect(item).toHaveTextContent('Liberar para informar de novo');
+      expect(item.querySelector('svg')).toBeInTheDocument();
+    });
+  });
 });

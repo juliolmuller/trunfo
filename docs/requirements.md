@@ -118,7 +118,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - `playerTurn` holds the player whose turn it is. When the hand opens, it is the `leadPlayer`.
 - Only the player whose turn it is can submit a bid. The app unlocks the bid control for that player alone.
 - After a player submits, the turn passes to the next player in table order who has not bid yet, skipping bids already submitted. When every player has bid, `playerTurn` is cleared.
-- The owner can set `playerTurn` to any player at any time, and can record a bid for any player.
+- The owner can set `playerTurn` to any player at any time, and can record a bid for any player by pressing their row.
 - The owner's screen shows the bid control for whoever has the turn, user or guest, in that player's row, so the owner can enter every bid one at a time in order. A user player who is not the owner sees the control only on their own turn.
 - Under `mustEqual`, the bids that can only take one value are filled in by the app in the same write as the bid that forces them: `0` for everyone left once the bids reach `r`, and `r − Σa` for the last player, who is never asked ([D13](./decisions.md#d13-answers-to-open-questions)).
 - The card at the top of the bidding screen shows the sum of the bids placed so far (`Σa`), for everyone following the match. It stays face down until the first bid.
@@ -134,6 +134,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - There is no turn order. Every player reports their tricks won at the same time.
 - `playerTurn` is not used.
 - The owner's screen collects one result at a time, in bidding order from the `leadPlayer`: it shows the control in the row of the first player, user or guest, who has not reported yet. Results reported meanwhile by the players themselves are skipped.
+- The owner can also record or correct the result of any player, in any order, by pressing their row. Here and in bidding, the player's name still opens their page once it is a link ([D29](./decisions.md#d29-each-player-has-a-page-inside-the-match)).
 - The owner can close the hand only when every player has reported and the reported tricks add up to the number of tricks in the hand: `Σg = r`.
 - If they don't add up, the app blocks closing the hand. The table sorts out offline who reported the wrong number, and the owner corrects it.
 - When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`. There is no last hand: only the owner closes the match ([D13](./decisions.md#d13-answers-to-open-questions)).
@@ -142,7 +143,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 
 - A bid or a tricks-won value is `null` until it is submitted.
 - Once a player submits a value, they cannot change it themselves.
-- To fix it, the owner either records the correct value on the player's behalf, or gives the player another chance:
+- To fix it, the owner either records the correct value on the player's behalf, by pressing the player's row, or gives the player another chance, from the row's menu:
   - in bidding, by setting `playerTurn` back to that player, which unlocks their bid so they can submit it again;
   - in scoring, by clearing the player's value back to `null`.
 

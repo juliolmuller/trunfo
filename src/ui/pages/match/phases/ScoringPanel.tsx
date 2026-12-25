@@ -1,3 +1,4 @@
+import LockOpenOutlined from '@mui/icons-material/LockOpenOutlined';
 import MoreVert from '@mui/icons-material/MoreVert';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -6,6 +7,7 @@ import CardContent from '@mui/material/CardContent';
 import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
+import ListItemIcon from '@mui/material/ListItemIcon';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Stack from '@mui/material/Stack';
@@ -40,6 +42,7 @@ import { HandHeader } from './HandHeader';
 import { type OnRecord, useLastRecord } from './lastRecord';
 import { NumberEntry } from './NumberEntry';
 import { OwnerHandMenu } from './OwnerHandMenu';
+import { PressableRow } from './PressableRow';
 import { type RecordAction, RecordDialog } from './RecordDialog';
 
 /**
@@ -167,8 +170,10 @@ function ResultRow({
         transition: 'background-color 300ms ease',
       }}
     >
-      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-        <Box sx={{ flex: 1, minWidth: 0 }}>
+      <PressableRow
+        label={`${t('scoring.record')}: ${player.name}`}
+        onPress={view.canManage ? () => dialogs.open('record') : undefined}
+        badge={
           <LinkedPlayerBadge
             player={player}
             isMe={player.id === view.me?.id}
@@ -182,7 +187,40 @@ function ResultRow({
                     })
             }
           />
-        </Box>
+        }
+        actions={
+          view.canManage && (
+            <>
+              <IconButton
+                size="small"
+                aria-label={`${t('common.more')}: ${player.name}`}
+                onClick={(event) => setAnchor(event.currentTarget)}
+              >
+                <MoreVert fontSize="small" />
+              </IconButton>
+              <Menu
+                anchorEl={anchor}
+                open={!!anchor}
+                onClose={() => setAnchor(null)}
+                {...BELOW_END_OF_ROW}
+              >
+                <MenuItem
+                  disabled={tricksWon === null || recordAction.pending}
+                  onClick={() => {
+                    setAnchor(null);
+                    recordAction.run(() => reportTricks(view.match.id, hand.id, player.id, null));
+                  }}
+                >
+                  <ListItemIcon>
+                    <LockOpenOutlined fontSize="small" />
+                  </ListItemIcon>
+                  {t('scoring.clear')}
+                </MenuItem>
+              </Menu>
+            </>
+          )
+        }
+      >
         <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center', flexShrink: 0 }}>
           <PlayingCard
             width={32}
@@ -221,52 +259,17 @@ function ResultRow({
             {score !== null && <ScoreValue value={score} />}
           </Box>
         </Stack>
-        {view.canManage && (
-          <>
-            <IconButton
-              size="small"
-              aria-label={`${t('common.more')}: ${player.name}`}
-              onClick={(event) => setAnchor(event.currentTarget)}
-            >
-              <MoreVert fontSize="small" />
-            </IconButton>
-            <Menu
-              anchorEl={anchor}
-              open={!!anchor}
-              onClose={() => setAnchor(null)}
-              {...BELOW_END_OF_ROW}
-            >
-              <MenuItem
-                onClick={() => {
-                  setAnchor(null);
-                  dialogs.open('record');
-                }}
-              >
-                {t('scoring.record')}
-              </MenuItem>
-              <MenuItem
-                disabled={tricksWon === null || recordAction.pending}
-                onClick={() => {
-                  setAnchor(null);
-                  recordAction.run(() => reportTricks(view.match.id, hand.id, player.id, null));
-                }}
-              >
-                {t('scoring.clear')}
-              </MenuItem>
-            </Menu>
-            {dialogs.dialog === 'record' && (
-              <ResultDialog
-                action={recordAction}
-                view={view}
-                hand={hand}
-                player={player}
-                onClose={dialogs.close}
-                onRecord={onRecord}
-              />
-            )}
-          </>
-        )}
-      </Stack>
+      </PressableRow>
+      {dialogs.dialog === 'record' && (
+        <ResultDialog
+          action={recordAction}
+          view={view}
+          hand={hand}
+          player={player}
+          onClose={dialogs.close}
+          onRecord={onRecord}
+        />
+      )}
       {collecting && (
         <ReportEntry
           key={`${hand.id}-${player.id}`}
