@@ -27,6 +27,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Taxa de erros | `missRate` | Share of a player's bids that were missed. |
 | Placar acumulado | `totalScore` | Sum of a player's hand scores over the match. |
 | Posição no placar | `rank` | A player's place on the scoreboard, from 1. Players still tied after every tiebreaker share it. |
+| Pódio | `podium` | The first three places of the scoreboard, shown when the match is closed. Tied players share a place. |
 | Critérios de desempate | `TIEBREAKERS` | What tells players with the same `totalScore` apart, in order (the four below). See [rules](./rules.md#tiebreakers). |
 | Partidas jogadas | `handsPlayed` | How many closed hands a player was dealt into. On `Match`, how many hands were closed. |
 | Partidas sem perder pontos | `handsWithoutLoss` | How many of a player's hands scored `0` or more. |

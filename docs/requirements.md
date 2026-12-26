@@ -182,6 +182,7 @@ Each player has a page of their own in the match, with only their data ([D29](./
 ### Closing
 
 - The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed (see [Reopening](#open-questions)).
+- A closed match shows the podium: everyone in the first, second and third places of the scoreboard. Tied players stand together on their place, so there can be more than three people on it, and a place filled by a tie above it is left out, as in `1, 1, 3` ([D36](./decisions.md#d36-tied-players-share-a-step-of-the-podium)).
 
 ## Installing the app
 
