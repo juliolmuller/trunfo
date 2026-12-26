@@ -132,6 +132,7 @@ export function ClosedPanel({ view }: { view: MatchView }): ReactNode {
   const places = podium(view.rows);
   const leaders = places[0]?.rows ?? [];
   const [leader] = leaders;
+  const shared = places.some((place) => place.rows.length > 1);
 
   return (
     <Card>
@@ -168,12 +169,21 @@ export function ClosedPanel({ view }: { view: MatchView }): ReactNode {
                 m: 0,
                 p: 0,
                 width: '100%',
-                maxWidth: places.some((place) => place.rows.length > 1) ? 560 : 420,
+                maxWidth: shared ? 560 : 420,
               }}
             >
               {places.map((place) => (
                 <Step key={place.rank} place={place} />
               ))}
+              {/* Two players: the empty third place keeps the first in the
+                  middle. A shared step needs that width on a phone instead. */}
+              {places.length === 2 && !shared && (
+                <Box
+                  component="li"
+                  aria-hidden
+                  sx={{ flex: 1, maxWidth: 140, order: STEP_ORDER[3] }}
+                />
+              )}
             </Stack>
           )}
         </Stack>
