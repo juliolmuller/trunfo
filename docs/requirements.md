@@ -165,6 +165,11 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 - While the match is not closed, the owner can open any past hand and correct its bids and tricks won. Scores are recomputed from the corrected values.
 - Everyone else sees the history read-only.
 
+### Scoreboard
+
+- Players are ranked by total score, then by the [tiebreakers](./rules.md#tiebreakers). Those still tied show the same place.
+- A note below the scoreboard lists the tiebreakers in order, for everyone following the match ([D35](./decisions.md#d35-four-tiebreakers-before-a-shared-place)).
+
 ### Player page
 
 Each player has a page of their own in the match, with only their data ([D29](./decisions.md#d29-each-player-has-a-page-inside-the-match)). It is public and live, like the scoreboard.

@@ -67,6 +67,17 @@ function handScore(bid: number, tricksWon: number): number {
 
 A player's **total score** is the sum of their hand scores over the match (plus their starting score, if they joined late).
 
+### Tiebreakers
+
+Players are ranked by total score. When two or more have the same total, these criteria apply in order, each one only if the previous ones left them tied. In all of them, the higher value goes ahead ([D35](./decisions.md#d35-four-tiebreakers-before-a-shared-place)):
+
+1. **Hands played** (`handsPlayed`): the hands the player was dealt into. A late joiner goes below someone who has played since the start.
+2. **Hands without loss** (`handsWithoutLoss`): the hands in which the player's hand score was `0` or more.
+3. **Sum of bids** (`totalBid`): `Σa` of the player over the match, which favors whoever bid more.
+4. **Tricks won** (`totalTricksWon`): `Σg` of the player over the match, whether or not they hit their bids.
+
+Only closed hands count. Players still tied after the four share the same place, and the next player's place skips the ones they fill: `1, 1, 3`.
+
 ## Match settings
 
 The players agree on these options when the match is created. They are stored in `MatchSettings`.

@@ -9,15 +9,54 @@ export interface ScoreboardRow {
    */
   handScores: Record<string, null | number>;
   handsPlayed: number;
+  /**
+   * Hands with a score of zero or more.
+   */
+  handsWithoutLoss: number;
   player: MatchPlayer;
   /**
-   * 1 for the leader. Tied players share a rank.
+   * 1 for the leader. Players still tied after every tiebreaker share a rank.
    */
   rank: number;
+  /**
+   * The sum of the player's bids over the hands they played.
+   */
+  totalBid: number;
   /**
    * `totalScore`: starting score plus the hand scores of every closed hand.
    */
   totalScore: number;
+  /**
+   * The tricks the player won over the hands they played.
+   */
+  totalTricksWon: number;
+}
+
+/**
+ * What tells players with the same total score apart, in the order it applies.
+ * For each one, the higher value goes ahead (docs/rules.md#tiebreakers).
+ */
+export const TIEBREAKERS = [
+  'handsPlayed',
+  'handsWithoutLoss',
+  'totalBid',
+  'totalTricksWon',
+] as const satisfies ReadonlyArray<keyof ScoreboardRow>;
+
+export type Tiebreaker = (typeof TIEBREAKERS)[number];
+
+/**
+ * Negative when the first row goes ahead, and 0 when they are tied even after
+ * every tiebreaker.
+ */
+function compareRows(first: ScoreboardRow, second: ScoreboardRow): number {
+  for (const key of ['totalScore', ...TIEBREAKERS] as const) {
+    if (first[key] !== second[key]) {
+      return second[key] - first[key];
+    }
+  }
+
+  return 0;
 }
 
 /**
@@ -47,7 +86,8 @@ export function scoreboardPlayers(
 
 /**
  * The match scoreboard, computed from the recorded bids and tricks won, so a
- * corrected record is always reflected. Sorted by total score, then by seat.
+ * corrected record is always reflected. Sorted by total score, then by the
+ * tiebreakers, then by seat.
  */
 export function scoreboard(
   players: readonly MatchPlayer[],
@@ -57,36 +97,45 @@ export function scoreboard(
   const closed = closedHands(hands);
 
   const rows = players.map((player) => {
-    const handScores: Record<string, null | number> = {};
-    let totalScore = player.startingScore;
-    let bidsHit = 0;
-    let handsPlayed = 0;
+    const row: ScoreboardRow = {
+      bidsHit: 0,
+      handScores: {},
+      handsPlayed: 0,
+      handsWithoutLoss: 0,
+      player,
+      rank: 0,
+      totalBid: 0,
+      totalScore: player.startingScore,
+      totalTricksWon: 0,
+    };
 
     for (const hand of closed) {
       const entry = hand.entries[player.id];
       const score = entryScore(entry, settings);
 
-      handScores[hand.id] = score;
+      row.handScores[hand.id] = score;
 
       if (score !== null) {
-        totalScore += score;
-        handsPlayed += 1;
-        bidsHit += isBidHit(entry) ? 1 : 0;
+        row.totalScore += score;
+        row.handsPlayed += 1;
+        row.handsWithoutLoss += score >= 0 ? 1 : 0;
+        row.bidsHit += isBidHit(entry) ? 1 : 0;
+        row.totalBid += entry?.bid ?? 0;
+        row.totalTricksWon += entry?.tricksWon ?? 0;
       }
     }
 
-    return { player, totalScore, rank: 0, bidsHit, handsPlayed, handScores };
+    return row;
   });
 
   rows.sort(
-    (first, second) =>
-      second.totalScore - first.totalScore || first.player.seat - second.player.seat,
+    (first, second) => compareRows(first, second) || first.player.seat - second.player.seat,
   );
 
   rows.forEach((row, index) => {
     const previous = rows[index - 1];
 
-    row.rank = previous && previous.totalScore === row.totalScore ? previous.rank : index + 1;
+    row.rank = previous && compareRows(previous, row) === 0 ? previous.rank : index + 1;
   });
 
   return rows;
