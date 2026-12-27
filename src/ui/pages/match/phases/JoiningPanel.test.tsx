@@ -15,6 +15,7 @@ import { JoiningPanel } from './JoiningPanel';
 
 const data = vi.hoisted(() => ({
   joinMatch: vi.fn(),
+  PublicMatchCodeError: class extends Error {},
   WrongMatchCodeError: class extends Error {},
 }));
 
@@ -162,6 +163,15 @@ describe('JoiningPanel', () => {
       await userEvent.type(codeField(), 'ABCDEF{Enter}');
 
       expect(await screen.findByText(/^Esse não é o código deste jogo/)).toBeInTheDocument();
+    });
+
+    it('sends someone with the public code of an older match to its owner', async () => {
+      data.joinMatch.mockRejectedValue(new data.PublicMatchCodeError());
+      keepMatchPass('match-1', 'K7M2QX');
+      renderPanel('visitor');
+      await pressJoin();
+
+      expect(await screen.findByText(/Peça para o dono abrir o jogo/)).toBeInTheDocument();
     });
 
     it('stays closed when the code is refused after the user cancelled', async () => {

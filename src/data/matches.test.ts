@@ -33,6 +33,7 @@ import {
   offerOwnership,
   placeBid,
   PlayersNotJoiningError,
+  PublicMatchCodeError,
   rejoinPlayer,
   removePlayer,
   renamePlayer,
@@ -500,6 +501,13 @@ describe('player operations', () => {
       store.set('matchCodes/XYZ234', { matchId: 'match-2' });
 
       await expect(joinMatch(seenMatch(), user, code)).rejects.toThrow(WrongMatchCodeError);
+      expect(storedMatch().players.u9).toBeUndefined();
+    });
+
+    it('says when the code of an older match is still public, which lets no one in', async () => {
+      store.set('matches/match-1', { ...storedMatch(), code: CODE });
+
+      await expect(joinMatch(seenMatch(), user, CODE)).rejects.toThrow(PublicMatchCodeError);
       expect(storedMatch().players.u9).toBeUndefined();
     });
 

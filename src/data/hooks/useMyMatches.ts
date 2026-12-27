@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { type Match } from '~/domain/types';
 
-import { subscribeMyMatches, subscribeOfferedMatches } from '../matches';
+import { subscribeMatchesToFollow, subscribeMyMatches, subscribeOfferedMatches } from '../matches';
 
 export interface MyMatchesState {
   error: Error | null;
@@ -31,6 +31,14 @@ export function useMyMatches(userId: null | string | undefined): MyMatchesState 
  */
 export function useOfferedMatches(userId: null | string | undefined): MyMatchesState {
   return useUserMatches(userId, subscribeOfferedMatches);
+}
+
+/**
+ * The matches in progress the signed-in user can follow besides their own,
+ * live.
+ */
+export function useMatchesToFollow(userId: null | string | undefined): MyMatchesState {
+  return useUserMatches(userId, subscribeMatchesToFollow);
 }
 
 /**

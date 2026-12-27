@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,10 +14,12 @@ import { HomePage } from './HomePage';
 const lists = vi.hoisted(() => ({
   own: { matches: undefined, error: null } as MyMatchesState,
   offers: { matches: undefined, error: null } as MyMatchesState,
+  toFollow: { matches: undefined, error: null } as MyMatchesState,
 }));
 
 vi.mock('~/data/hooks', () => ({
   useAuth: () => ({ user: { id: 'u1', name: 'Ana Souza' } }),
+  useMatchesToFollow: () => lists.toFollow,
   useMyMatches: () => lists.own,
   useOfferedMatches: () => lists.offers,
 }));
@@ -67,6 +69,7 @@ describe('HomePage', () => {
     localStorage.clear();
     lists.own = { matches: undefined, error: null };
     lists.offers = { matches: undefined, error: null };
+    lists.toFollow = { matches: undefined, error: null };
   });
 
   describe('when only the own matches have loaded', () => {
@@ -219,6 +222,65 @@ describe('HomePage', () => {
 
       expect(closedSwitch()).not.toBeChecked();
       expect(screen.getByText('Domingo')).toBeInTheDocument();
+    });
+  });
+
+  describe('the matches in progress to follow', () => {
+    const section = (): HTMLElement | null =>
+      screen.queryByRole('region', { name: 'Outros jogos em andamento' });
+    const toFollow = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        buildMatch({ id: `other-${index}`, name: `Mesa ${index + 1}` }),
+      );
+
+    beforeEach(() => {
+      lists.own = { matches: [OWN], error: null };
+      lists.offers = { matches: [], error: null };
+    });
+
+    it('come above the own matches, linking to each', () => {
+      lists.toFollow = { matches: toFollow(1), error: null };
+
+      renderHome();
+
+      const headings = screen.getAllByRole('heading', { level: 2 }).map((node) => node.textContent);
+
+      expect(headings).toEqual(['Outros jogos em andamento', 'Seus jogos']);
+      expect(within(section()!).getByRole('link', { name: /Mesa 1/ })).toHaveAttribute(
+        'href',
+        '/matches/other-0',
+      );
+    });
+
+    it('take no room when there are none', () => {
+      lists.toFollow = { matches: [], error: null };
+
+      renderHome();
+
+      expect(section()).not.toBeInTheDocument();
+    });
+
+    it('show six at first, and all of them on request', async () => {
+      lists.toFollow = { matches: toFollow(8), error: null };
+
+      renderHome();
+      expect(within(section()!).getAllByRole('link')).toHaveLength(6);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Ver todos (8)' }));
+
+      expect(within(section()!).getAllByRole('link')).toHaveLength(8);
+      expect(screen.queryByRole('button', { name: /Ver todos/ })).not.toBeInTheDocument();
+    });
+
+    it('say when they fail to load, without hiding the own matches', () => {
+      lists.toFollow = { matches: undefined, error: new Error('denied') };
+
+      renderHome();
+
+      expect(
+        screen.getByText('Não deu para carregar os outros jogos em andamento.'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Sábado')).toBeInTheDocument();
     });
   });
 

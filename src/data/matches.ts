@@ -29,6 +29,7 @@ import {
   isValidBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
+import { FOLLOWABLE_STATUSES, matchesToFollow } from '~/domain/following';
 import { generateMatchCode } from '~/domain/matchCode';
 import {
   activePlayers,
@@ -162,6 +163,30 @@ export function subscribeOfferedMatches(
         snapshot.docs
           .map((matchDoc) => matchFromDoc(matchDoc.id, matchDoc.data()))
           .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime()),
+      ),
+    onError,
+  );
+}
+
+/**
+ * The matches in progress a user can follow besides their own, newest first.
+ * They are sorted here, and not in the query, which would need an index
+ * deployed by hand
+ * (docs/decisions.md#d20-vercel-publishes-the-security-rules).
+ */
+export function subscribeMatchesToFollow(
+  userId: string,
+  onNext: (matches: Match[]) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(matchesRef(), where('status', 'in', FOLLOWABLE_STATUSES)),
+    (snapshot) =>
+      onNext(
+        matchesToFollow(
+          snapshot.docs.map((matchDoc) => matchFromDoc(matchDoc.id, matchDoc.data())),
+          userId,
+        ),
       ),
     onError,
   );
@@ -401,6 +426,10 @@ async function addPlayerInTransaction(
     };
 
     if (memberId) {
+      if (typeof snapshot.data()?.code === 'string') {
+        throw new PublicMatchCodeError();
+      }
+
       changes.memberIds = arrayUnion(memberId);
       // The security rules let the user in only if this is the match's code.
       transaction.set(joinRef(matchId, memberId), {
@@ -424,6 +453,18 @@ export class WrongMatchCodeError extends Error {
 }
 
 /**
+ * Thrown when a user joins a match created by an earlier version of the app,
+ * whose code is still in its public data. The security rules take no one until
+ * its owner opens it and it gets a private code (assignMatchCode).
+ */
+export class PublicMatchCodeError extends Error {
+  public constructor(message = 'The match has no private code yet.') {
+    super(message);
+    this.name = 'PublicMatchCodeError';
+  }
+}
+
+/**
  * Whether `code` opens this match. A code that is refused opens one that is not
  * accepting players, so not the one the user is joining.
  */
@@ -435,11 +476,11 @@ async function isCodeOf(matchId: string, code: null | string): Promise<boolean> 
 
 /**
  * Adds the signed-in user as a player, with the code of the match
- * (`WrongMatchCodeError`). Everyone starts at 0; one joining after the first
- * hand was closed is marked a late joiner, read from the match as it is now, so
- * the owner can set the score the table agrees on (setStartingScore). A user
- * who was removed but kept their record comes back to the table with it
- * instead, without a code.
+ * (`WrongMatchCodeError`, `PublicMatchCodeError`). Everyone starts at 0; one
+ * joining after the first hand was closed is marked a late joiner, read from
+ * the match as it is now, so the owner can set the score the table agrees on
+ * (setStartingScore). A user who was removed but kept their record comes back
+ * to the table with it instead, without a code.
  */
 export async function joinMatch(match: Match, user: User, code: null | string): Promise<void> {
   if (!playerOfUser(match, user.id) && !(await isCodeOf(match.id, code))) {

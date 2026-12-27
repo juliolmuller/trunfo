@@ -15,16 +15,20 @@ Most of the time the app is the scoreboard, and the match owner runs the table: 
 | Who                                         | Can                                                                                                                                                                        |
 | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Anyone with the match URL, signed in or not | View the scoreboard, the hand history and the match events (read-only).                                                                                                    |
-| Any signed-in user                          | Create a match, and join a match with its code while it is accepting players.                                                                                                            |
+| Any signed-in user                          | Create a match, join a match with its code while it is accepting players, and find any match in progress, to follow it.                                                    |
 | Any signed-in user, on their own account    | Set the name and photo they show in matches ([D18](./decisions.md#d18-users-edit-their-public-profile), [D19](./decisions.md#d19-the-owner-drags-players-to-other-seats)). |
 | A user player in the match                  | Place their own bid when it is their turn, and report their own tricks won during scoring.                                                                                 |
 | The match owner                             | Everything listed under [Owner permissions](#owner-permissions).                                                                                                           |
 
 The scoreboard is public so that anyone at the table can audit the match, even without an account.
 
-A match is reached by its link, at any time, or by its code, while it is accepting players ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)). The app lists only the matches the user owns or takes part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to that list. The security rules enforce this: anyone can read a match by its id, but a list only returns the matches that have the user in `memberIds`, or in `offeredTo` for a pending offer.
+A match is reached by its link, at any time, or by its code, while it is accepting players ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)). The user's own list (_Seus jogos_) has only the matches they own or take part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to it.
 
-The list leaves out closed matches by default. A switch beside its title shows them, and the choice is kept on the device. A closed match offered to the user always shows, since it awaits an answer.
+Above it, _Outros jogos em andamento_ lists, for signed-in users, every other match that is `AWAITING`, `BIDDING`, `PLAYING` or `SCORING`, newest first, so they can follow any of them without its link ([D38](./decisions.md#d38-signed-in-users-can-follow-any-match-in-progress)). It shows six at first, with a button for the rest, and is hidden while there are none.
+
+The security rules enforce this: anyone can read a match by its id, but a list only returns, to a signed-in user, the matches in those four statuses, the ones that have the user in `memberIds`, and the ones that have them in `offeredTo` for a pending offer.
+
+The user's own list leaves out closed matches by default. A switch beside its title shows them, and the choice is kept on the device. A closed match offered to the user always shows, since it awaits an answer.
 
 ## Match owner
 
