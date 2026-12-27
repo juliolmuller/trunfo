@@ -17,6 +17,21 @@ export function isClosed(match: Pick<Match, 'status'>): boolean {
   return match.status === MatchStatus.CLOSED;
 }
 
+/**
+ * Whether the match is under way, and so needs its owner to run it: from its
+ * start until it is closed, also while it receives players between hands.
+ */
+export function isInProgress(
+  match: Pick<Match, 'currentHandId' | 'handsPlayed' | 'status'>,
+): boolean {
+  return (
+    !isClosed(match)
+    && (match.status !== MatchStatus.PLAYERS_JOINING
+      || match.handsPlayed > 0
+      || match.currentHandId !== null)
+  );
+}
+
 export function canJoin(
   match: Pick<Match, 'currentHandId' | 'players' | 'status'>,
   userId: null | string | undefined,

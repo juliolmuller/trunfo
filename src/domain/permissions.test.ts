@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 
-import { canJoin, canManage, canPlaceOwnBid, canReportOwnTricks, isOwner } from './permissions';
+import {
+  canJoin,
+  canManage,
+  canPlaceOwnBid,
+  canReportOwnTricks,
+  isInProgress,
+  isOwner,
+} from './permissions';
 
 const players = [
   buildPlayer({ seat: 1, id: 'u1', kind: 'user' }),
@@ -125,5 +132,32 @@ describe('canReportOwnTricks', () => {
     });
 
     expect(canReportOwnTricks(left, buildHand({ players: ['u1', 'g2'] }), 'u1')).toBe(false);
+  });
+});
+
+describe('isInProgress', () => {
+  it.each(['awaiting', 'bidding', 'playing', 'scoring'] as const)(
+    'is true while the match is %s',
+    (status) => {
+      expect(isInProgress(buildMatch({ status }))).toBe(true);
+    },
+  );
+
+  it('is false before the match starts', () => {
+    expect(isInProgress(buildMatch({ status: 'players joining' }))).toBe(false);
+  });
+
+  it('is true while the match receives players between hands', () => {
+    expect(isInProgress(buildMatch({ status: 'players joining', handsPlayed: 1 }))).toBe(true);
+  });
+
+  it('is true while the match receives players with a hand dealt', () => {
+    expect(isInProgress(buildMatch({ status: 'players joining', currentHandId: 'hand-0' }))).toBe(
+      true,
+    );
+  });
+
+  it('is false once the match is closed', () => {
+    expect(isInProgress(buildMatch({ status: 'closed', handsPlayed: 3 }))).toBe(false);
   });
 });
