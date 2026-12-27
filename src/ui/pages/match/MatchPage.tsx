@@ -13,7 +13,7 @@ import { useParams } from 'react-router';
 
 import { useAuth, useConnected, useMatch } from '~/data/hooks';
 import { isOfferedTo } from '~/domain/ownership';
-import { canManage, hasResults, isInProgress, isOwner } from '~/domain/permissions';
+import { canManage, canSeeTable, hasResults, isInProgress, isOwner } from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
 import { scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { MatchStatus } from '~/domain/types';
@@ -69,9 +69,14 @@ export function MatchPage(): ReactNode {
     [setTab],
   );
 
+  const currentHand = hands?.find((hand) => hand.id === match?.currentHandId) ?? null;
+  const hasTable = !!match && canSeeTable(match, currentHand, user?.id);
+
   // On phones, the end of a hand takes everyone from the table to the
-  // scoreboard, to see how it went. Not from the history, where the owner may be
-  // correcting a hand, nor when the next hand has already been dealt.
+  // scoreboard, to see how it went. Who doesn't see the table is there already,
+  // and sees the table again with the next bids. Not from the history, where the
+  // owner may be correcting a hand, nor when the next hand has already been
+  // dealt.
   const openHandIdRef = useRef<null | string>(null);
 
   useLayoutEffect(() => {
@@ -84,10 +89,10 @@ export function MatchPage(): ReactNode {
 
     openHandIdRef.current = openHand?.id ?? null;
 
-    if (handEnded && !wide && tab === 'table') {
+    if (handEnded && !wide && hasTable && tab === 'table') {
       openTab('scoreboard');
     }
-  }, [hands, openTab, tab, wide]);
+  }, [hands, hasTable, openTab, tab, wide]);
 
   const view = useMemo<MatchView | null>(() => {
     if (!match || !hands) {
@@ -100,7 +105,7 @@ export function MatchPage(): ReactNode {
     return {
       match,
       hands,
-      currentHand: hands.find((hand) => hand.id === match.currentHandId) ?? null,
+      currentHand,
       user: user ?? null,
       me: playerOfUser(match, userId),
       isOwner: isOwner(match, userId),
@@ -108,7 +113,7 @@ export function MatchPage(): ReactNode {
       rows: scoreboard(scoreboardPlayers(match.players, hands), hands, match.settings),
       playerById: (playerId: string) => players.get(playerId),
     };
-  }, [match, hands, user]);
+  }, [currentHand, match, hands, user]);
 
   const sectionsRef = useRef<HTMLDivElement>(null);
 
@@ -177,12 +182,22 @@ export function MatchPage(): ReactNode {
   const table = <PhasePanel view={view} />;
   const history = <HistoryPanel view={view} />;
   // A section with nothing in it is hidden, so the page stays simple: the
-  // scoreboard shows from the first hand, the history from the first closed
-  // one. With only the table left, phones show no tabs.
-  const hasHands = view.hands.length > 0;
+  // scoreboard shows from the start of the match, the history from the first
+  // closed hand, and the table while this person can see it. With only one of
+  // them left, phones show no tabs.
+  const hasScoreboard = isInProgress(view.match) || view.hands.length > 0;
   const hasHistory = view.hands.some((hand) => hand.closedAt !== null);
-  const shownTab =
-    (tab === 'scoreboard' && !hasHands) || (tab === 'history' && !hasHistory) ? 'table' : tab;
+  const sections: Record<TabKey, boolean> = {
+    history: hasHistory,
+    scoreboard: hasScoreboard,
+    table: hasTable,
+  };
+  const hasTabs = Object.values(sections).filter(Boolean).length > 1;
+  const fallbackTab = hasTable ? 'table' : 'scoreboard';
+  const shownTab = sections[tab] ? tab : fallbackTab;
+  // On wide screens the scoreboard is beside the page, unless there is nothing
+  // else to put there.
+  const scoreboardAside = hasScoreboard && (hasTable || hasHistory);
 
   return withOffer(
     <KeyboardProvider>
@@ -191,7 +206,7 @@ export function MatchPage(): ReactNode {
           {view.isOwner && isInProgress(view.match) && <BatteryWarning view={view} />}
           <MatchHeader
             connected={connected}
-            tableShown={wide || shownTab === 'table'}
+            tableShown={hasTable && (wide || shownTab === 'table')}
             view={view}
             onShowTable={() => openTab('table')}
           />
@@ -206,13 +221,13 @@ export function MatchPage(): ReactNode {
           )}
 
           {/* Phones: one section at a time, with the tabs in a bar at the bottom
-            of the screen. Before the first hand there is only the table, so there
-            are no tabs. The table keeps its place either way, so nothing the owner
-            was doing resets when the first hand starts. The tabs come first in the
-            document, so the Tab key goes from the open tab into its section. */}
+            of the screen, once there is more than one. The section keeps its place
+            either way, so nothing the owner was doing resets when the tabs show up.
+            The tabs come first in the document, so the Tab key goes from the open
+            tab into its section. */}
           {!wide && (
             <Box ref={sectionsRef}>
-              {hasHands && (
+              {hasTabs && (
                 <BottomTabs value={shownTab} onChange={openTab} label={t('match.tabs.label')}>
                   <Tab
                     value="scoreboard"
@@ -221,13 +236,15 @@ export function MatchPage(): ReactNode {
                     id="tab-scoreboard"
                     aria-controls="panel-scoreboard"
                   />
-                  <Tab
-                    value="table"
-                    label={t('match.tabs.table')}
-                    icon={<StyleOutlined />}
-                    id="tab-table"
-                    aria-controls="panel-table"
-                  />
+                  {hasTable && (
+                    <Tab
+                      value="table"
+                      label={t('match.tabs.table')}
+                      icon={<StyleOutlined />}
+                      id="tab-table"
+                      aria-controls="panel-table"
+                    />
+                  )}
                   {hasHistory && (
                     <Tab
                       value="history"
@@ -249,7 +266,7 @@ export function MatchPage(): ReactNode {
                       }
                     : undefined
                 }
-                {...(hasHands && {
+                {...(hasTabs && {
                   'role': 'tabpanel',
                   'id': `panel-${shownTab}`,
                   'aria-labelledby': `tab-${shownTab}`,
@@ -263,17 +280,19 @@ export function MatchPage(): ReactNode {
           )}
 
           {/* Laptops and TVs: the table with the history below it, once a hand has
-            been closed. The scoreboard is a side panel, outside this column. */}
+            been closed. The scoreboard is a side panel, outside this column, or takes
+            it when it is all there is. */}
           {wide && (
             <Stack ref={sectionsRef} spacing={2}>
-              {table}
+              {hasTable && table}
+              {hasScoreboard && !scoreboardAside && <ScoreboardPanel view={view} />}
               {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
             </Stack>
           )}
         </Stack>
       </TableOrderProvider>
     </KeyboardProvider>,
-    wide && hasHands ? <ScoreboardPanel view={view} embedded /> : undefined,
+    wide && scoreboardAside ? <ScoreboardPanel view={view} embedded /> : undefined,
   );
 }
 

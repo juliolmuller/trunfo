@@ -427,7 +427,7 @@ export const ptBR = {
   'scoreboard.bidsHit': 'Acertos',
   'scoreboard.includeInactive': 'Incluir inativos',
   'scoreboard.resize': 'Largura do placar',
-  'scoreboard.empty': 'O placar aparece depois da primeira partida.',
+  'scoreboard.empty': 'Os pontos aparecem depois da primeira partida.',
   'scoreboard.points': '{score} pontos',
   'scoreboard.rankLabel': '{rank}º lugar',
   'scoreboard.tiebreakers.title': 'Critérios de desempate',

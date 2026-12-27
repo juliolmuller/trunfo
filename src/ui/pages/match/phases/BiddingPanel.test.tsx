@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MatchStatus } from '~/domain/types';
-import { buildHand, buildMatch } from '~/test/factories';
+import { buildHand, buildMatch, buildPlayers } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 import { theme } from '~/ui/theme/theme';
 
@@ -25,7 +25,7 @@ describe('BiddingPanel', () => {
     me: null,
     playerById: (playerId) => match.players.find((player) => player.id === playerId),
     rows: [],
-    user: null,
+    user: { id: 'owner-uid', name: 'Ana Souza', photoURL: null, accountPhotoURL: null },
   };
 
   const renderBids = (bids: Array<null | number>): void => {
@@ -108,6 +108,64 @@ describe('BiddingPanel', () => {
         screen.getByText('Vez de Player 3 palpitar. Soma dos palpites: 1 de 3'),
       ).toHaveAttribute('role', 'status');
     });
+  });
+
+  describe('for someone who is not at the table', () => {
+    const showSpectator = (bids: Array<null | number>, playerTurn: null | string): void => {
+      const current = buildHand({ bids, playerTurn });
+
+      renderWithTheme(
+        <BiddingPanel
+          view={{ ...view, canManage: false, currentHand: current, isOwner: false, user: null }}
+          hand={current}
+        />,
+      );
+    };
+
+    it('does not say whose turn it is', () => {
+      showSpectator([1, null, null], 'p2');
+
+      expect(screen.queryByText(/Vez de/)).not.toBeInTheDocument();
+      expect(screen.queryByText('Na vez')).not.toBeInTheDocument();
+    });
+
+    it('shows the bids and tells a screen reader only their sum', () => {
+      showSpectator([1, null, null], 'p2');
+
+      expect(screen.getByRole('img', { name: 'Palpite de Player 1: 1' })).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent(/^Soma dos palpites: 1 de 3$/);
+    });
+
+    it('says when everyone has bid', () => {
+      showSpectator([1, 0, 1], null);
+
+      expect(screen.getByText('Todos palpitaram.')).toBeInTheDocument();
+    });
+  });
+
+  it('highlights whose turn it is for a player waiting for theirs', () => {
+    const players = buildPlayers(3).map((player) =>
+      player.id === 'p1' ? { ...player, kind: 'user' as const, userId: 'u1' } : player,
+    );
+    const current = buildHand({ bids: [1, null, null], playerTurn: 'p2' });
+
+    renderWithTheme(
+      <BiddingPanel
+        view={{
+          ...view,
+          canManage: false,
+          currentHand: current,
+          isOwner: false,
+          match: { ...match, players },
+          me: players[0]!,
+          user: { id: 'u1', name: 'Player 1', photoURL: null, accountPhotoURL: null },
+        }}
+        hand={current}
+      />,
+    );
+
+    expect(screen.getByText('Vez de Player 2')).toBeInTheDocument();
+    expect(screen.getByText('Na vez')).toBeInTheDocument();
   });
 
   describe('the card at the top', () => {
