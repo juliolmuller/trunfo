@@ -80,10 +80,9 @@ function StepPlayers({ place: { rank, rows } }: { place: PodiumPlace }): ReactNo
       <Typography
         sx={{
           fontWeight: 700,
-          lineHeight: 1.3,
           maxWidth: '100%',
           ...(tied
-            ? { overflowWrap: 'anywhere', textWrap: 'balance' }
+            ? { lineHeight: 1.3, overflowWrap: 'anywhere', textWrap: 'balance' }
             : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
         }}
       >
