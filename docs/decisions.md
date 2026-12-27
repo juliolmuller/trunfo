@@ -398,3 +398,16 @@ The podium showed the first three players listed, so a tie put someone on a lowe
 - Everyone whose place on the scoreboard is 1, 2 or 3 is on the podium, however many they are.
 - There is one step per place, and tied players stand together on it. Their score shows once, since it is the same.
 - Places are the scoreboard's own. After two winners comes the third place, with no second step, so the podium never disagrees with the scoreboard.
+
+## D38. Signed-in users can follow any match in progress
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+Ju asked for signed-in people to see the matches in progress and follow any of them, in a section like the list of their own matches, right above it. So:
+
+- The section lists every match that is `AWAITING`, `BIDDING`, `PLAYING` or `SCORING`, whoever owns it. Until now a match could only be found by its link or code.
+- A match that is `PLAYERS_JOINING` is left out: listing it would invite strangers to join, and its code is meant for the people at the table ([D26](#d26-a-match-has-a-code-to-join-it)). A match that goes back to receiving players between hands leaves the section meanwhile, while whoever has it open keeps following it.
+- The user's own matches and the ones offered to them are left out too, since they show right below. That is why the section is called _Outros jogos em andamento_.
+- Signed-out visitors don't get the section, and the security rules refuse them the list. They still follow a match by its link.
+- A match nobody closed stays in the section, as it is still in progress. So the section shows the six newest at first and the rest on request, and the user's own matches never end up far down the page.
+- The app sorts the matches and the query has no limit, so it needs no new index, which would have to be deployed by hand ([D20](#d20-vercel-publishes-the-security-rules)). At this scale the extra reads don't matter. With hundreds of matches left open, an index by status and creation date, with a limit, would be the next step.

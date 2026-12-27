@@ -21,7 +21,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
-import { useAuth, useMyMatches, useOfferedMatches } from '~/data/hooks';
+import { useAuth, useMatchesToFollow, useMyMatches, useOfferedMatches } from '~/data/hooks';
 import { findMatchByCode } from '~/data/matches';
 import { isMatchCode, MATCH_CODE_LENGTH, normalizeMatchCode } from '~/domain/matchCode';
 import { activePlayers } from '~/domain/players';
@@ -344,6 +344,47 @@ function MyMatches({ showClosed, userId }: { showClosed: boolean; userId: string
 }
 
 /**
+ * How many matches to follow show at first, so a long list never pushes the
+ * user's own matches far down the page.
+ */
+const TO_FOLLOW_SHOWN = 6;
+
+/**
+ * The matches in progress of other people, for any signed-in user to follow
+ * (docs/decisions.md#d38-signed-in-users-can-follow-any-match-in-progress).
+ * Hidden while there are none.
+ */
+function MatchesToFollow({ userId }: { userId: string }): ReactNode {
+  const { error, matches = [] } = useMatchesToFollow(userId);
+  const [showAll, setShowAll] = useState(false);
+
+  if (matches.length === 0 && !error) {
+    return null;
+  }
+
+  return (
+    <Stack component="section" spacing={2} aria-labelledby="matches-to-follow">
+      <Typography id="matches-to-follow" variant="h3" component="h2">
+        {t('home.toFollow')}
+      </Typography>
+      {error && <Alert severity="warning">{t('home.toFollow.error')}</Alert>}
+      <Grid container spacing={2}>
+        {(showAll ? matches : matches.slice(0, TO_FOLLOW_SHOWN)).map((match) => (
+          <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+            <MatchCard match={match} userId={userId} />
+          </Grid>
+        ))}
+      </Grid>
+      {!showAll && matches.length > TO_FOLLOW_SHOWN && (
+        <Button onClick={() => setShowAll(true)} sx={{ alignSelf: 'flex-start', minHeight: 48 }}>
+          {t('home.toFollow.showAll', { count: matches.length })}
+        </Button>
+      )}
+    </Stack>
+  );
+}
+
+/**
  * Starts a match, also with the letter N.
  */
 function NewMatchButton(): ReactNode {
@@ -416,6 +457,7 @@ export function HomePage(): ReactNode {
         </Box>
         <OpenByCode />
       </Hero>
+      <MatchesToFollow userId={user.id} />
       <Stack component="section" spacing={2} aria-labelledby="my-matches">
         <Stack
           direction="row"

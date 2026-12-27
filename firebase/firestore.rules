@@ -387,12 +387,17 @@ service cloud.firestore {
       }
 
       // Anyone with a match's link can open it (docs/requirements.md#access), but
-      // a list only returns the matches the user owns or takes part in, or the
-      // ones offered to them: the query must filter on the user's own id in
-      // `memberIds` or `offeredTo`.
+      // a list only returns, to a signed-in user, the matches they own or take
+      // part in, the ones offered to them, and the ones in progress, which
+      // anyone signed in can follow (D38): the query must filter on the user's
+      // own id in `memberIds` or `offeredTo`, or on these statuses. Matches
+      // still accepting players and closed ones stay out of everyone else's
+      // reach without the link.
       allow get: if true;
       allow list: if signedIn()
-        && (uid() in resource.data.memberIds || resource.data.offeredTo == uid());
+        && (uid() in resource.data.memberIds
+          || resource.data.offeredTo == uid()
+          || resource.data.status in ['awaiting', 'bidding', 'playing', 'scoring']);
 
       // The code is this match's own: its record in `matchCodes` is written
       // along with it (D26).

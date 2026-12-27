@@ -205,6 +205,31 @@ describe('matches', () => {
       );
     });
 
+    describe('listing the matches in progress', () => {
+      const inProgress = ['awaiting', 'bidding', 'playing', 'scoring'];
+      const listing = (user: string | undefined, statuses: string[]) =>
+        getDocs(query(collection(db(user), 'matches'), where('status', 'in', statuses)));
+
+      it('lets a user who is not in them follow them', async () => {
+        await seed('bidding');
+        await assertSucceeds(listing(BOB, inProgress));
+      });
+
+      it('does not let a signed-out visitor list them', async () => {
+        await seed('bidding');
+        await assertFails(listing(undefined, inProgress));
+      });
+
+      it.each(['players joining', 'closed'])(
+        'does not let a user list the ones that are %s',
+        async (status) => {
+          await seed(status);
+          await assertFails(listing(BOB, [status]));
+          await assertFails(listing(BOB, [...inProgress, status]));
+        },
+      );
+    });
+
     it('does not let anyone list every match', async () => {
       await seed('bidding');
       await assertFails(getDocs(collection(db(ALICE), 'matches')));

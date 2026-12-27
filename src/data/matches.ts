@@ -29,6 +29,7 @@ import {
   isValidBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
+import { FOLLOWABLE_STATUSES, matchesToFollow } from '~/domain/following';
 import { generateMatchCode } from '~/domain/matchCode';
 import {
   activePlayers,
@@ -159,6 +160,30 @@ export function subscribeOfferedMatches(
         snapshot.docs
           .map((matchDoc) => matchFromDoc(matchDoc.id, matchDoc.data()))
           .sort((first, second) => second.createdAt.getTime() - first.createdAt.getTime()),
+      ),
+    onError,
+  );
+}
+
+/**
+ * The matches in progress a user can follow besides their own, newest first.
+ * They are sorted here, and not in the query, which would need an index
+ * deployed by hand
+ * (docs/decisions.md#d20-vercel-publishes-the-security-rules).
+ */
+export function subscribeMatchesToFollow(
+  userId: string,
+  onNext: (matches: Match[]) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(matchesRef(), where('status', 'in', FOLLOWABLE_STATUSES)),
+    (snapshot) =>
+      onNext(
+        matchesToFollow(
+          snapshot.docs.map((matchDoc) => matchFromDoc(matchDoc.id, matchDoc.data())),
+          userId,
+        ),
       ),
     onError,
   );

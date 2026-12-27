@@ -517,6 +517,44 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
 });
 
+test('a signed-in user finds a match in progress and follows it, until it is closed', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Mesa da Ana');
+  await addGuest(page, 'Vó Lurdes');
+
+  const bia = await newPerson(browser, baseURL);
+
+  await signIn(bia, 'Bia');
+  await expect(bia.getByText('Nenhum jogo por aqui ainda')).toBeVisible();
+
+  const inProgress = bia.getByRole('region', { name: 'Outros jogos em andamento' });
+
+  // Still accepting players, the match is found only by its link or code.
+  await expect(inProgress).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await inProgress.getByRole('link', { name: /Mesa da Ana/ }).click();
+  await expect(bia.getByRole('heading', { level: 1, name: 'Mesa da Ana' })).toBeVisible();
+  await expect(bia.getByRole('button', { name: 'Ações do dono do jogo' })).toHaveCount(0);
+
+  // Ana sees it in her own list only.
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: /Mesa da Ana/ })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Outros jogos em andamento' })).toHaveCount(0);
+
+  await bia.goto('/');
+  await expect(inProgress.getByRole('link', { name: /Mesa da Ana/ })).toBeVisible();
+  await page.getByRole('link', { name: /Mesa da Ana/ }).click();
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await page.getByRole('menuitem', { name: 'Encerrar o jogo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Encerrar' }).click();
+  await expect(inProgress).toHaveCount(0);
+});
+
 test('the owner corrects a past hand and closes the match; the scoreboard stays read-only', async ({
   page,
 }) => {
