@@ -1264,7 +1264,6 @@ export interface NewHand {
    * The ids of the players dealt in, in seat order.
    */
   players: string[];
-  trumpColor: DeckColor | null;
 }
 
 /**
@@ -1405,7 +1404,6 @@ export async function startHand(matchId: string, hand: NewHand): Promise<void> {
       players: hand.players,
       entries,
       bidSum: 0,
-      trumpColor: hand.trumpColor,
       createdAt: serverTimestamp(),
       closedAt: null,
     });

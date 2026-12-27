@@ -2362,16 +2362,8 @@ describe('hands', () => {
         await assertFails(deal(41));
       });
 
-      it('lets the owner deal with a color of the deck as trump', async () => {
-        await assertSucceeds(deal(2, { trumpColor: 'blue' }));
-      });
-
-      it('lets the owner deal without a trump color', async () => {
-        await assertSucceeds(deal(2, { trumpColor: null }));
-      });
-
-      it('does not let the owner deal with any other trump color', async () => {
-        await assertFails(deal(2, { trumpColor: 'yellow' }));
+      it('does not let the owner deal with a trump color, set only once the hand exists', async () => {
+        await assertFails(deal(2, { trumpColor: 'blue' }));
       });
     });
 

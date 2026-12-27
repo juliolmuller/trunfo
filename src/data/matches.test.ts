@@ -1172,13 +1172,7 @@ describe('hand operations', () => {
   });
 
   describe('startHand', () => {
-    const newHand = {
-      index: 1,
-      cardsPerHand: 2,
-      leadPlayer: 'p2',
-      players: ['p1', 'p2'],
-      trumpColor: null,
-    };
+    const newHand = { index: 1, cardsPerHand: 2, leadPlayer: 'p2', players: ['p1', 'p2'] };
 
     function betweenHands(): void {
       store.set('matches/match-1', {
@@ -1232,16 +1226,6 @@ describe('hand operations', () => {
       expect(storedMatch().status).toBe('bidding');
       expect(dealt.bidSum).toBe(0);
       expect(dealt.playerTurn).toBe('p2');
-    });
-
-    it('deals a hand with the trump color chosen for it, if any', async () => {
-      betweenHands();
-
-      await startHand('match-1', { ...newHand, trumpColor: 'blue' });
-
-      const handId = storedMatch().currentHandId as string;
-
-      expect(store.get(`matches/match-1/hands/${handId}`)?.trumpColor).toBe('blue');
     });
 
     it('refuses a late deal of a hand already played', async () => {

@@ -502,7 +502,7 @@ When every card is dealt, none is left to turn over and tell the trump color. Ju
 
 - The color belongs to the hand (_partida_), not to the match (_jogo_), since each deal has its own. It is stored in the hand as `trumpColor`: `red`, `green`, `orange`, `blue` or `null`, the four colors of the cards the app draws.
 - It is optional and only informs the table. Nobody is asked for it, no phase waits for it, and it never changes a bid or a score.
-- The owner picks it while dealing, or from the top of the hand while it is `BIDDING`, `PLAYING` or `SCORING`. They can change or clear it until the hand is closed.
+- The owner picks it from the top of a hand already dealt, while it is `BIDDING`, `PLAYING` or `SCORING`. Dealing doesn't ask for it, and the security rules refuse a new hand that comes with one. They can change or clear it until the hand is closed.
 - _Sortear_ picks one of the four with the same chance. It only selects the color: the others see it once the owner saves, so a draw made by mistake reaches no one.
 - Everyone who sees the hand sees the color, always by name and never by the color alone. The history shows it too.
 - The security rules accept only those values, and only from the owner of a match that isn't closed. A player's own bid or result can't carry it.

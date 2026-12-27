@@ -18,12 +18,10 @@ import { type ReactNode, useState } from 'react';
 import { SeatMoveInProgressError, startHand } from '~/data/matches';
 import { activePlayers, nextLeadPlayer } from '~/domain/players';
 import { maxCardsPerHand, MIN_PLAYERS, suggestCardsPerHand } from '~/domain/settings';
-import { type DeckColor } from '~/domain/types';
 
 import { CardFan } from '../../../cards/CardFan';
 import { PlayingCard } from '../../../cards/PlayingCard';
 import { LiveAnnouncer } from '../../../components/LiveAnnouncer';
-import { TrumpColorPicker } from '../../../components/TrumpColorPicker';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
 import { EnterButton } from '../../../keyboard/EnterButton';
@@ -63,7 +61,6 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
   const { pending, run } = useAction();
   const { reordering } = useTableOrder();
   const [pickedCards, setPickedCards] = useState(next.cardsPerHand);
-  const [trumpColor, setTrumpColor] = useState<DeckColor | null>(null);
   const [pickedLead, setPickedLead] = useState(next.leadPlayer ?? '');
   // The table can change while the dialog is open: the picks are kept within
   // what the current players allow, so the deal sent always fits them.
@@ -85,7 +82,6 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
           cardsPerHand: cards,
           leadPlayer: lead,
           players: players.map((player) => player.id),
-          trumpColor,
         }),
       {
         error: (error) =>
@@ -174,16 +170,6 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
               </MenuItem>
             ))}
           </TextField>
-          <Stack spacing={1}>
-            <Typography id="deal-trump-color" sx={{ fontWeight: 600 }}>
-              {t('deal.trumpColor')}
-            </Typography>
-            <TrumpColorPicker
-              labelledBy="deal-trump-color"
-              value={trumpColor}
-              onChange={setTrumpColor}
-            />
-          </Stack>
         </Stack>
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>

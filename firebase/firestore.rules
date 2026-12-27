@@ -960,6 +960,8 @@ service cloud.firestore {
           && validHandShape(request.resource.data)
           && request.resource.data.closedAt == null
           && request.resource.data.bidSum == 0
+          // The trump color is set only on a hand already dealt (D45).
+          && request.resource.data.get('trumpColor', null) == null
           && request.resource.data.createdAt == request.time;
 
         // The owner corrects any hand of an open match. Only the current hand is

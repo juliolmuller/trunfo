@@ -137,7 +137,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 ### Trump color
 
 - A hand can have a trump color (`trumpColor`): red, green, orange or blue, the colors of the deck. It is optional, and only information: nothing in the match depends on it ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand)).
-- Only the owner sets it, as they deal the hand or at any time until the hand is closed. They can also change it, clear it, or let the app draw one. The security rules enforce that no one else does.
+- Only the owner sets it, once the hand is dealt and until it is closed. Dealing never asks for it. They can also change it, clear it, or let the app draw one. The security rules enforce that no one else does.
 - Everyone who sees the hand sees its color at the top, and the history keeps it.
 
 ### Bidding

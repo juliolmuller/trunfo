@@ -371,7 +371,6 @@ export const ptBR = {
   'deal.decrease': 'Menos uma carta',
   'deal.increase': 'Mais uma carta',
   'deal.leadPlayer': 'Quem abre os palpites',
-  'deal.trumpColor': 'Cor-trunfo (opcional)',
   'deal.submit': 'Abrir palpites',
   'deal.notEnoughPlayers': 'São necessários pelo menos {min} jogadores na mesa.',
 

@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { setTrumpColor, startHand } from '~/data/matches';
+import { setTrumpColor } from '~/data/matches';
 import { type DeckColor, MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
@@ -14,7 +14,6 @@ vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
 vi.mock('~/data/matches', async (original) => ({
   ...(await original<typeof import('~/data/matches')>()),
   setTrumpColor: vi.fn(() => Promise.resolve()),
-  startHand: vi.fn(() => Promise.resolve()),
 }));
 
 function show(
@@ -93,39 +92,28 @@ describe('the trump color', () => {
     );
   });
 
-  describe('when dealing', () => {
-    it('is optional', async () => {
-      show(MatchStatus.AWAITING, { canManage: true });
-      await userEvent.click(screen.getByRole('button', { name: 'Dar as cartas' }));
-      await userEvent.click(screen.getByRole('button', { name: /^Abrir palpites/ }));
+  it('can be drawn, and the draw is read out', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.6);
+    show(MatchStatus.BIDDING, { canManage: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Definir cor-trunfo' }));
 
-      expect(startHand).toHaveBeenCalledExactlyOnceWith(
-        'match-1',
-        expect.objectContaining({ trumpColor: null }),
-      );
-    });
+    const dialog = within(screen.getByRole('dialog'));
 
-    it('can be drawn, and the draw is read out', async () => {
-      vi.spyOn(Math, 'random').mockReturnValue(0.6);
-      show(MatchStatus.AWAITING, { canManage: true });
-      await userEvent.click(screen.getByRole('button', { name: 'Dar as cartas' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Sortear' }));
 
-      const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: 'Laranja' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.getByText('Cor sorteada: Laranja')).toBeInTheDocument();
+    expect(setTrumpColor).not.toHaveBeenCalled();
 
-      await userEvent.click(dialog.getByRole('button', { name: 'Sortear' }));
+    await userEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
 
-      expect(dialog.getByRole('button', { name: 'Laranja' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
-      expect(dialog.getByText('Cor sorteada: Laranja')).toBeInTheDocument();
+    expect(setTrumpColor).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'orange');
+  });
 
-      await userEvent.click(dialog.getByRole('button', { name: /^Abrir palpites/ }));
+  it('is not asked for when dealing', async () => {
+    show(MatchStatus.AWAITING, { canManage: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Dar as cartas' }));
 
-      expect(startHand).toHaveBeenCalledExactlyOnceWith(
-        'match-1',
-        expect.objectContaining({ trumpColor: 'orange' }),
-      );
-    });
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/cor-trunfo/i);
   });
 });
