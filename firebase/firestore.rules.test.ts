@@ -2705,6 +2705,25 @@ describe('hands', () => {
       );
     });
 
+    it('does not let the owner set, change or clear it once the hand is closed', async () => {
+      const closed = { closedAt: joinedAt };
+
+      await seed('awaiting', closed);
+      await updateMatch({ currentHandId: null });
+      await assertFails(setColor(OWNER, 'red'));
+
+      await seed('awaiting', { ...closed, trumpColor: 'green' });
+      await updateMatch({ currentHandId: null });
+      await assertFails(setColor(OWNER, 'red'));
+      await assertFails(setColor(OWNER, null));
+      await assertFails(setColor(OWNER, deleteField()));
+
+      // Its bids and results can still be corrected.
+      await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { 'entries.g2.bid': 1 }),
+      );
+    });
+
     it('does not let the owner set it once the match is closed', async () => {
       await seed('closed');
       await assertFails(setColor(OWNER, 'red'));

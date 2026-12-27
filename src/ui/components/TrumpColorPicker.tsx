@@ -19,6 +19,10 @@ const flip = keyframes`
 
 export interface TrumpColorPickerProps {
   /**
+   * Whether the color can't be changed, as while it is being saved.
+   */
+  disabled?: boolean;
+  /**
    * The id of the element that names the group.
    */
   labelledBy: string;
@@ -32,6 +36,7 @@ export interface TrumpColorPickerProps {
  * Enter doesn't clear it.
  */
 export function TrumpColorPicker({
+  disabled = false,
   labelledBy,
   onChange,
   value,
@@ -70,6 +75,7 @@ export function TrumpColorPicker({
             key={color}
             value={color}
             color="primary"
+            disabled={disabled}
             selected={value === color}
             onChange={() => pick(color)}
             sx={{
@@ -97,10 +103,15 @@ export function TrumpColorPicker({
         ))}
       </Box>
       <Stack direction="row" spacing={1} sx={{ justifyContent: 'center' }}>
-        <Button variant="outlined" startIcon={<CasinoOutlined />} onClick={draw}>
+        <Button
+          variant="outlined"
+          disabled={disabled}
+          startIcon={<CasinoOutlined />}
+          onClick={draw}
+        >
           {t('trumpColor.draw')}
         </Button>
-        <Button disabled={value === null} onClick={() => pick(null)}>
+        <Button disabled={disabled || value === null} onClick={() => pick(null)}>
           {t('trumpColor.clear')}
         </Button>
       </Stack>

@@ -42,7 +42,12 @@ function TrumpColorDialog({
       <DialogTitle id={titleId}>{t('trumpColor.title')}</DialogTitle>
       <DialogContent>
         <DialogContentText sx={{ mb: 2 }}>{t('trumpColor.hint')}</DialogContentText>
-        <TrumpColorPicker labelledBy={titleId} value={color} onChange={setColor} />
+        <TrumpColorPicker
+          labelledBy={titleId}
+          disabled={pending}
+          value={color}
+          onChange={setColor}
+        />
       </DialogContent>
       <DialogActions sx={{ px: 3, pb: 2 }}>
         <Button onClick={onClose}>{t('common.cancel')}</Button>

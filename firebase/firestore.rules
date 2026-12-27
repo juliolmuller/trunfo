@@ -966,9 +966,11 @@ service cloud.firestore {
 
         // The owner corrects any hand of an open match. Only the current hand is
         // closed, clearing the match's `currentHandId` and counting the hand in
-        // `handsPlayed` in the same write, and a closed hand stays closed.
+        // `handsPlayed` in the same write, and a closed hand stays closed and
+        // keeps its trump color (D45).
         allow update: if isMatchOwner() && matchOpen() && validHandShape(request.resource.data)
           && !changedKeys().hasAny(['createdAt', 'index'])
+          && (resource.data.closedAt == null || !changedKeys().hasAny(['trumpColor']))
           && (request.resource.data.closedAt == resource.data.closedAt
             || (resource.data.closedAt == null
               && request.resource.data.closedAt == request.time

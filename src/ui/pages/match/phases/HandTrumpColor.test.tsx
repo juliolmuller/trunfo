@@ -110,6 +110,18 @@ describe('the trump color', () => {
     expect(setTrumpColor).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'yellow');
   });
 
+  it('cannot be changed while it is being saved', async () => {
+    vi.mocked(setTrumpColor).mockReturnValueOnce(new Promise(() => {}));
+    show(MatchStatus.PLAYING, { canManage: true });
+    await userEvent.click(screen.getByRole('button', { name: 'Definir cor-trunfo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Azul' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    for (const name of ['Vermelho', 'Azul', 'Sortear', 'Tirar a cor']) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
+  });
+
   it('is not asked for when dealing', async () => {
     show(MatchStatus.AWAITING, { canManage: true });
     await userEvent.click(screen.getByRole('button', { name: 'Dar as cartas' }));
