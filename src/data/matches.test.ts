@@ -424,13 +424,28 @@ describe('player operations', () => {
       expect(storedCode()).toBe('K7M2QX');
     });
 
-    it('moves the code of an older match out of its public data', async () => {
-      store.set('matches/match-1', { ...storedMatch(), code: 'K7M2QX' });
+    describe('when the match still has its code in its public data', () => {
+      beforeEach(async () => {
+        store.set('matches/match-1', { ...storedMatch(), code: 'K7M2QX' });
+        store.set('matchCodes/K7M2QX', { matchId: 'match-1' });
 
-      await assignMatchCode('match-1');
+        await assignMatchCode('match-1');
+      });
 
-      expect(storedCode()).toBe('K7M2QX');
-      expect(storedMatch()).not.toHaveProperty('code');
+      it('gives the match a new, private code', () => {
+        expect(isMatchCode(String(storedCode()))).toBe(true);
+        expect(storedCode()).not.toBe('K7M2QX');
+        expect(store.get(`matchCodes/${storedCode()}`)).toEqual({ matchId: 'match-1' });
+        expect(storedMatch()).not.toHaveProperty('code');
+      });
+
+      it('leaves the old code opening nothing', async () => {
+        const user = { id: 'u9', name: 'Ana', photoURL: null, accountPhotoURL: null };
+        const match = matchFromDoc('match-1', storedMatch());
+
+        expect(await findMatchByCode('K7M2QX')).toEqual({ status: 'notFound' });
+        await expect(joinMatch(match, user, 'K7M2QX')).rejects.toThrow(WrongMatchCodeError);
+      });
     });
   });
 

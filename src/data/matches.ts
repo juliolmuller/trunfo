@@ -224,8 +224,8 @@ async function withNewCode(write: (code: string) => Promise<void>): Promise<void
 
 /**
  * Gives a match without a private code its own. One created by an earlier
- * version of the app keeps the code it had in its public data, which moves out
- * of there. Changes nothing if it has a private code by now.
+ * version of the app has a code in its public data, which anyone could read, so
+ * that one is given up. Changes nothing if it has a private code by now.
  */
 export async function assignMatchCode(matchId: string): Promise<void> {
   await withNewCode((code) =>
@@ -238,9 +238,7 @@ export async function assignMatchCode(matchId: string): Promise<void> {
 
       if (typeof publicCode === 'string') {
         transaction.update(matchRef(matchId), { code: deleteField() });
-        transaction.set(privateCodeRef(matchId), { code: publicCode });
-
-        return;
+        transaction.delete(matchCodeRef(publicCode));
       }
 
       transaction.set(privateCodeRef(matchId), { code });

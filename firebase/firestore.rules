@@ -115,7 +115,13 @@ service cloud.firestore {
         && getAfter(matchPath(request.resource.data.matchId)).data.owner == uid()
         && (getAfter(matchPath(request.resource.data.matchId)).data.get('code', null) == code
           || getAfter(/databases/$(database)/documents/matches/$(request.resource.data.matchId)/private/code).data.code == code);
-      allow update, delete: if false;
+      // Only a code that anyone could read, in a match of the previous app
+      // version, is given up, as the owner takes it out of the match (below).
+      allow delete: if signedIn()
+        && get(matchPath(resource.data.matchId)).data.owner == uid()
+        && get(matchPath(resource.data.matchId)).data.get('code', null) == code
+        && !('code' in getAfter(matchPath(resource.data.matchId)).data);
+      allow update: if false;
     }
 
     match /matches/{matchId} {
@@ -324,13 +330,12 @@ service cloud.firestore {
       }
 
       // The user knows the code of the match: they write it in a record only
-      // the rules read, along with their join (D41). A match the previous app
-      // version created keeps its code in its public data until its owner opens
-      // it. A match without any code takes no one until it gets one.
+      // the rules read, along with their join (D41). A match without a private
+      // code, or that the previous app version created with a public one, takes
+      // no one until its owner opens it and it gets one.
       function givesMatchCode() {
         let given = getAfter(/databases/$(database)/documents/matches/$(matchId)/joins/$(uid())).data.code;
-        let public = resource.data.get('code', null);
-        return given == (public != null ? public : get(privateCodePath()).data.code);
+        return given == get(privateCodePath()).data.code;
       }
 
       // A signed-in user adds themselves as a `user` player while players are
@@ -674,12 +679,14 @@ service cloud.firestore {
         && validOffer(request.resource.data)
         && isNewOfferStamped();
 
-      // The owner moves the code the previous app version left in the match, in
-      // public, to `private/code`. The code itself stays the same.
+      // The owner replaces the code the previous app version left in the match,
+      // where anyone could read it, with a new one in `private/code`. The old
+      // code is given up in the same write.
       allow update: if isOwner()
         && changedKeys() == ['code'].toSet()
         && !('code' in request.resource.data)
-        && getAfter(privateCodePath()).data.code == resource.data.code;
+        && getAfter(privateCodePath()).data.code != resource.data.code
+        && !existsAfter(/databases/$(database)/documents/matchCodes/$(resource.data.code));
 
       allow update: if changesAtMostTwoPlayers()
         && (isSelfJoin() || isSelfReturn() || isOfferAccepted() || isOfferDeclined()

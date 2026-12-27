@@ -396,14 +396,12 @@ describe('matches', () => {
       await assertFails(joinMatch(bobJoining()));
     });
 
-    it('asks for the code of a match that still keeps it in public', async () => {
+    it('does not let a user join with a code the match still keeps in public', async () => {
       await env.withSecurityRulesDisabled(async (context) => {
         await deleteDoc(doc(context.firestore(), 'matches/m1/private/code'));
       });
       await updateMatch({ code: CODE });
-      await assertFails(joinMatch(bobJoining(), null));
-      await assertFails(joinMatch(bobJoining(), 'ABCDEF'));
-      await assertSucceeds(joinMatch(bobJoining()));
+      await assertFails(joinMatch(bobJoining()));
     });
 
     it('keeps the code a user joined with from everyone', async () => {
@@ -2116,25 +2114,59 @@ describe('match codes', () => {
       });
     });
 
-    function hideCode(userId: string, code = CODE) {
-      const store = db(userId);
-      const batch = writeBatch(store);
+    /**
+     * Gives the match a new private code in place of the public one, as the app
+     * does, except for the steps left out.
+     */
+    function replaceCode(
+      userId: string,
+      { code = 'ABCDEF', dropOld = true, dropPublic = true, store = true } = {},
+    ) {
+      const database = db(userId);
+      const batch = writeBatch(database);
 
-      batch.update(doc(store, 'matches/m1'), { code: deleteField() });
-      batch.set(doc(store, 'matches/m1/private/code'), { code });
+      if (dropPublic) {
+        batch.update(doc(database, 'matches/m1'), { code: deleteField() });
+      }
+
+      if (dropOld) {
+        batch.delete(doc(database, `matchCodes/${CODE}`));
+      }
+
+      if (store) {
+        batch.set(doc(database, 'matches/m1/private/code'), { code });
+        batch.set(doc(database, `matchCodes/${code}`), { matchId: 'm1' });
+      }
 
       return batch.commit();
     }
 
-    it('lets the owner move it out of the match', async () => {
-      await assertFails(hideCode(ALICE));
-      await assertSucceeds(hideCode(OWNER));
+    it('lets only the owner replace it with a private one', async () => {
+      await assertFails(replaceCode(ALICE));
+      await assertFails(replaceCode(BOB));
+      await assertSucceeds(replaceCode(OWNER));
     });
 
-    it('does not let the owner drop or change it', async () => {
+    it('does not let the owner keep the code everyone could read', async () => {
+      await assertFails(replaceCode(OWNER, { dropOld: false }));
+      await assertFails(replaceCode(OWNER, { code: CODE, dropOld: false }));
+    });
+
+    it('does not let the owner leave the match without a code', async () => {
+      await assertFails(replaceCode(OWNER, { store: false }));
       await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { code: deleteField() }));
       await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { code: null }));
-      await assertFails(hideCode(OWNER, 'ABCDEF'));
+    });
+
+    it('does not let anyone free the code while the match keeps it', async () => {
+      await assertFails(replaceCode(OWNER, { dropPublic: false }));
+      await assertFails(deleteDoc(doc(db(OWNER), `matchCodes/${CODE}`)));
+      await assertFails(deleteDoc(doc(db(BOB), `matchCodes/${CODE}`)));
+    });
+
+    it('never frees the private code', async () => {
+      await assertSucceeds(replaceCode(OWNER));
+      await assertFails(deleteDoc(doc(db(OWNER), 'matchCodes/ABCDEF')));
     });
 
     it('still lets the previous app create one', async () => {

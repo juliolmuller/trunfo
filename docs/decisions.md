@@ -425,4 +425,5 @@ Anyone with the link of a match could join it, and its code showed to every visi
 - The match is public, so the code moved out of it, to `matches/{matchId}/private/code`, which the security rules let only those people read.
 - The security rules check the code too. A user joining writes the code they have in `matches/{matchId}/joins/{userId}`, which no one can read, in the same write, and the rules compare the two.
 - A removed user who comes back with the record they kept needs no code, and neither do guests, whom the owner adds.
-- A match created before this has its code moved when its owner opens it while it is accepting players. Until then, joining it takes the code all the same. A version of the app from before this can't join matches: it has to be updated.
+- The code of a match created before this was public, so anyone may have read it. When its owner opens the match while it is accepting players, it gets a new private code, and the old one stops working, even for people it was shared with. Until then, no one can join it.
+- A version of the app from before this can't join matches: it has to be updated.
