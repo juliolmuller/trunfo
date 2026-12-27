@@ -27,7 +27,10 @@ import {
  * createdAt, closedAt. `bidSum` is kept for the security rules only; the app
  * adds up the bids from `entries`. users/{userId}: name, photoURL, updatedAt,
  * the user's public profile. matchCodes/{code}: matchId, the match a code
- * opens.
+ * opens. matches/{matchId}/private/code: code, which only the owner and the
+ * players at the table read; matches created before it have the code in the
+ * match, until their owner opens them. matches/{matchId}/joins/{userId}: code,
+ * the one a user joined with, joinedAt, for the security rules only (D41).
  */
 
 function toDate(value: unknown): Date | null {
@@ -100,7 +103,6 @@ export function matchFromDoc(id: string, data: DocumentData): Match {
 
   return {
     id,
-    code: typeof data.code === 'string' ? data.code : null,
     name: String(data.name ?? ''),
     owner: String(data.owner ?? ''),
     createdBy: String(data.createdBy ?? ''),

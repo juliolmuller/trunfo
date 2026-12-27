@@ -22,21 +22,16 @@ import Stack from '@mui/material/Stack';
 import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 
-import { useMyMatches } from '~/data/hooks';
 import {
-  cancelOwnershipOffer,
   InvalidRecordError,
-  OfferGoneError,
-  offerOwnership,
   type SeenState,
   setStatus,
   SettingsLockedError,
   StaleHandError,
   updateMatchDetails,
 } from '~/data/matches';
-import { ownershipCandidates } from '~/domain/ownership';
 import { previousPhase } from '~/domain/phases';
 import { areSettingsLocked, MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
@@ -49,18 +44,10 @@ import { useDialog } from '../../components/useDialog';
 import { t } from '../../i18n/t';
 import { MenuKey } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
-import { type MatchView } from './types';
+import { TransferDialog } from './TransferDialog';
+import { type MatchView, type OwnerDialogProps } from './types';
 
 type DialogKey = 'close' | 'settings' | 'status' | 'transfer';
-
-interface DialogProps {
-  /**
-   * Closes this opening of the dialog, once a save started now succeeds.
-   */
-  closer: () => () => void;
-  onClose: () => void;
-  view: MatchView;
-}
 
 /**
  * The message for a failed status change: the match moved on, the change isn't
@@ -99,7 +86,7 @@ function DevBadge(): ReactNode {
   );
 }
 
-function StatusDialog({ view, onClose, closer }: DialogProps): ReactNode {
+function StatusDialog({ view, onClose, closer }: OwnerDialogProps): ReactNode {
   const { pending, run } = useAction();
   const [status, setValue] = useState<MatchStatus>(view.match.status);
   // The state the owner saw on opening, which the change is bound to.
@@ -146,7 +133,7 @@ function StatusDialog({ view, onClose, closer }: DialogProps): ReactNode {
   );
 }
 
-function SettingsDialog({ view, onClose, closer }: DialogProps): ReactNode {
+function SettingsDialog({ view, onClose, closer }: OwnerDialogProps): ReactNode {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
   const { pending, run } = useAction();
@@ -196,111 +183,6 @@ function SettingsDialog({ view, onClose, closer }: DialogProps): ReactNode {
           }}
         >
           {t('settings.save')}
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
-
-/**
- * Offers the match to a user who played in any of the owner's matches, or
- * withdraws the pending offer. The match stays the owner's until the user
- * accepts (docs/decisions.md#d15-ownership-passes-through-an-offer). The
- * players of this match are always candidates, even while or if the owner's
- * other matches fail to load.
- */
-function TransferDialog({ view, onClose, closer }: DialogProps): ReactNode {
-  const offering = useAction();
-  const canceling = useAction();
-  const { matches, error } = useMyMatches(view.match.owner);
-  const candidates = useMemo(
-    () => ownershipCandidates([view.match, ...(error ? [] : (matches ?? []))], view.match.owner),
-    [error, matches, view.match],
-  );
-  const busy = offering.pending || canceling.pending;
-  const offer = view.match.offer;
-  const [picked, setPicked] = useState('');
-  const target = candidates.some((candidate) => candidate.userId === picked)
-    ? picked
-    : (candidates.find((candidate) => candidate.userId !== offer?.userId)?.userId ?? '');
-  const chosen = candidates.find((candidate) => candidate.userId === target);
-  const loading = matches === undefined && !error;
-
-  return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{t('owner.transfer.title')}</DialogTitle>
-      <DialogContent>
-        {offer && (
-          <Alert
-            severity="info"
-            sx={{ mb: 2 }}
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                loading={canceling.pending}
-                disabled={busy || !offer.madeAt}
-                onClick={() =>
-                  canceling.run(() => cancelOwnershipOffer(view.match.id, offer), {
-                    success: t('owner.transfer.canceled'),
-                    error: (error) =>
-                      error instanceof OfferGoneError
-                        ? t('owner.transfer.gone')
-                        : t('match.actionError'),
-                  })
-                }
-              >
-                {t('owner.transfer.cancel')}
-              </Button>
-            }
-          >
-            {t('owner.transfer.pending', { name: offer.name })}
-          </Alert>
-        )}
-        {error && (
-          <Alert severity="warning" sx={{ mb: 2 }}>
-            {t('owner.transfer.loadError')}
-          </Alert>
-        )}
-        <DialogContentText sx={{ mb: 2 }}>
-          {loading || candidates.length ? t('owner.transfer.body') : t('owner.transfer.empty')}
-        </DialogContentText>
-        {candidates.length > 0 && (
-          <TextField
-            select
-            label={t('owner.transfer.label')}
-            value={target}
-            onChange={(event) => setPicked(event.target.value)}
-          >
-            {candidates.map((candidate) => (
-              <MenuItem key={candidate.userId} value={candidate.userId}>
-                {candidate.name}
-              </MenuItem>
-            ))}
-          </TextField>
-        )}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose}>{t('common.cancel')}</Button>
-        <Button
-          variant="contained"
-          loading={offering.pending}
-          disabled={busy || !chosen || chosen.userId === offer?.userId}
-          onClick={() => {
-            if (!chosen) {
-              return;
-            }
-
-            const closeThis = closer();
-
-            offering
-              .run(() => offerOwnership(view.match.id, chosen), {
-                success: t('owner.transfer.sent', { name: chosen.name }),
-              })
-              .then((ok) => ok && closeThis());
-          }}
-        >
-          {t('owner.transfer.submit')}
         </Button>
       </DialogActions>
     </Dialog>

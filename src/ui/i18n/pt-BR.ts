@@ -115,6 +115,9 @@ export const ptBR = {
   'home.greeting': 'Oi, {name}!',
   'home.newMatch': 'Novo jogo',
   'home.myMatches': 'Seus jogos',
+  'home.toFollow': 'Outros jogos em andamento',
+  'home.toFollow.error': 'Não deu para carregar os outros jogos em andamento.',
+  'home.toFollow.showAll': 'Ver todos ({count})',
   'home.showClosed': 'Exibir jogos encerrados',
   'home.noneOpen.title': 'Nenhum jogo aberto agora',
   'home.noneOpen.body': 'Para rever os antigos, ative “Exibir jogos encerrados”.',
@@ -240,6 +243,9 @@ export const ptBR = {
   'owner.transfer.canceled': 'Oferta cancelada.',
   'owner.transfer.gone':
     'Esta oferta já foi respondida ou trocada por outra. Confira a oferta atual e tente de novo.',
+  'owner.lowBattery':
+    'Bateria abaixo de 25%. Se este aparelho desligar, o jogo fica sem ninguém no controle.',
+  'owner.lowBattery.dismiss': 'Entendi',
   'owner.close': 'Encerrar o jogo',
   'owner.statusStale':
     'O jogo mudou enquanto isso. Feche esta janela, abra de novo para conferir e tente outra vez.',
@@ -273,6 +279,12 @@ export const ptBR = {
   'players.join': 'Entrar no jogo',
   'players.joined': 'Você está no jogo!',
   'players.joinError': 'Não deu para entrar no jogo.',
+  'players.code.title': 'Digite o código do jogo',
+  'players.code.body':
+    'Peça o código a quem já está no jogo, ou aponte a câmera para o QR Code na tela dessa pessoa.',
+  'players.code.outdated':
+    'O código deste jogo vai mudar. Peça para o dono abrir o jogo e mostrar o novo.',
+  'players.code.wrong': 'Esse não é o código deste jogo. Confira e tente de novo.',
   'players.signInToJoin': 'Entre com sua conta Google para participar.',
   'players.addGuest': 'Adicionar jogador sem conta',
   'players.addGuest.label': 'Nome do jogador',

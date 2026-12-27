@@ -29,6 +29,7 @@ import {
   isValidBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
+import { FOLLOWABLE_STATUSES, matchesToFollow } from '~/domain/following';
 import { generateMatchCode } from '~/domain/matchCode';
 import { canReopen } from '~/domain/permissions';
 import {
@@ -40,6 +41,7 @@ import {
   hasRoomForPlayer,
   isLateJoin,
   movePlayer,
+  playerOfUser,
 } from '~/domain/players';
 import { isValidTricks, scoringProblem } from '~/domain/reporting';
 import {
@@ -81,6 +83,8 @@ type Unsubscribe = () => void;
 const matchesRef = () => collection(db, 'matches');
 const matchRef = (matchId: string) => doc(db, 'matches', matchId);
 const matchCodeRef = (code: string) => doc(db, 'matchCodes', code);
+const privateCodeRef = (matchId: string) => doc(db, 'matches', matchId, 'private', 'code');
+const joinRef = (matchId: string, userId: string) => doc(db, 'matches', matchId, 'joins', userId);
 const handsRef = (matchId: string) => collection(db, 'matches', matchId, 'hands');
 const handRef = (matchId: string, handId: string) => doc(db, 'matches', matchId, 'hands', handId);
 
@@ -166,6 +170,30 @@ export function subscribeOfferedMatches(
 }
 
 /**
+ * The matches in progress a user can follow besides their own, newest first.
+ * They are sorted here, and not in the query, which would need an index
+ * deployed by hand
+ * (docs/decisions.md#d20-vercel-publishes-the-security-rules).
+ */
+export function subscribeMatchesToFollow(
+  userId: string,
+  onNext: (matches: Match[]) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(matchesRef(), where('status', 'in', FOLLOWABLE_STATUSES)),
+    (snapshot) =>
+      onNext(
+        matchesToFollow(
+          snapshot.docs.map((matchDoc) => matchFromDoc(matchDoc.id, matchDoc.data())),
+          userId,
+        ),
+      ),
+    onError,
+  );
+}
+
+/**
  * A name cut to `MAX_NAME_LENGTH`, the longest the security rules accept.
  */
 function playerName(name: string): string {
@@ -221,19 +249,43 @@ async function withNewCode(write: (code: string) => Promise<void>): Promise<void
 }
 
 /**
- * Gives a code to a match created before codes existed. Changes nothing if it
- * has one by now.
+ * Gives a match without a private code its own. One created by an earlier
+ * version of the app has a code in its public data, which anyone could read, so
+ * that one is given up. Changes nothing if it has a private code by now.
  */
 export async function assignMatchCode(matchId: string): Promise<void> {
   await withNewCode((code) =>
     runTransaction(db, async (transaction) => {
-      if ((await currentMatchIn(transaction, matchId)).code !== null) {
+      if ((await transaction.get(privateCodeRef(matchId))).exists()) {
         return;
       }
 
-      transaction.update(matchRef(matchId), { code });
+      const publicCode: unknown = (await currentMatchDataIn(transaction, matchId)).code;
+
+      if (typeof publicCode === 'string') {
+        transaction.update(matchRef(matchId), { code: deleteField() });
+        transaction.delete(matchCodeRef(publicCode));
+      }
+
+      transaction.set(privateCodeRef(matchId), { code });
       transaction.set(matchCodeRef(code), { matchId });
     }),
+  );
+}
+
+/**
+ * The code of a match, or `null` while it has none. Only the owner and the
+ * players at the table may read it.
+ */
+export function subscribeMatchCode(
+  matchId: string,
+  onNext: (code: null | string) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    privateCodeRef(matchId),
+    (snapshot) => onNext(snapshot.exists() ? String(snapshot.data().code) : null),
+    onError,
   );
 }
 
@@ -288,7 +340,6 @@ export async function createMatch(
 
       transaction.set(ref, {
         name: name.trim(),
-        code,
         owner: owner.id,
         createdBy: owner.id,
         createdAt: serverTimestamp(),
@@ -301,6 +352,7 @@ export async function createMatch(
         activePlayerIds: ownerPlays ? [owner.id] : [],
         lastSeat: ownerPlays ? 1 : 0,
       });
+      transaction.set(privateCodeRef(ref.id), { code });
       transaction.set(matchCodeRef(code), { matchId: ref.id });
     }),
   );
@@ -327,8 +379,10 @@ async function addPlayerInTransaction(
   matchId: string,
   build: (seat: number, match: Match, profile: null | Profile) => DocumentData,
   playerId: string,
-  memberId?: string,
+  member?: { code: null | string; id: string },
 ): Promise<void> {
+  const memberId = member?.id;
+
   await runTransaction(db, async (transaction) => {
     const snapshot = await transaction.get(matchRef(matchId));
     const match = matchFromDoc(snapshot.id, snapshot.data() ?? {});
@@ -373,7 +427,16 @@ async function addPlayerInTransaction(
     };
 
     if (memberId) {
+      if (typeof snapshot.data()?.code === 'string') {
+        throw new PublicMatchCodeError();
+      }
+
       changes.memberIds = arrayUnion(memberId);
+      // The security rules let the user in only if this is the match's code.
+      transaction.set(joinRef(matchId, memberId), {
+        code: member.code,
+        joinedAt: serverTimestamp(),
+      });
     }
 
     transaction.update(matchRef(matchId), changes);
@@ -381,13 +444,50 @@ async function addPlayerInTransaction(
 }
 
 /**
- * Adds the signed-in user as a player. Everyone starts at 0; one joining after
- * the first hand was closed is marked a late joiner, read from the match as it
- * is now, so the owner can set the score the table agrees on
- * (setStartingScore). A user who was removed but kept their record comes back
- * to the table with it instead.
+ * Thrown when a user joins without the code of the match.
  */
-export async function joinMatch(match: Match, user: User): Promise<void> {
+export class WrongMatchCodeError extends Error {
+  public constructor(message = 'This is not the code of the match.') {
+    super(message);
+    this.name = 'WrongMatchCodeError';
+  }
+}
+
+/**
+ * Thrown when a user joins a match created by an earlier version of the app,
+ * whose code is still in its public data. The security rules take no one until
+ * its owner opens it and it gets a private code (assignMatchCode).
+ */
+export class PublicMatchCodeError extends Error {
+  public constructor(message = 'The match has no private code yet.') {
+    super(message);
+    this.name = 'PublicMatchCodeError';
+  }
+}
+
+/**
+ * Whether `code` opens this match. A code that is refused opens one that is not
+ * accepting players, so not the one the user is joining.
+ */
+async function isCodeOf(matchId: string, code: null | string): Promise<boolean> {
+  const result = code === null ? null : await findMatchByCode(code);
+
+  return result?.status === 'found' && result.matchId === matchId;
+}
+
+/**
+ * Adds the signed-in user as a player, with the code of the match
+ * (`WrongMatchCodeError`, `PublicMatchCodeError`). Everyone starts at 0; one
+ * joining after the first hand was closed is marked a late joiner, read from
+ * the match as it is now, so the owner can set the score the table agrees on
+ * (setStartingScore). A user who was removed but kept their record comes back
+ * to the table with it instead, without a code.
+ */
+export async function joinMatch(match: Match, user: User, code: null | string): Promise<void> {
+  if (!playerOfUser(match, user.id) && !(await isCodeOf(match.id, code))) {
+    throw new WrongMatchCodeError();
+  }
+
   await addPlayerInTransaction(
     match.id,
     (seat, current, profile) =>
@@ -397,7 +497,7 @@ export async function joinMatch(match: Match, user: User): Promise<void> {
         isLateJoin(current.handsPlayed),
       ),
     user.id,
-    user.id,
+    { code, id: user.id },
   );
 }
 

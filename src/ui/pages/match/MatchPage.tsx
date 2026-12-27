@@ -13,7 +13,7 @@ import { useParams } from 'react-router';
 
 import { useAuth, useMatch } from '~/data/hooks';
 import { isOfferedTo } from '~/domain/ownership';
-import { canManage, hasResults, isOwner } from '~/domain/permissions';
+import { canManage, hasResults, isInProgress, isOwner } from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
 import { scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { MatchStatus } from '~/domain/types';
@@ -28,6 +28,7 @@ import { PageContainer } from '../../layout/PageContainer';
 import { useEntryScroll, useEntryScrollRef, useEntryState } from '../../layout/useEntryState';
 import { EMPHASIZED_DECELERATE, TAB_MOTION_MS } from '../../theme/motion';
 import { NotFoundPage } from '../not-found/NotFoundPage';
+import { BatteryWarning } from './BatteryWarning';
 import { HistoryPanel } from './HistoryPanel';
 import { MatchHeader } from './MatchHeader';
 import { PhasePanel } from './phases/PhasePanel';
@@ -186,6 +187,7 @@ export function MatchPage(): ReactNode {
     <KeyboardProvider>
       <TableOrderProvider>
         <Stack spacing={2}>
+          {view.isOwner && isInProgress(view.match) && <BatteryWarning view={view} />}
           <MatchHeader
             tableShown={wide || shownTab === 'table'}
             view={view}

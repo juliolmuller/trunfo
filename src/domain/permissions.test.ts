@@ -8,6 +8,8 @@ import {
   canPlaceOwnBid,
   canReopen,
   canReportOwnTricks,
+  canSeeMatchCode,
+  isInProgress,
   isOwner,
 } from './permissions';
 
@@ -44,6 +46,27 @@ describe('canManage', () => {
     it('lets no one manage it', () => {
       expect(canManage(buildMatch({ status: 'closed' }), 'owner-uid')).toBe(false);
     });
+  });
+});
+
+describe('canSeeMatchCode', () => {
+  it('lets the owner see it, playing or not', () => {
+    expect(canSeeMatchCode(buildMatch({ players }), 'owner-uid')).toBe(true);
+  });
+
+  it('lets a player at the table see it', () => {
+    expect(canSeeMatchCode(buildMatch({ players }), 'u1')).toBe(true);
+  });
+
+  it('hides it from a player who left', () => {
+    const left = [buildPlayer({ seat: 1, id: 'u1', kind: 'user', active: false })];
+
+    expect(canSeeMatchCode(buildMatch({ players: left }), 'u1')).toBe(false);
+  });
+
+  it('hides it from anyone else, and when signed out', () => {
+    expect(canSeeMatchCode(buildMatch({ players }), 'new-user')).toBe(false);
+    expect(canSeeMatchCode(buildMatch({ players }), null)).toBe(false);
   });
 });
 
@@ -152,5 +175,32 @@ describe('canReopen', () => {
 
   it('refuses while the match is not closed', () => {
     expect(canReopen(buildMatch({ ...closed, status: 'awaiting' }), 'owner-uid')).toBe(false);
+  });
+});
+
+describe('isInProgress', () => {
+  it.each(['awaiting', 'bidding', 'playing', 'scoring'] as const)(
+    'is true while the match is %s',
+    (status) => {
+      expect(isInProgress(buildMatch({ status }))).toBe(true);
+    },
+  );
+
+  it('is false before the match starts', () => {
+    expect(isInProgress(buildMatch({ status: 'players joining' }))).toBe(false);
+  });
+
+  it('is true while the match receives players between hands', () => {
+    expect(isInProgress(buildMatch({ status: 'players joining', handsPlayed: 1 }))).toBe(true);
+  });
+
+  it('is true while the match receives players with a hand dealt', () => {
+    expect(isInProgress(buildMatch({ status: 'players joining', currentHandId: 'hand-0' }))).toBe(
+      true,
+    );
+  });
+
+  it('is false once the match is closed', () => {
+    expect(isInProgress(buildMatch({ status: 'closed', handsPlayed: 3 }))).toBe(false);
   });
 });

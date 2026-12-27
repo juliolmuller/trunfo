@@ -106,13 +106,22 @@ service cloud.firestore {
       allow get: if resource == null
         || get(matchPath(resource.data.matchId)).data.status == 'players joining';
       allow list: if false;
+      // The match keeps the code out of its public data (D41). The previous app
+      // version still creates matches with the code in it.
       allow create: if signedIn()
         && isMatchCode(code)
         && request.resource.data.keys().hasOnly(['matchId'])
         && request.resource.data.matchId is string
         && getAfter(matchPath(request.resource.data.matchId)).data.owner == uid()
-        && getAfter(matchPath(request.resource.data.matchId)).data.code == code;
-      allow update, delete: if false;
+        && (getAfter(matchPath(request.resource.data.matchId)).data.get('code', null) == code
+          || getAfter(/databases/$(database)/documents/matches/$(request.resource.data.matchId)/private/code).data.code == code);
+      // Only a code that anyone could read, in a match of the previous app
+      // version, is given up, as the owner takes it out of the match (below).
+      allow delete: if signedIn()
+        && get(matchPath(resource.data.matchId)).data.owner == uid()
+        && get(matchPath(resource.data.matchId)).data.get('code', null) == code
+        && !('code' in getAfter(matchPath(resource.data.matchId)).data);
+      allow update: if false;
     }
 
     match /matches/{matchId} {
@@ -316,7 +325,23 @@ service cloud.firestore {
           : player.startingScore == (late ? resource.data.settings.get('lateJoinStartingScore', 0) : 0);
       }
 
-      // A signed-in user adds themselves as a `user` player while players are joining.
+      function privateCodePath() {
+        return /databases/$(database)/documents/matches/$(matchId)/private/code;
+      }
+
+      // The user knows the code of the match: they write it in a record only
+      // the rules read, along with their join (D41), so a record left from an
+      // earlier join doesn't let them in again. A match without a private
+      // code, or that the previous app version created with a public one, takes
+      // no one until its owner opens it and it gets one.
+      function givesMatchCode() {
+        let join = getAfter(/databases/$(database)/documents/matches/$(matchId)/joins/$(uid())).data;
+        return join.joinedAt == request.time
+          && join.code == get(privateCodePath()).data.code;
+      }
+
+      // A signed-in user adds themselves as a `user` player while players are
+      // joining, with the code of the match.
       function isSelfJoin() {
         let players = request.resource.data.players.diff(resource.data.players);
         let player = request.resource.data.players[uid()];
@@ -333,7 +358,8 @@ service cloud.firestore {
           && joinsWithStartingScore(player)
           && player.joinedAt == request.time
           && request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().union([uid()].toSet())
-          && seatMoveAllowsSeats();
+          && seatMoveAllowsSeats()
+          && givesMatchCode();
       }
 
       // A user whose record stayed after they were removed comes back to the
@@ -387,23 +413,28 @@ service cloud.firestore {
       }
 
       // Anyone with a match's link can open it (docs/requirements.md#access), but
-      // a list only returns the matches the user owns or takes part in, or the
-      // ones offered to them: the query must filter on the user's own id in
-      // `memberIds` or `offeredTo`.
+      // a list only returns, to a signed-in user, the matches they own or take
+      // part in, the ones offered to them, and the ones in progress, which
+      // anyone signed in can follow (D38): the query must filter on the user's
+      // own id in `memberIds` or `offeredTo`, or on these statuses. Matches
+      // still accepting players and closed ones stay out of everyone else's
+      // reach without the link.
       allow get: if true;
       allow list: if signedIn()
-        && (uid() in resource.data.memberIds || resource.data.offeredTo == uid());
+        && (uid() in resource.data.memberIds
+          || resource.data.offeredTo == uid()
+          || resource.data.status in ['awaiting', 'bidding', 'playing', 'scoring']);
 
-      // The code is this match's own: its record in `matchCodes` is written
-      // along with it (D26).
+      // The code the previous app version puts in the match it creates is this
+      // match's own: its record in `matchCodes` is written along with it (D26).
       function takesCode() {
         let code = request.resource.data.code;
         return isMatchCode(code)
           && getAfter(/databases/$(database)/documents/matchCodes/$(code)).data.matchId == matchId;
       }
 
-      // The previous app version creates matches without a code: they are still
-      // accepted, and get one later (below).
+      // The code of a new match goes in `private/code` (below). A match without
+      // one gets it when its owner opens it.
       allow create: if signedIn()
         && validMatchShape(request.resource.data)
         && (request.resource.data.get('code', null) == null || takesCode())
@@ -665,12 +696,14 @@ service cloud.firestore {
         && request.resource.data.currentHandId == null
         && keepsCurrentHandPointer();
 
-      // The owner gives a code to a match that has none, created before codes
-      // existed. Once given, it never changes.
+      // The owner replaces the code the previous app version left in the match,
+      // where anyone could read it, with a new one in `private/code`. The old
+      // code is given up in the same write.
       allow update: if isOwner()
         && changedKeys() == ['code'].toSet()
-        && resource.data.get('code', null) == null
-        && takesCode();
+        && !('code' in request.resource.data)
+        && getAfter(privateCodePath()).data.code != resource.data.code
+        && !existsAfter(/databases/$(database)/documents/matchCodes/$(resource.data.code));
 
       allow update: if changesAtMostTwoPlayers()
         && (isSelfJoin() || isSelfReturn() || isOfferAccepted() || isOfferDeclined()
@@ -691,6 +724,38 @@ service cloud.firestore {
       }
 
       allow delete: if false;
+
+      // The code people join with, apart from the match, which anyone can read
+      // (D41). Only the owner and the user players at the table see it. The
+      // owner gives it once, with its record in `matchCodes`, and it never
+      // changes. A match that still has a public code loses that one in the same
+      // write.
+      match /private/code {
+        allow get: if signedIn() && isAtTable(get(/databases/$(database)/documents/matches/$(matchId)).data);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['code'])
+          && isMatchCode(request.resource.data.code)
+          && getAfter(/databases/$(database)/documents/matches/$(matchId)).data.owner == uid()
+          && !('code' in getAfter(/databases/$(database)/documents/matches/$(matchId)).data)
+          && getAfter(/databases/$(database)/documents/matchCodes/$(request.resource.data.code)).data.matchId == matchId;
+        allow list, update, delete: if false;
+
+        function isAtTable(data) {
+          return data.owner == uid()
+            || (uid() in data.activePlayerIds && data.players[uid()].kind == 'user');
+        }
+      }
+
+      // The code a user joins with, for the rules alone to check
+      // (givesMatchCode). No one reads it, so it gives the code away to no one.
+      match /joins/{userId} {
+        allow read, delete: if false;
+        allow create, update: if signedIn()
+          && uid() == userId
+          && request.resource.data.keys().hasOnly(['code', 'joinedAt'])
+          && isMatchCode(request.resource.data.code)
+          && request.resource.data.joinedAt == request.time;
+      }
 
       match /hands/{handId} {
         function parentMatch() {

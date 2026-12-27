@@ -399,6 +399,34 @@ The podium showed the first three players listed, so a tie put someone on a lowe
 - There is one step per place, and tied players stand together on it. Their score shows once, since it is the same.
 - Places are the scoreboard's own. After two winners comes the third place, with no second step, so the podium never disagrees with the scoreboard.
 
+## D37. The owner is warned of a low battery
+
+**Date:** 2026-12-26 · **Status:** accepted
+
+Only the owner can run the match, so if their device turns off, the table is stuck. Ju asked for the app to check that the owner has at least 25% of battery while a match is in progress, and to warn them otherwise, with a button to pass the match to another player. So:
+
+- The warning shows below 25%, and only while the device is not charging.
+- A match is in progress from its start until it is closed, also while it receives players between hands. If the owner goes back to receiving players before the first hand is dealt, it is not: nothing was played yet, and the stored match is the same as one that never started. The warning is back once the match starts again.
+- The button opens the same transfer as the owner's menu, so the other player still has to accept it ([D15](#d15-ownership-passes-through-an-offer)). That is one more reason to warn at 25%, and not when the battery is almost gone.
+- The warning is on the match page and stays at the top while it scrolls. It is not a window, which would take the keys from an owner typing bids or results.
+- Once dismissed, it comes back only if the battery recovers and gets low again, or if the owner opens the match anew.
+- The battery level stays on the device: it is never sent to the match, so the other players see nothing.
+- Safari and Firefox don't tell a page the battery level. There is no way around it in a web app, so an owner on an iPhone gets no warning.
+
+## D38. Signed-in users can follow any match in progress
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+Ju asked for signed-in people to see the matches in progress and follow any of them, in a section like the list of their own matches, right above it. So:
+
+- The section lists every match that is `AWAITING`, `BIDDING`, `PLAYING` or `SCORING`, whoever owns it. Until now a match could only be found by its link or code.
+- A match that is `PLAYERS_JOINING` is left out: listing it would invite strangers to join, and its code is meant for the people at the table ([D26](#d26-a-match-has-a-code-to-join-it)). A match that goes back to receiving players between hands leaves the section meanwhile, while whoever has it open keeps following it. Following a match doesn't let anyone join it: that takes its code ([D41](#d41-joining-a-match-takes-its-code)).
+- The user's own matches and the ones offered to them are left out too, since they show right below. That is why the section is called _Outros jogos em andamento_.
+- The list gives the app the whole match, as its link does. That includes who a pending offer of ownership is for ([D15](#d15-ownership-passes-through-an-offer)), by the same id and public name the players have.
+- Signed-out visitors don't get the section, and the security rules refuse them the list. They still follow a match by its link.
+- A match nobody closed stays in the section, as it is still in progress. So the section shows the six newest at first and the rest on request, and the user's own matches never end up far down the page.
+- The app sorts the matches and the query has no limit, so it needs no new index, which would have to be deployed by hand ([D20](#d20-vercel-publishes-the-security-rules)). At this scale the extra reads don't matter. With hundreds of matches left open, an index by status and creation date, with a limit, would be the next step.
+
 ## D39. A match closed without results can be reopened
 
 **Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** in who is on it, "Everyone whose place on the scoreboard is 1, 2 or 3 is on the podium" in [D36](#d36-tied-players-share-a-step-of-the-podium)
@@ -421,3 +449,18 @@ Setting any status by hand can skip a phase, such as collecting results without 
 - To undo a phase started by mistake, the owner's menu has _Corrigir palpites_ while the match is `PLAYING`, back to `BIDDING`, and _Retomar partida_ while it is `SCORING`, back to `PLAYING`. Neither shows in any other status. The bids and results already recorded stay.
 - Otherwise, the owner moves the match with the buttons of each phase, _Gerenciar jogadores_ between hands and _Encerrar o jogo_. During a hand, going back to receiving players means finishing or canceling the hand.
 - This is about what the app offers. The security rules still let the owner set the status of an open match.
+
+## D41. Joining a match takes its code
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+Anyone with the link of a match could join it, and its code showed to every visitor. Ju asked for the code to be what lets people in, and for only the people of the match to have it. This changes parts of [D26](#d26-a-match-has-a-code-to-join-it). So:
+
+- The QR code carries the code of the match, in `?pass=`. The app keeps it in memory and takes it out of the address before the page shows, so an address copied from the browser lets no one in. The link from the share button has no code either: it is for following the match.
+- Whoever scanned the QR code, or typed the code on the home page, joins without typing it. Anyone else is asked for it when they press the Join button. The code lasts while the app is open, so after reloading the page it is asked for.
+- Only the owner and the user players at the table see the code and the QR code, so any of them can bring in the next person. A player who leaves the table no longer does.
+- The match is public, so the code moved out of it, to `matches/{matchId}/private/code`, which the security rules let only those people read.
+- The security rules check the code too. A user joining writes the code they have in `matches/{matchId}/joins/{userId}`, which no one can read, in the same write, and the rules compare the two.
+- A removed user who comes back with the record they kept needs no code, and neither do guests, whom the owner adds.
+- The code of a match created before this was public, so anyone may have read it. When its owner opens the match while it is accepting players, it gets a new private code, and the old one stops working, even for people it was shared with. Until then, no one can join it.
+- A version of the app from before this can't join matches: it has to be updated.
