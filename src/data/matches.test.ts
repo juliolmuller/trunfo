@@ -45,6 +45,7 @@ import {
   setStartingScore,
   setStatus,
   SettingsLockedError,
+  setTrumpColor,
   StaleHandError,
   StalePlayerError,
   startHand,
@@ -1254,6 +1255,38 @@ describe('hand operations', () => {
       store.set('matches/match-1', { ...storedMatch(), activePlayerIds: ['p1'] });
 
       await expect(startHand('match-1', newHand)).rejects.toThrow(StaleHandError);
+    });
+  });
+
+  describe('setTrumpColor', () => {
+    it('sets the color of the hand and changes nothing else', async () => {
+      const before = { ...storedHand() };
+
+      await setTrumpColor('match-1', 'h0', 'green');
+
+      expect(storedHand()).toEqual({ ...before, trumpColor: 'green' });
+    });
+
+    it('sets it in the other phases of the hand too', async () => {
+      for (const status of ['playing', 'scoring']) {
+        store.set('matches/match-1', { ...storedMatch(), status });
+        await setTrumpColor('match-1', 'h0', status === 'playing' ? 'red' : 'blue');
+      }
+
+      expect(storedHand().trumpColor).toBe('blue');
+    });
+
+    it('clears it', async () => {
+      await setTrumpColor('match-1', 'h0', 'green');
+      await setTrumpColor('match-1', 'h0', null);
+
+      expect(storedHand().trumpColor).toBeNull();
+    });
+
+    it('refuses a hand that is no longer in progress', async () => {
+      store.set('matches/match-1', { ...storedMatch(), currentHandId: null });
+
+      await expect(setTrumpColor('match-1', 'h0', 'red')).rejects.toThrow(StaleHandError);
     });
   });
 

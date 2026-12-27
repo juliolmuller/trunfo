@@ -345,6 +345,20 @@ export const ptBR = {
   'players.startHint_other': 'Faltam {count} jogadores para começar.',
   'players.waitingOwner': 'Aguardando o dono do jogo começar.',
 
+  // Trump color
+  'trumpColor.title': 'Cor-trunfo',
+  'trumpColor.current': 'Cor-trunfo: {color}',
+  'trumpColor.set': 'Definir cor-trunfo',
+  'trumpColor.change': 'Mudar cor-trunfo: {color}',
+  'trumpColor.hint': 'Todos que acompanham a partida veem a cor.',
+  'trumpColor.draw': 'Sortear',
+  'trumpColor.drawn': 'Cor sorteada: {color}',
+  'trumpColor.clear': 'Tirar a cor',
+  'trumpColor.red': 'Vermelho',
+  'trumpColor.green': 'Verde',
+  'trumpColor.yellow': 'Amarelo',
+  'trumpColor.blue': 'Azul',
+
   // Awaiting
   'awaiting.title': 'Próxima partida',
   'awaiting.firstTitle': 'Primeira partida',

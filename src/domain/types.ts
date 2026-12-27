@@ -24,6 +24,12 @@ export const BidSumRule = {
 
 export type BidSumRule = (typeof BidSumRule)[keyof typeof BidSumRule];
 
+/**
+ * The four colors of the Elfer Raus deck the family plays Trunfo with.
+ */
+export const DECK_COLORS = ['red', 'green', 'yellow', 'blue'] as const;
+export type DeckColor = (typeof DECK_COLORS)[number];
+
 export type PlayerKind = 'guest' | 'user';
 
 export interface MatchSettings {
@@ -138,6 +144,11 @@ export interface Hand {
    */
   players: string[];
   playerTurn: null | string;
+  /**
+   * The trump color of the hand, or `null` while the owner hasn't set one. It
+   * is only information for the table: nothing in the match depends on it.
+   */
+  trumpColor: DeckColor | null;
 }
 
 /**

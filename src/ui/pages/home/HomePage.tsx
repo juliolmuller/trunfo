@@ -45,7 +45,7 @@ const heroCards = [
   { value: 7, suit: 'blue' as const },
   { value: 11, suit: 'red' as const },
   { value: 3, suit: 'green' as const },
-  { value: 20, suit: 'orange' as const },
+  { value: 20, suit: 'yellow' as const },
 ];
 
 interface HeroProps {

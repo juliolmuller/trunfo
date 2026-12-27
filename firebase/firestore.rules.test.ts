@@ -2326,8 +2326,8 @@ describe('hands', () => {
       await assertSucceeds(batch.commit());
     });
 
-    describe('cards per hand', () => {
-      async function deal(cardsPerHand: number) {
+    describe('cards per hand and trump color', () => {
+      async function deal(cardsPerHand: number, changes: Record<string, unknown> = {}) {
         await seed('awaiting', { closedAt: joinedAt });
         await updateMatch({ currentHandId: null, handsPlayed: 1 });
 
@@ -2347,6 +2347,7 @@ describe('hands', () => {
           bidSum: 0,
           createdAt: serverTimestamp(),
           closedAt: null,
+          ...changes,
         });
         batch.update(doc(ownerDb, 'matches/m1'), { status: 'bidding', currentHandId: 'h1' });
 
@@ -2359,6 +2360,10 @@ describe('hands', () => {
 
       it('does not let the owner deal more cards than the deck has', async () => {
         await assertFails(deal(41));
+      });
+
+      it('does not let the owner deal with a trump color, set only once the hand exists', async () => {
+        await assertFails(deal(2, { trumpColor: 'blue' }));
       });
     });
 
@@ -2647,6 +2652,81 @@ describe('hands', () => {
           closedAt: null,
         }),
       );
+    });
+  });
+
+  describe('trump color', () => {
+    const setColor = (userId: string | undefined, trumpColor: unknown) =>
+      updateDoc(doc(db(userId), 'matches/m1/hands/h0'), { trumpColor });
+
+    it('lets the owner set, change and clear it in every phase of the hand', async () => {
+      for (const status of ['bidding', 'playing', 'scoring']) {
+        await seed(status);
+
+        for (const color of ['red', 'green', 'yellow', 'blue', null]) {
+          await assertSucceeds(setColor(OWNER, color));
+        }
+      }
+    });
+
+    it('does not let the owner set anything but a color of the deck', async () => {
+      await seed('bidding');
+
+      for (const color of ['orange', '', 1, ['red']]) {
+        await assertFails(setColor(OWNER, color));
+      }
+    });
+
+    it('does not let anyone else set it: a player on turn, another user or a visitor', async () => {
+      await seed('bidding');
+
+      for (const userId of [ALICE, BOB, undefined]) {
+        await assertFails(setColor(userId, 'red'));
+      }
+    });
+
+    it('does not let a player set it along with their own bid or result', async () => {
+      await seed('bidding');
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}.bid`]: 1,
+          playerTurn: 'g2',
+          bidSum: 1,
+          trumpColor: 'red',
+        }),
+      );
+
+      await seed('scoring');
+      await assertFails(
+        updateDoc(doc(db(ALICE), 'matches/m1/hands/h0'), {
+          [`entries.${ALICE}.tricksWon`]: 1,
+          trumpColor: 'red',
+        }),
+      );
+    });
+
+    it('does not let the owner set, change or clear it once the hand is closed', async () => {
+      const closed = { closedAt: joinedAt };
+
+      await seed('awaiting', closed);
+      await updateMatch({ currentHandId: null });
+      await assertFails(setColor(OWNER, 'red'));
+
+      await seed('awaiting', { ...closed, trumpColor: 'green' });
+      await updateMatch({ currentHandId: null });
+      await assertFails(setColor(OWNER, 'red'));
+      await assertFails(setColor(OWNER, null));
+      await assertFails(setColor(OWNER, deleteField()));
+
+      // Its bids and results can still be corrected.
+      await assertSucceeds(
+        updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { 'entries.g2.bid': 1 }),
+      );
+    });
+
+    it('does not let the owner set it once the match is closed', async () => {
+      await seed('closed');
+      await assertFails(setColor(OWNER, 'red'));
     });
   });
 
