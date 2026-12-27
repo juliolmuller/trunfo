@@ -108,9 +108,9 @@ The diagram shows the normal flow. The owner can also close the match from any s
 | ----------------- | ----------------- | -------------------- | ------------------------------------------------------------------------- |
 | `PLAYERS_JOINING` | `players joining` | Recebendo jogadores  | Signed-in users can join the match by themselves.                         |
 | `AWAITING`        | `awaiting`        | Aguardando           | The match is in progress, between hands. The owner sets up the next hand. |
-| `BIDDING`         | `bidding`         | Coleta de palpites   | The active hand's bidding phase. Players bid one at a time.               |
+| `BIDDING`         | `bidding`         | Coletando palpites   | The active hand's bidding phase. Players bid one at a time.               |
 | `PLAYING`         | `playing`         | Em jogo              | Cards are being played at the table. The app only shows the bids.         |
-| `SCORING`         | `scoring`         | Coleta de resultados | The active hand's scoring phase. Players report their tricks won.         |
+| `SCORING`         | `scoring`         | Coletando resultados | The active hand's scoring phase. Players report their tricks won.         |
 | `CLOSED`          | `closed`          | Encerrado            | The match is over. The scoreboard stays public and read-only.             |
 
 `BIDDING` and `SCORING` were called `PLAYERS_BIDDING` (`players bidding`) and `REPORTING_TRICKS` (`reporting tricks`). See [D5](./decisions.md#d5-keep-a-single-match-status-and-rename-the-hand-phases).

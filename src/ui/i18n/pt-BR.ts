@@ -150,9 +150,9 @@ export const ptBR = {
   // Match status
   'status.players joining': 'Recebendo jogadores',
   'status.awaiting': 'Aguardando',
-  'status.bidding': 'Coleta de palpites',
+  'status.bidding': 'Coletando palpites',
   'status.playing': 'Em jogo',
-  'status.scoring': 'Coleta de resultados',
+  'status.scoring': 'Coletando resultados',
   'status.closed': 'Encerrado',
 
   // New match
