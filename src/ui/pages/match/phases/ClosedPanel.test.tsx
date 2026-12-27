@@ -128,10 +128,10 @@ describe('ClosedPanel', () => {
     });
 
     it('lets the owner reopen the match', async () => {
-      renderClosed({ handsPlayed: 0 }, true);
+      renderClosed({ handsPlayed: 0, currentHandId: 'h0' }, true);
       await userEvent.click(screen.getByRole('button', reopen));
 
-      expect(reopenMatch).toHaveBeenCalledExactlyOnceWith('match-1');
+      expect(reopenMatch).toHaveBeenCalledExactlyOnceWith('match-1', 'h0');
     });
 
     it('tells the owner that reopening discards the hand in progress', () => {

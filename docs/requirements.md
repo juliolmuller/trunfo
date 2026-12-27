@@ -89,7 +89,7 @@ playersJoining ──► awaiting ──► bidding ──► playing ──► 
                    closed
 ```
 
-The diagram shows the normal flow. The owner can also close the match from any status, go back one phase from `PLAYING` (_Corrigir palpites_) or `SCORING` (_Retomar partida_) in the match menu, and reopen one closed without results ([Closing](#closing)).
+The diagram shows the normal flow. The owner can also close the match from any status, go back one phase from `PLAYING` (_Corrigir palpites_) or `SCORING` (_Retomar partida_) in the match menu, resume a hand left open there too ([D40](./decisions.md#d40-setting-the-status-by-hand-is-a-development-tool)), and reopen one closed without results ([Closing](#closing)).
 
 | Status            | Value             | Português            | What happens                                                              |
 | ----------------- | ----------------- | -------------------- | ------------------------------------------------------------------------- |

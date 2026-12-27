@@ -227,8 +227,8 @@ export const ptBR = {
   // Owner menu
   'dev.badge': 'Dev',
   'owner.menu': 'Ações do dono do jogo',
-  'owner.backTo.bidding': 'Corrigir palpites',
-  'owner.backTo.playing': 'Retomar partida',
+  'owner.fixBids': 'Corrigir palpites',
+  'owner.resumeHand': 'Retomar partida',
   'owner.changeStatus': 'Mudar status',
   'owner.changeStatus.title': 'Mudar o status do jogo',
   'owner.changeStatus.hint':
@@ -506,5 +506,5 @@ export const ptBR = {
   'closed.reopen.hint': 'Encerrou por engano? Reabra o jogo para voltar a receber jogadores.',
   'closed.reopen.hintDiscard':
     'Encerrou por engano? Reabra o jogo para voltar a receber jogadores. A partida em andamento será descartada.',
-  'closed.reopen.stale': 'Este jogo já não pode ser reaberto.',
+  'closed.reopen.stale': 'Este jogo mudou enquanto isso. Confira como ele está antes de reabrir.',
 } as const;

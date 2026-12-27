@@ -17,12 +17,15 @@ describe('previousPhase', () => {
     expect(phaseBefore(MatchStatus.SCORING)).toBe(MatchStatus.PLAYING);
   });
 
-  it.each([
-    MatchStatus.PLAYERS_JOINING,
-    MatchStatus.AWAITING,
-    MatchStatus.BIDDING,
-    MatchStatus.CLOSED,
-  ])('is null while the match is %s', (status) => {
+  it.each([MatchStatus.PLAYERS_JOINING, MatchStatus.AWAITING])(
+    'goes back to the bids of a hand left open while the match is %s',
+    (status) => {
+      expect(phaseBefore(status)).toBe(MatchStatus.BIDDING);
+      expect(phaseBefore(status, null)).toBeNull();
+    },
+  );
+
+  it.each([MatchStatus.BIDDING, MatchStatus.CLOSED])('is null while the match is %s', (status) => {
     expect(phaseBefore(status)).toBeNull();
   });
 

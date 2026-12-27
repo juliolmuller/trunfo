@@ -446,7 +446,7 @@ Ju reviewed how a match ends. Who left before the end shouldn't be on the podium
 Setting any status by hand can skip a phase, such as collecting results without bids. Ju sees no use for it in production, only as a shortcut while developing. So:
 
 - _Mudar status_ and its `S` key exist only on the development server (`bun run dev` and `bun run dev:prod`), marked with a _Dev_ badge. The built app has neither, the end-to-end build included.
-- To undo a phase started by mistake, the owner's menu has _Corrigir palpites_ while the match is `PLAYING`, back to `BIDDING`, and _Retomar partida_ while it is `SCORING`, back to `PLAYING`. Neither shows in any other status. The bids and results already recorded stay.
+- To undo a phase started by mistake, the owner's menu has _Corrigir palpites_ while the match is `PLAYING`, back to `BIDDING`, and _Retomar partida_ while it is `SCORING`, back to `PLAYING`. _Retomar partida_ also takes a match that is receiving players or `AWAITING`, but still has a hand open, to `BIDDING`: the app no longer leaves one like that, but setting the status by hand could. Neither shows otherwise. The bids and results already recorded stay.
 - Otherwise, the owner moves the match with the buttons of each phase, _Gerenciar jogadores_ between hands and _Encerrar o jogo_. During a hand, going back to receiving players means finishing or canceling the hand.
 - This is about what the app offers. The security rules still let the owner set the status of an open match.
 

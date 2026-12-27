@@ -13,6 +13,10 @@ export function previousPhase(
   }
 
   switch (match.status) {
+    // The match left the hand open, which only setting the status by hand does.
+    // The bids work whatever phase the hand was in.
+    case MatchStatus.AWAITING:
+    case MatchStatus.PLAYERS_JOINING:
     case MatchStatus.PLAYING:
       return MatchStatus.BIDDING;
     case MatchStatus.SCORING:
