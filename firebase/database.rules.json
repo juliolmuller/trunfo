@@ -7,10 +7,18 @@
         "$userId": {
           ".read": "auth !== null && auth.uid === $userId",
           ".write": "auth !== null && auth.uid === $userId && $matchId.length <= 40",
-          ".validate": "newData.hasChildren()",
-          "$instanceId": {
-            ".write": "!newData.exists()",
-            ".validate": "newData.val() === true && $instanceId.length === 32"
+          ".validate": "newData.hasChild('holder')",
+          "holder": {
+            ".validate": "newData.isString() && newData.val().length === 32"
+          },
+          "connections": {
+            "$connectionId": {
+              ".write": "!newData.exists()",
+              ".validate": "newData.val() === true && $connectionId.length === 20"
+            }
+          },
+          "$other": {
+            ".validate": false
           }
         }
       }

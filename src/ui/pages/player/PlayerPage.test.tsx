@@ -18,7 +18,11 @@ const state = vi.hoisted(() => ({
 vi.mock('~/data/hooks', () => ({
   useAuth: () => ({ user: null }),
   useConnected: () => null,
-  useSingleInstance: () => ({ blocked: state.blocked, takeOver: state.takeOver }),
+  useSingleInstance: () => ({
+    blocked: state.blocked,
+    takeOver: state.takeOver,
+    takingOver: false,
+  }),
   useMatch: () => state.match,
 }));
 

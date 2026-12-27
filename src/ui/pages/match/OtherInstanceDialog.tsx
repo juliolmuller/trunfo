@@ -15,7 +15,13 @@ import { t } from '../../i18n/t';
  * (docs/decisions.md#d46-a-user-takes-part-in-a-match-from-one-place-at-a-time).
  * There is no way around the choice, so it can't be dismissed.
  */
-export function OtherInstanceDialog({ onUseHere }: { onUseHere: () => void }): ReactNode {
+export function OtherInstanceDialog({
+  onUseHere,
+  pending,
+}: {
+  onUseHere: () => void;
+  pending: boolean;
+}): ReactNode {
   const titleId = useId();
   const bodyId = useId();
 
@@ -29,7 +35,7 @@ export function OtherInstanceDialog({ onUseHere }: { onUseHere: () => void }): R
         <Button component={RouterLink} to="/">
           {t('app.backHome')}
         </Button>
-        <Button variant="contained" onClick={onUseHere}>
+        <Button variant="contained" loading={pending} onClick={onUseHere}>
           {t('instance.useHere')}
         </Button>
       </DialogActions>

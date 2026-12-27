@@ -182,7 +182,7 @@ export function PlayerPage(): ReactNode {
   useConnected(match, user === undefined || instance.blocked ? undefined : (user?.id ?? null));
 
   if (instance.blocked) {
-    return <OtherInstanceDialog onUseHere={instance.takeOver} />;
+    return <OtherInstanceDialog onUseHere={instance.takeOver} pending={instance.takingOver} />;
   }
 
   if (error && (!match || !hands)) {

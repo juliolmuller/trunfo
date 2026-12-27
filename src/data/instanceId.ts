@@ -42,3 +42,37 @@ window.addEventListener('pagehide', () => {
 
 // The page came back as it was, without loading again.
 window.addEventListener('pageshow', takeStoredId);
+
+const PLACE_KEY = 'trunfo.instance.place.';
+
+/**
+ * Remembers that this instance was already told whether a match is in use here
+ * or elsewhere, so after a reload it asks before taking the match from whoever
+ * came next. It goes with the id, which a duplicated tab doesn't share.
+ */
+export function rememberPlace(place: string): void {
+  try {
+    sessionStorage.setItem(PLACE_KEY + place, instanceId);
+  } catch {
+    // Without storage, a reload opens the match as a new tab does.
+  }
+}
+
+export function isKnownPlace(place: string): boolean {
+  try {
+    return sessionStorage.getItem(PLACE_KEY + place) === instanceId;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * For when the user leaves the match: opening it again is a new start.
+ */
+export function forgetPlace(place: string): void {
+  try {
+    sessionStorage.removeItem(PLACE_KEY + place);
+  } catch {
+    // Nothing was stored.
+  }
+}

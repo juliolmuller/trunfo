@@ -655,6 +655,20 @@ test('the owner and a player use a match in one tab at a time, and visitors in m
   await isUsed(page);
   await isBlocked(second);
 
+  // The one that lost the match asks again after a reload, even with the other gone.
+  const third = await page.context().newPage();
+
+  await third.goto(url);
+  await isBlocked(third);
+  await third.getByRole('button', { name: 'Usar aqui' }).click();
+  await isUsed(third);
+  await isBlocked(page);
+  await third.close();
+  await page.reload();
+  await isBlocked(page);
+  await page.getByRole('button', { name: 'Usar aqui' }).click();
+  await isUsed(page);
+
   // Giving up goes home, where another match is free to open.
   await second.getByRole('link', { name: 'Voltar ao início' }).click();
   await createMatch(second, 'Outro jogo');

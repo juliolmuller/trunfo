@@ -4,6 +4,7 @@ import { needsSingleInstance } from '~/domain/permissions';
 import { type Match } from '~/domain/types';
 
 import { hasRealtimeDatabase } from '../firebase';
+import { forgetPlace } from '../instanceId';
 
 export interface SingleInstance {
   /**
@@ -15,6 +16,16 @@ export interface SingleInstance {
    * Uses the match here, and blocks it wherever else it is open.
    */
   takeOver: () => void;
+  /**
+   * Whether it is taking over. It stays blocked until the server confirms it,
+   * so the match is never in use in both places.
+   */
+  takingOver: boolean;
+}
+
+interface Block {
+  key: string;
+  takingOver: boolean;
 }
 
 /**
@@ -27,32 +38,45 @@ export function useSingleInstance(
   match: Match | null | undefined,
   userId: null | string | undefined,
 ): SingleInstance {
-  const [blockedKey, setBlockedKey] = useState<null | string>(null);
-  const takingOverRef = useRef(false);
+  const [block, setBlock] = useState<Block | null>(null);
+  const takeOverRef = useRef(false);
   const matchId = match?.id;
   const needed = !!match && needsSingleInstance(match, userId) && hasRealtimeDatabase;
   const key = needed ? `${matchId}/${userId}` : null;
-  const blocked = key !== null && blockedKey === key;
+  const blocked = key !== null && block?.key === key;
+  const takingOver = blocked && block.takingOver;
+  const waiting = blocked && !takingOver;
 
   useEffect(() => {
-    if (key === null || !matchId || !userId || blocked) {
+    if (key === null || !matchId || !userId) {
       return undefined;
     }
 
-    const takeOver = takingOverRef.current;
+    if (waiting) {
+      return () => forgetPlace(key);
+    }
+
+    const takeOver = takeOverRef.current;
     let left = false;
     let leave: (() => void) | undefined;
+    const onUsable = (): void => {
+      if (!left) {
+        setBlock(null);
+      }
+    };
     const onError = (error: unknown): void => {
       console.warn('[instance] could not check where the match is open', error);
+      onUsable();
     };
 
-    takingOverRef.current = false;
+    takeOverRef.current = false;
     import('../instance')
       .then(({ claimMatch }) => {
         if (!left) {
           leave = claimMatch(matchId, userId, {
             onError,
-            onTaken: () => setBlockedKey(key),
+            onTaken: () => setBlock({ key, takingOver: false }),
+            onUsable,
             takeOver,
           });
         }
@@ -63,12 +87,12 @@ export function useSingleInstance(
       left = true;
       leave?.();
     };
-  }, [blocked, key, matchId, userId]);
+  }, [key, matchId, userId, waiting]);
 
   const takeOver = useCallback(() => {
-    takingOverRef.current = true;
-    setBlockedKey(null);
+    takeOverRef.current = true;
+    setBlock((current) => current && { ...current, takingOver: true });
   }, []);
 
-  return { blocked, takeOver };
+  return { blocked, takeOver, takingOver };
 }

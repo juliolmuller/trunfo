@@ -91,17 +91,19 @@ describe('presence', () => {
 
 describe('instances', () => {
   const OWN = `instances/m1/${ALICE}`;
-  const INSTANCE = 'a'.repeat(32);
+  // Keys the database makes have 20 characters.
+  const CONNECTION = 'c'.repeat(20);
+  const PLACE = { holder: 'a'.repeat(32), connections: { [CONNECTION]: true } };
 
   async function seedInstance() {
     await env.withSecurityRulesDisabled(async (context) => {
-      await set(ref(context.database(), `${OWN}/${INSTANCE}`), true);
+      await set(ref(context.database(), OWN), PLACE);
     });
   }
 
   it('lets a user claim a match, and take it over from another instance', async () => {
-    await assertSucceeds(set(at(OWN, ALICE), { [INSTANCE]: true }));
-    await assertSucceeds(set(at(OWN, ALICE), { ['b'.repeat(32)]: true }));
+    await assertSucceeds(set(at(OWN, ALICE), PLACE));
+    await assertSucceeds(set(at(OWN, ALICE), { ...PLACE, holder: 'b'.repeat(32) }));
   });
 
   it('lets only the user know where they have a match open', async () => {
@@ -112,21 +114,25 @@ describe('instances', () => {
   });
 
   it('does not let anyone claim a match for someone else', async () => {
-    await assertFails(set(at(OWN, BOB), { [INSTANCE]: true }));
-    await assertFails(set(at(`${OWN}/${INSTANCE}`, BOB), true));
+    await assertFails(set(at(OWN, BOB), PLACE));
+    await assertFails(set(at(`${OWN}/connections/${CONNECTION}`, BOB), true));
     await assertFails(remove(at(OWN, BOB)));
   });
 
-  it('lets an instance be removed after its user signed out', async () => {
+  it('lets a connection be removed after its user signed out, but not the holder', async () => {
     await seedInstance();
-    await assertSucceeds(remove(at(`${OWN}/${INSTANCE}`)));
+    await assertSucceeds(remove(at(`${OWN}/connections/${CONNECTION}`)));
+    await assertFails(remove(at(`${OWN}/holder`)));
   });
 
-  it('stores nothing but the ids of instances', async () => {
+  it('stores nothing but the holder and its connections', async () => {
     await assertFails(set(at(OWN, ALICE), true));
-    await assertFails(set(at(OWN, ALICE), { short: true }));
-    await assertFails(set(at(OWN, ALICE), { [INSTANCE]: 'x' }));
-    await assertFails(set(at(`instances/${'m'.repeat(41)}/${ALICE}`, ALICE), { [INSTANCE]: true }));
+    await assertFails(set(at(OWN, ALICE), { ...PLACE, holder: 'short' }));
+    await assertFails(set(at(OWN, ALICE), { connections: PLACE.connections }));
+    await assertFails(set(at(OWN, ALICE), { ...PLACE, connections: { short: true } }));
+    await assertFails(set(at(OWN, ALICE), { ...PLACE, connections: { [CONNECTION]: 'x' } }));
+    await assertFails(set(at(OWN, ALICE), { ...PLACE, note: 'x' }));
+    await assertFails(set(at(`instances/${'m'.repeat(41)}/${ALICE}`, ALICE), PLACE));
   });
 });
 

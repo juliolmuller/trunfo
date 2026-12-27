@@ -5,10 +5,12 @@ import { type Match, MatchStatus } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 
 import { claimMatch } from '../instance';
+import { forgetPlace } from '../instanceId';
 import { useSingleInstance } from './useSingleInstance';
 
 vi.mock('../firebase', () => ({ hasRealtimeDatabase: true }));
 vi.mock('../instance', () => ({ claimMatch: vi.fn() }));
+vi.mock('../instanceId', () => ({ forgetPlace: vi.fn() }));
 
 const MATCH = buildMatch({
   id: 'm1',
@@ -16,13 +18,15 @@ const MATCH = buildMatch({
 });
 const leave = vi.fn();
 let beTaken: () => void = () => undefined;
+let beUsable: () => void = () => undefined;
 
 beforeEach(() => {
   leave.mockClear();
   vi.mocked(claimMatch)
     .mockReset()
-    .mockImplementation((_matchId, _userId, { onTaken }) => {
+    .mockImplementation((_matchId, _userId, { onTaken, onUsable }) => {
       beTaken = onTaken;
+      beUsable = onUsable;
 
       return leave;
     });
@@ -74,7 +78,7 @@ describe('useSingleInstance', () => {
     await waitFor(() => expect(claims()).toEqual([false]));
   });
 
-  it('is blocked by another instance until the user takes over', async () => {
+  it('is blocked by another instance until the takeover is confirmed', async () => {
     const { result } = renderInstance(MATCH, 'ana');
 
     await waitFor(() => expect(claims()).toEqual([false]));
@@ -82,8 +86,27 @@ describe('useSingleInstance', () => {
     expect(result.current.blocked).toBe(true);
 
     act(() => result.current.takeOver());
-    expect(result.current.blocked).toBe(false);
     await waitFor(() => expect(claims()).toEqual([false, true]));
+    expect(result.current).toMatchObject({ blocked: true, takingOver: true });
+    leave.mockClear();
+
+    act(() => beUsable());
+    expect(result.current).toMatchObject({ blocked: false, takingOver: false });
+    // The claim just confirmed is still the one in use.
+    expect(claims()).toEqual([false, true]);
+    expect(leave).not.toHaveBeenCalled();
+  });
+
+  it('forgets the match when who was blocked goes away from it', async () => {
+    const { unmount } = renderInstance(MATCH, 'ana');
+
+    await waitFor(() => expect(claimMatch).toHaveBeenCalled());
+    vi.mocked(forgetPlace).mockClear();
+    act(() => beTaken());
+    expect(forgetPlace).not.toHaveBeenCalled();
+    unmount();
+
+    expect(forgetPlace).toHaveBeenCalledExactlyOnceWith('m1/ana');
   });
 
   it('leaves the match with the page', async () => {

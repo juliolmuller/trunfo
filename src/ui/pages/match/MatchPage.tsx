@@ -169,7 +169,7 @@ export function MatchPage(): ReactNode {
 
   // Instead of the page, so nothing in it can be used, not even by the keyboard.
   if (instance.blocked) {
-    return <OtherInstanceDialog onUseHere={instance.takeOver} />;
+    return <OtherInstanceDialog onUseHere={instance.takeOver} pending={instance.takingOver} />;
   }
 
   if (error && (!match || !hands)) {

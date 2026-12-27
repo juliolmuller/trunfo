@@ -1,7 +1,31 @@
-import { onDisconnect, onValue, ref, remove, runTransaction, set } from 'firebase/database';
+import {
+  type DatabaseReference,
+  onDisconnect,
+  onValue,
+  push,
+  ref,
+  remove,
+  runTransaction,
+} from 'firebase/database';
 
-import { instanceId } from './instanceId';
+import { forgetPlace, instanceId, isKnownPlace, rememberPlace } from './instanceId';
 import { realtimeDatabase } from './realtimeDatabase';
+
+/**
+ * Where a user has a match open.
+ */
+interface Place {
+  /**
+   * The live connections of the holder: one, or two for a moment, around a
+   * reload or a change of page.
+   */
+  connections?: Record<string, true>;
+  /**
+   * The last instance to use the match. It stays after the instance is gone, so
+   * one that comes back can tell that another was here meanwhile.
+   */
+  holder: string;
+}
 
 export interface ClaimOptions {
   onError: (error: Error) => void;
@@ -11,117 +35,166 @@ export interface ClaimOptions {
    */
   onTaken: () => void;
   /**
+   * Called when this instance can be used: the match is its own, or there is no
+   * way to know, while offline.
+   */
+  onUsable: () => void;
+  /**
    * Takes the match from the instance in use, instead of giving way to it.
    */
   takeOver: boolean;
 }
 
 /**
+ * How long the place is kept after leaving it, so nobody finds it free while
+ * this instance goes from one page of the match to another.
+ */
+export const RELEASE_DELAY = 1000;
+
+/**
  * Makes this instance of the app the only one where the user takes part in the
  * match, until the returned function is called
  * (docs/decisions.md#d46-a-user-takes-part-in-a-match-from-one-place-at-a-time).
- * `instances/{matchId}/{userId}` holds the id of the one in use, and the server
- * removes it when its connection drops.
  */
 export function claimMatch(
   matchId: string,
   userId: string,
-  { onError, onTaken, takeOver }: ClaimOptions,
+  { onError, onTaken, onUsable, takeOver }: ClaimOptions,
 ): () => void {
-  const inUse = ref(realtimeDatabase(), `instances/${matchId}/${userId}`);
-  const own = ref(realtimeDatabase(), `instances/${matchId}/${userId}/${instanceId}`);
-  let stopped = false;
-  let stopListening: (() => void) | undefined;
+  const db = realtimeDatabase();
+  const key = `${matchId}/${userId}`;
+  const place = ref(db, `instances/${key}`);
+  let known = isKnownPlace(key);
+  let takingOver = takeOver;
+  let latest: null | Place = null;
+  let mine = false;
+  let taken = false;
+  // The entry of the current connection. A new one replaces it on each
+  // connection, which also tells a late answer to an earlier attempt.
+  let own: DatabaseReference | null = null;
 
-  const fail = (error: Error): void => {
-    if (!stopped) {
-      onError(error);
-    }
-  };
-  const stop = (): void => {
-    stopped = true;
-    stopListening?.();
-  };
   const giveWay = (): void => {
-    if (!stopped) {
-      stop();
-      onTaken();
-    }
+    stop();
+    own = null;
+    taken = true;
+    rememberPlace(key);
+    onTaken();
   };
 
-  // The server must know to remove the entry before the entry exists, or a
-  // connection lost in between would leave it there for good.
-  const claim = async (): Promise<void> => {
-    await onDisconnect(own).remove();
-
-    if (stopped) {
-      return;
-    }
-
-    // Two instances may open at once, and only one can find the place free.
-    const { committed } = await runTransaction(inUse, (current: null | Record<string, true>) =>
-      current === null || instanceId in current ? { [instanceId]: true } : undefined,
-    );
-
-    if (!committed) {
+  const checkHolder = (): void => {
+    if (mine && !taken && latest && latest.holder !== instanceId) {
       giveWay();
     }
   };
 
-  const listen = (): void => {
-    let first = true;
+  const claim = async (entry: DatabaseReference): Promise<void> => {
+    // The server must know to remove the entry before the entry exists, or a
+    // connection lost in between would leave it there for good.
+    await onDisconnect(entry).remove();
 
-    stopListening = onValue(
-      inUse,
-      (snapshot) => {
-        const current = snapshot.val() as null | Record<string, true>;
+    if (own !== entry) {
+      return;
+    }
 
-        if (current !== null && !(instanceId in current)) {
-          giveWay();
-        } else if (current === null || first) {
-          // Nobody is there, or only this instance, from before a reload. The
-          // server may still remove that entry, when it notices the end of the
-          // connection that made it, and then this claims the place again.
-          claim().catch(fail);
-        }
+    // Two instances may open at once, and only one can find the place free.
+    const { committed } = await runTransaction(
+      place,
+      (current: null | Place): Place | undefined => {
+        const isHolder = current?.holder === instanceId;
+        const isFree = !current?.connections && (!current || !known);
 
-        first = false;
+        return takingOver || isHolder || isFree
+          ? {
+              holder: instanceId,
+              connections: {
+                ...(isHolder ? current.connections : undefined),
+                [entry.key!]: true,
+              },
+            }
+          : undefined;
       },
-      fail,
+      { applyLocally: false },
     );
 
-    // The listener may have given way before there was anything to stop.
-    if (stopped) {
-      stopListening();
+    if (own !== entry) {
+      return;
     }
+
+    if (!committed) {
+      giveWay();
+
+      return;
+    }
+
+    takingOver = false;
+    mine = true;
+    known = true;
+    rememberPlace(key);
+    onUsable();
+    // Another may have taken over before this got to know it was its own.
+    checkHolder();
   };
 
-  if (takeOver) {
-    onDisconnect(own)
-      .remove()
-      .then(() => {
-        if (stopped) {
-          return undefined;
-        }
+  const stopPlace = onValue(
+    place,
+    (snapshot) => {
+      latest = snapshot.val() as null | Place;
+      checkHolder();
+    },
+    onError,
+  );
 
-        const written = set(inUse, { [instanceId]: true });
+  // Each connection claims again, so nothing waits for the answer to a request
+  // that was lost with the connection before it.
+  const stopConnected = onValue(ref(db, '.info/connected'), (snapshot) => {
+    if (snapshot.val() !== true) {
+      if (own) {
+        remove(own).catch(onError);
+        own = null;
+      }
 
-        // Only now, or it would find the other instance and give way to it.
-        listen();
+      onUsable();
 
-        return written;
-      })
-      .catch(fail);
-  } else {
-    listen();
+      return;
+    }
+
+    const entry = push(ref(db, `instances/${key}/connections`));
+
+    own = entry;
+    claim(entry).catch((error: Error) => {
+      if (own === entry) {
+        onError(error);
+      }
+    });
+  });
+
+  function stop(): void {
+    stopPlace();
+    stopConnected();
   }
 
   return () => {
+    if (taken) {
+      return;
+    }
+
     stop();
-    // The request to remove it on disconnection stays: another page of this
-    // same instance may have made its own, and there is only one for each entry.
-    remove(own).catch((error: unknown) => {
-      console.warn('[instance] could not leave the match', error);
-    });
+
+    if (mine) {
+      forgetPlace(key);
+    }
+
+    if (own) {
+      const entry = own;
+
+      own = null;
+      setTimeout(() => {
+        remove(entry)
+          .then(() => onDisconnect(entry).cancel())
+          .catch((error: unknown) => {
+            console.warn('[instance] could not leave the match', error);
+          });
+      }, RELEASE_DELAY);
+    }
   };
 }

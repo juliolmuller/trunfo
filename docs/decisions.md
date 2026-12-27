@@ -529,8 +529,9 @@ The owner could run a match from two devices or tabs at once, and a player could
 - It is one place for each match. The same user can have different matches open at once.
 - It ends when the match is closed, since then there is only the result to look at. If the match is reopened, it applies again.
 - It also starts when who was following a match in two tabs joins it or becomes its owner: one of the tabs keeps the match and the other asks.
-- `instances/{matchId}/{userId}` in the Realtime Database holds the id of the instance in use, apart from the public `presence` of [D42](#d42-everyone-sees-how-many-people-follow-a-match): only the user can read theirs. The server removes it when the connection drops, which may take about a minute if the device just lost its network; until then, the user is asked.
-- Each tab has an id of its own, which it keeps through a reload, so a page doesn't conflict with the connection it had before.
+- Using it there takes effect once the server confirms it, so the match is never usable in both places. Offline, when nothing can confirm it, it takes effect at once.
+- `instances/{matchId}/{userId}` in the Realtime Database holds the instance in use, apart from the public `presence` of [D42](#d42-everyone-sees-how-many-people-follow-a-match): only the user can read theirs. The server removes each of its `connections` when it drops, which may take about a minute if the device just lost its network; until then, the user is asked. The `holder`, the id of the last instance in use, stays. That is how one that comes back knows that another was there meanwhile, even if it is already gone.
+- Each tab has an id of its own, which it keeps through a reload, so a page doesn't conflict with the connection it had before. The tab also remembers that it already had an answer about the match, so reloading a deactivated one asks again.
 - It is a guard against mistakes, not a permission. The security rules of Firestore can't read the Realtime Database, so they don't refuse a write from a second place, which would be the same user anyway. While it can't be known, offline or without the database's URL or rules, nothing is blocked.
 
 ## D48. Names don't leave the owner's entry screens
