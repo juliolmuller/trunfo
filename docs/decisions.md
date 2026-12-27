@@ -516,3 +516,13 @@ When every card is dealt, none is left to turn over and tell the trump color. Ju
 - _Sortear_ picks one of the four with the same chance. It only selects the color: the others see it once the owner saves, so a draw made by mistake reaches no one.
 - Everyone who sees the hand sees the color, always by name and never by the color alone. The history shows it too.
 - The security rules accept only those values, and only from the owner of a match that isn't closed. A player's own bid or result can't carry it.
+
+## D48. Names don't leave the owner's entry screens
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** for the owner while bidding and scoring, "opened from any list of players" in [D29](#d29-each-player-has-a-page-inside-the-match)
+
+In the lists of bids and results, the owner presses a player's row to record or correct their value, but the avatar and the name, a good part of the row on a phone, opened the player's page. Ju finds that an unwanted distraction on a screen where the owner must focus on recording what each player says. So:
+
+- For the owner, the whole row edits, avatar and name included, and only the row's menu has an action of its own.
+- Everyone else records nothing in those lists, so for them the names still open the pages.
+- The owner opens the pages from the scoreboard and the history, which don't change.
