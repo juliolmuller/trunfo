@@ -20,10 +20,10 @@ import { OwnerMenu } from './OwnerMenu';
 import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
 export function MatchHeader({
-  onManagePlayers,
+  onShowTable,
   tableShown,
   view,
-}: ShortcutsButtonProps & { onManagePlayers: () => void }): ReactNode {
+}: ShortcutsButtonProps & { onShowTable: () => void }): ReactNode {
   const { match } = view;
   const { notify } = useFeedback();
   const shareButtonRef = useRef<HTMLButtonElement>(null);
@@ -121,7 +121,7 @@ export function MatchHeader({
             {t('match.share')}
           </Button>
         )}
-        {view.isOwner && <OwnerMenu view={view} onManagePlayers={onManagePlayers} />}
+        {view.isOwner && <OwnerMenu view={view} onShowTable={onShowTable} />}
       </Stack>
     </Box>
   );

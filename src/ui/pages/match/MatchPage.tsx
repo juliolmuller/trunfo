@@ -13,7 +13,7 @@ import { useParams } from 'react-router';
 
 import { useAuth, useMatch } from '~/data/hooks';
 import { isOfferedTo } from '~/domain/ownership';
-import { canManage, isInProgress, isOwner } from '~/domain/permissions';
+import { canManage, hasResults, isInProgress, isOwner } from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
 import { scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { MatchStatus } from '~/domain/types';
@@ -191,7 +191,7 @@ export function MatchPage(): ReactNode {
           <MatchHeader
             tableShown={wide || shownTab === 'table'}
             view={view}
-            onManagePlayers={() => openTab('table')}
+            onShowTable={() => openTab('table')}
           />
           {error && <Alert severity="error">{t('match.syncError')}</Alert>}
           {stale && (
@@ -199,7 +199,7 @@ export function MatchPage(): ReactNode {
               {t('app.stale')}
             </Alert>
           )}
-          {view.match.status === MatchStatus.CLOSED && (
+          {view.match.status === MatchStatus.CLOSED && hasResults(view.match) && (
             <Alert severity="info">{t('match.readOnly')}</Alert>
           )}
 

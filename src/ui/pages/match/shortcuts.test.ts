@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
@@ -30,6 +30,18 @@ function buildView(
 const texts = (view: MatchView): string[] => shortcutsFor(view).map(({ does }) => does);
 
 describe('shortcutsFor', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('lists changing the status only on the development server', () => {
+    const view = buildView(MatchStatus.BIDDING, true);
+
+    expect(texts(view)).toContain('owner.changeStatus');
+    vi.stubEnv('DEV', false);
+    expect(texts(view)).not.toContain('owner.changeStatus');
+  });
+
   it('lists how to enter a bid while the owner collects them', () => {
     expect(texts(buildView(MatchStatus.BIDDING, true, { playerTurn: 'p1' }))).toEqual(
       expect.arrayContaining(['keyboard.does.bid', 'bidding.submit']),

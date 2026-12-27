@@ -1,20 +1,23 @@
 import { screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { reopenMatch } from '~/data/matches';
 import { scoreboard } from '~/domain/scoreboard';
+import { type Match, type MatchPlayer, MatchStatus } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
 import { ClosedPanel } from './ClosedPanel';
 
-/**
- * Closes a match in which each player ends with one of the `scores`, by seat.
- */
-function renderPodium(...scores: number[]): HTMLElement[] {
-  const players = scores.map((startingScore, index) =>
-    buildPlayer({ seat: index + 1, startingScore }),
-  );
-  const match = buildMatch({ players });
+vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
+vi.mock('~/data/matches', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  reopenMatch: vi.fn(),
+}));
+
+function renderClosed(overrides: Partial<Match> = {}, isOwner = false): void {
+  const match = buildMatch({ status: MatchStatus.CLOSED, handsPlayed: 1, ...overrides });
 
   renderWithTheme(
     <ClosedPanel
@@ -24,15 +27,31 @@ function renderPodium(...scores: number[]): HTMLElement[] {
         currentHand: null,
         user: null,
         me: null,
-        isOwner: false,
+        isOwner,
         canManage: false,
-        rows: scoreboard(players, [], match.settings),
-        playerById: (id) => players.find((player) => player.id === id),
+        rows: scoreboard(match.players, [], match.settings),
+        playerById: (id) => match.players.find((player) => player.id === id),
       }}
     />,
   );
+}
+
+/**
+ * The places of the podium of a closed match with these players.
+ */
+function podiumOf(players: MatchPlayer[]): HTMLElement[] {
+  renderClosed({ players });
 
   return within(screen.getByRole('list', { name: 'Pódio' })).getAllByRole('listitem');
+}
+
+/**
+ * Closes a match in which each player ends with one of the `scores`, by seat.
+ */
+function renderPodium(...scores: number[]): HTMLElement[] {
+  return podiumOf(
+    scores.map((startingScore, index) => buildPlayer({ seat: index + 1, startingScore })),
+  );
 }
 
 describe('ClosedPanel', () => {
@@ -78,5 +97,59 @@ describe('ClosedPanel', () => {
       expect(within(first!).getAllByText('+40 pontos')).toHaveLength(1);
       expect(within(third!).getAllByText('+20 pontos')).toHaveLength(1);
     });
+  });
+
+  it('leaves out who left before the end, and moves the others up', () => {
+    const places = podiumOf([
+      buildPlayer({ seat: 1, startingScore: 40, active: false }),
+      buildPlayer({ seat: 2, startingScore: 30 }),
+      buildPlayer({ seat: 3, startingScore: 20 }),
+    ]);
+
+    expect(places).toHaveLength(2);
+    expect(within(places[0]!).getByText('Player 2')).toBeInTheDocument();
+    expect(within(places[0]!).getByLabelText('1º lugar')).toBeInTheDocument();
+    expect(screen.queryByText('Player 1')).not.toBeInTheDocument();
+    expect(screen.getByText('Player 2 venceu com +30 pontos')).toBeInTheDocument();
+  });
+
+  describe('without any closed hand', () => {
+    const reopen = { name: 'Reabrir o jogo' };
+
+    beforeEach(() => {
+      vi.mocked(reopenMatch).mockReset().mockResolvedValue();
+    });
+
+    it('says there are no results instead of showing a podium', () => {
+      renderClosed({ handsPlayed: 0 });
+
+      expect(screen.getByText('Jogo encerrado sem resultados')).toBeInTheDocument();
+      expect(screen.queryByRole('list', { name: 'Pódio' })).not.toBeInTheDocument();
+    });
+
+    it('lets the owner reopen the match', async () => {
+      renderClosed({ handsPlayed: 0 }, true);
+      await userEvent.click(screen.getByRole('button', reopen));
+
+      expect(reopenMatch).toHaveBeenCalledExactlyOnceWith('match-1');
+    });
+
+    it('tells the owner that reopening discards the hand in progress', () => {
+      renderClosed({ handsPlayed: 0, currentHandId: 'h0' }, true);
+
+      expect(screen.getByText(/A partida em andamento será descartada/)).toBeInTheDocument();
+    });
+
+    it('offers no reopening to anyone else', () => {
+      renderClosed({ handsPlayed: 0 });
+
+      expect(screen.queryByRole('button', reopen)).not.toBeInTheDocument();
+    });
+  });
+
+  it('offers no reopening once a hand was closed', () => {
+    renderClosed({}, true);
+
+    expect(screen.queryByRole('button', { name: 'Reabrir o jogo' })).not.toBeInTheDocument();
   });
 });

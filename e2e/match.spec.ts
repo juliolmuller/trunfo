@@ -657,6 +657,75 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
   await expect(page.locator('.MuiCard-root').filter({ hasText: 'Encerrado' })).toBeVisible();
 });
 
+test('the owner reopens a match closed by mistake before any result', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Sem querer', { ownerPlays: false });
+
+  await addGuest(page, 'Vó Lurdes');
+  await addGuest(page, 'Tio Zé');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await dealHand(page, 1);
+
+  // Setting the status by hand is only for development.
+  await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Encerrar o jogo' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Mudar status' })).toHaveCount(0);
+  await page.getByRole('menuitem', { name: 'Encerrar o jogo' }).click();
+  await expect(page.getByRole('dialog')).toContainText(
+    'A partida 1 ainda não terminou e não vai contar no placar.',
+  );
+  await page.getByRole('dialog').getByRole('button', { name: 'Encerrar' }).click();
+  await expect(page.getByText('Jogo encerrado sem resultados')).toBeVisible();
+
+  const visitor = await newPerson(browser, baseURL);
+
+  await visitor.goto(url);
+  await expect(visitor.getByText('Jogo encerrado sem resultados')).toBeVisible();
+  await expect(visitor.getByRole('button', { name: 'Reabrir o jogo' })).toHaveCount(0);
+
+  // The hand in progress is gone, so the match starts over with the same players.
+  await page.getByRole('button', { name: 'Reabrir o jogo' }).click();
+  await expect(visitor.getByRole('heading', { name: 'Recebendo jogadores' })).toBeVisible();
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await dealHand(page, 1);
+});
+
+test('the owner goes back a phase after moving the hand on by mistake', async ({ page }) => {
+  const ownerMenu = async (item: string): Promise<void> => {
+    await page.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+    await page.getByRole('menuitem', { name: item }).click();
+  };
+
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Volta', { ownerPlays: false });
+  await addGuest(page, 'Vó Lurdes');
+  await addGuest(page, 'Tio Zé');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await dealHand(page, 1);
+  await recordFor(page, 'Palpites', 'Vó Lurdes', 'Registrar palpite', 0);
+  await recordFor(page, 'Palpites', 'Tio Zé', 'Registrar palpite', 0);
+  await page.getByRole('button', { name: 'Começar as rodadas' }).click();
+
+  await ownerMenu('Corrigir palpites');
+  await recordFor(page, 'Palpites', 'Vó Lurdes', 'Registrar palpite', 1);
+  await page.getByRole('button', { name: 'Começar as rodadas' }).click();
+  await page.getByRole('button', { name: 'Coletar resultados' }).click();
+  await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 1);
+
+  // The result already recorded is kept.
+  await ownerMenu('Retomar partida');
+  await page.getByRole('button', { name: 'Coletar resultados' }).click();
+  await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 0);
+  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+  await openTab(page, 'Placar');
+  await expect(scoreRow(page, 'Vó Lurdes')).toContainText('+10');
+});
+
 test('anyone opens the page of a player from the scoreboard or the history, and goes back to it @desktop', async ({
   page,
   browser,
