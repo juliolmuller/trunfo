@@ -392,7 +392,7 @@ export const ptBR = {
   'bidding.announce': 'Vez de {name} palpitar.',
 
   // Playing
-  'playing.title': 'Cartas na mesa',
+  'playing.title': 'Rodadas em curso',
   'playing.body':
     'Boa partida! Quando a última rodada acabar, o dono do jogo abre a coleta de resultados.',
   'playing.summary_one': '{count} rodada em jogo · palpites somam {sum}',
