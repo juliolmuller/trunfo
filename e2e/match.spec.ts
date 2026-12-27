@@ -335,7 +335,7 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
 
   await expect(page.getByText('Todos palpitaram.', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Começar as rodadas' }).click();
-  await expect(bruno.getByRole('heading', { name: 'Cartas na mesa' })).toBeVisible();
+  await expect(bruno.getByRole('heading', { name: 'Rodadas em curso' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Coletar resultados' }).click();
 
@@ -438,7 +438,7 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
     total('Palpites', 'Caio').getByRole('img', { name: 'Palpite de Caio: 2' }),
   ).toBeVisible();
 
-  await moveOn('Começar as rodadas', 'Cartas na mesa');
+  await moveOn('Começar as rodadas', 'Rodadas em curso');
   await moveOn('Coletar resultados', 'Resultados');
 
   // The page keys choose whose result comes next, and the focus goes along, in
@@ -571,7 +571,7 @@ test('a spectator without an account follows a match live', async ({ page, brows
 
   await expect(visitor.getByRole('img', { name: 'Palpite de Ana: 0' })).toBeVisible();
   await page.getByRole('button', { name: 'Começar as rodadas' }).click();
-  await expect(visitor.getByRole('heading', { name: 'Cartas na mesa' })).toBeVisible();
+  await expect(visitor.getByRole('heading', { name: 'Rodadas em curso' })).toBeVisible();
 
   // The results come in only for the people at the table.
   await page.getByRole('button', { name: 'Coletar resultados' }).click();
