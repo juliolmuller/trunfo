@@ -10,6 +10,7 @@ import { connectToMatch } from './presence';
  * the writes in the order the server gets them.
  */
 const listeners = new Map<string, (snapshot: { val: () => unknown }) => void>();
+const cancels = new Map<string, (error: Error) => void>();
 let log: string[] = [];
 let keys = 0;
 
@@ -37,8 +38,16 @@ vi.mock('firebase/database', async (importOriginal) => {
 
       return { path: `${path}/c${keys}` };
     },
-    onValue: ({ path }: Ref, listener: (snapshot: { val: () => unknown }) => void) => {
+    onValue: (
+      { path }: Ref,
+      listener: (snapshot: { val: () => unknown }) => void,
+      cancel?: (error: Error) => void,
+    ) => {
       listeners.set(path, listener);
+
+      if (cancel) {
+        cancels.set(path, cancel);
+      }
 
       return () => listeners.delete(path);
     },
@@ -66,9 +75,11 @@ async function goOnline(): Promise<void> {
 
 beforeEach(() => {
   listeners.clear();
+  cancels.clear();
   log = [];
   keys = 0;
   onChange.mockReset();
+  onError.mockReset();
   leave = undefined;
 });
 
@@ -118,6 +129,24 @@ describe('connectToMatch', () => {
       emit('presence/m1', { c1: true });
       emit('.info/connected', false);
 
+      expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+  });
+
+  describe('when the server stops sending the list', () => {
+    it('forgets the last one, even after the connection comes back', async () => {
+      const error = new Error('permission_denied');
+
+      leave = connectToMatch('m1', null, onChange, onError);
+      await goOnline();
+      emit('presence/m1', { c1: true });
+      cancels.get('presence/m1')?.(error);
+
+      expect(onChange).toHaveBeenLastCalledWith(null);
+      expect(onError).toHaveBeenCalledExactlyOnceWith(error);
+
+      emit('.info/connected', false);
+      await goOnline();
       expect(onChange).toHaveBeenLastCalledWith(null);
     });
   });

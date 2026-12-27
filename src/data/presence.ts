@@ -99,7 +99,12 @@ export function connectToMatch(
         onChange(entries);
       }
     },
-    onError,
+    (error) => {
+      // The server stopped sending the list, so the last one is out of date.
+      entries = null;
+      onChange(null);
+      onError(error);
+    },
   );
 
   return () => {

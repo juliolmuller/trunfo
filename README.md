@@ -60,7 +60,7 @@ The app is a static build (`bun run build`) served by any static host; Vercel re
 
 Vercel builds with `bun run build:vercel`. On the release branch, `main`, it builds the app and then publishes `firebase/firestore.rules` to the Firebase project in `VITE_FIREBASE_PROJECT_ID`, so the rules are live before the app that needs them ([D20](./docs/decisions.md#d20-vercel-publishes-the-security-rules)). If the rules can't be published, the build fails and the previous app stays up. Pull request previews never publish rules: they share the Firebase project with the released app, so a change that needs new rules only works in its preview after it is merged.
 
-It then does the same with `firebase/database.rules.json`, for the Realtime Database in `VITE_FIREBASE_DATABASE_URL`, when that variable is set. If those can't be published, the build only warns, and the app leaves out the count of who is connected ([D42](./docs/decisions.md#d42-everyone-sees-how-many-people-follow-a-match)).
+It then does the same with `firebase/database.rules.json`, for the Realtime Database in `VITE_FIREBASE_DATABASE_URL`, when that variable is set. That must be the project's default database, the one the Firebase CLI publishes to: with any other, the build would publish the rules to the wrong place. If those can't be published, the build only warns, and the app leaves out the count of who is connected ([D42](./docs/decisions.md#d42-everyone-sees-how-many-people-follow-a-match)).
 
 It needs a service account key, set up once:
 

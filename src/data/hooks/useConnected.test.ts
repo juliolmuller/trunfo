@@ -55,14 +55,17 @@ describe('useConnected', () => {
     await waitFor(() => expect(connectedAs()).toEqual([['m1', null]]));
   });
 
-  it('waits for the match and the sign-in', async () => {
-    const { rerender } = renderHook(
-      ({ match, userId }: { match?: Match; userId?: null | string }) => useConnected(match, userId),
-      { initialProps: { match: MATCH } as { match?: Match; userId?: null | string } },
-    );
+  it.each([
+    ['match', undefined, 'ana'],
+    ['sign-in', MATCH, undefined],
+  ])('waits for the %s', async (_, match, userId) => {
+    renderHook(() => useConnected(match, userId));
+    // Long enough for the hook to load the module and connect, if it tried to.
+    await act(async () => {
+      await import('../presence');
+      await new Promise((resolve) => setTimeout(resolve));
+    });
 
-    rerender({ userId: 'ana' });
-    await act(async () => Promise.resolve());
     expect(connectToMatch).not.toHaveBeenCalled();
   });
 
