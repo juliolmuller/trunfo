@@ -554,8 +554,29 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await addGuest(page, 'Tio Zé');
   await expect(visitor.getByRole('listitem').filter({ hasText: 'Tio Zé' })).toBeVisible();
 
+  // Between hands, whoever isn't at the table sees only the scoreboard.
   await page.getByRole('button', { name: 'Começar o jogo' }).click();
-  await expect(visitor.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
+  await expect(scoreRow(visitor, 'Vó Lurdes')).toBeVisible();
+  await expect(visitor.getByText('Aguardando o dono do jogo dar as cartas.')).toHaveCount(0);
+  await expect(visitor.getByRole('tab')).toHaveCount(0);
+
+  // With the bids, the table is back, without saying whose turn it is.
+  await dealHand(page, 1);
+  await expect(visitor.getByRole('list', { name: 'Palpites' })).toBeVisible();
+  await expect(visitor.getByText(/^(Vez de|Na vez)/)).toHaveCount(0);
+
+  for (const name of ['Ana', 'Vó Lurdes', 'Tio Zé']) {
+    await recordFor(page, 'Palpites', name, 'Registrar palpite', 0);
+  }
+
+  await expect(visitor.getByRole('img', { name: 'Palpite de Ana: 0' })).toBeVisible();
+  await page.getByRole('button', { name: 'Começar as rodadas' }).click();
+  await expect(visitor.getByRole('heading', { name: 'Cartas na mesa' })).toBeVisible();
+
+  // The results come in only for the people at the table.
+  await page.getByRole('button', { name: 'Coletar resultados' }).click();
+  await expect(scoreRow(visitor, 'Vó Lurdes')).toBeVisible();
+  await expect(visitor.getByRole('list', { name: 'Resultados' })).toHaveCount(0);
 });
 
 test('everyone sees how many players and spectators are connected to the match', async ({

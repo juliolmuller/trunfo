@@ -35,6 +35,46 @@ export function isInProgress(
 }
 
 /**
+ * Whether the user takes part in the match: its owner, playing or not, and the
+ * players at the table. Everyone else, a player who left included, only follows
+ * it.
+ */
+export function isAtTable(
+  match: Pick<Match, 'owner' | 'players'>,
+  userId: null | string | undefined,
+): boolean {
+  return isOwner(match, userId) || !!playerOfUser(match, userId)?.active;
+}
+
+/**
+ * Whether the user sees what goes on at the table right now. Who only follows
+ * the match sees the players joining, the bids and the podium, but neither the
+ * wait between hands nor the results as they come in
+ * (docs/decisions.md#d43-who-only-follows-a-match-sees-less-of-the-table).
+ */
+export function canSeeTable(
+  match: Pick<Match, 'owner' | 'players' | 'status'>,
+  hand: Hand | null,
+  userId: null | string | undefined,
+): boolean {
+  if (isAtTable(match, userId)) {
+    return true;
+  }
+
+  switch (match.status) {
+    case MatchStatus.BIDDING:
+    case MatchStatus.PLAYING:
+      // Without the hand, there are no bids to show yet.
+      return hand !== null;
+    case MatchStatus.CLOSED:
+    case MatchStatus.PLAYERS_JOINING:
+      return true;
+    default:
+      return false;
+  }
+}
+
+/**
  * Whether the user may see the code people join the match with, also in its QR
  * code: the owner and the players at the table.
  */
@@ -42,7 +82,7 @@ export function canSeeMatchCode(
   match: Pick<Match, 'owner' | 'players'>,
   userId: null | string | undefined,
 ): boolean {
-  return isOwner(match, userId) || !!playerOfUser(match, userId)?.active;
+  return isAtTable(match, userId);
 }
 
 export function canJoin(

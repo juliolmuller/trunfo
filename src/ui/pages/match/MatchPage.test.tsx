@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MatchState } from '~/data/hooks';
 import { MatchStatus } from '~/domain/types';
-import { buildHand, buildMatch } from '~/test/factories';
+import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 import { theme } from '~/ui/theme/theme';
 
@@ -16,7 +16,7 @@ const USER = { id: 'u2', name: 'Bruno Lima' };
 
 const state = vi.hoisted(() => ({
   lowBattery: undefined as boolean | undefined,
-  user: undefined as { id: string; name: string } | undefined,
+  user: undefined as { id: string; name: string } | null | undefined,
   match: {
     match: undefined,
     hands: undefined,
@@ -255,7 +255,11 @@ describe('MatchPage', () => {
 
     it('keeps a pending answer to an offer when the side panel appears', async () => {
       setScreen('wide');
-      state.match = { ...state.match, match: OFFERED, hands: undefined };
+      state.match = {
+        ...state.match,
+        match: { ...OFFERED, status: MatchStatus.BIDDING, currentHandId: 'hand-0' },
+        hands: undefined,
+      };
       const page = renderMatch();
 
       await userEvent.click(screen.getByRole('button', { name: 'Aceitar' }));
@@ -402,6 +406,150 @@ describe('MatchPage', () => {
     });
   });
 
+  describe('between hands and while the results come in', () => {
+    const PLAYERS = [
+      buildPlayer({ seat: 1 }),
+      buildPlayer({ seat: 2, kind: 'user', userId: USER.id }),
+      buildPlayer({ seat: 3 }),
+    ];
+    const past = buildHand({ bids: [1, 0, 1], tricksWon: [1, 1, 1], closedAt: new Date(0) });
+    const open = buildHand({ index: 1, bids: [1, 0, 1], tricksWon: [1, null, null] });
+    const scoreboard = (): HTMLElement | null =>
+      screen.queryByRole('table', { name: 'Placar acumulado do jogo' });
+
+    const show = (status: MatchStatus, hands: MatchState['hands'], playing = false): void => {
+      state.match = {
+        match: buildMatch({
+          currentHandId: hands?.find((hand) => hand.closedAt === null)?.id ?? null,
+          status,
+          ...(playing && { players: PLAYERS }),
+        }),
+        hands,
+        stale: false,
+        error: null,
+      };
+    };
+
+    describe('for someone who is not at the table', () => {
+      it.each(['phone', 'wide'] as const)(
+        'shows only the scoreboard before the first hand on a %s screen',
+        (size) => {
+          setScreen(size);
+          show(MatchStatus.AWAITING, []);
+          renderMatch();
+
+          expect(scoreboard()).toBeInTheDocument();
+          expect(screen.queryByText('Primeira partida')).not.toBeInTheDocument();
+          expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+          expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+        },
+      );
+
+      it('shows the same when signed out', () => {
+        state.user = null;
+        setScreen('phone');
+        show(MatchStatus.AWAITING, []);
+        renderMatch();
+
+        expect(scoreboard()).toBeInTheDocument();
+        expect(screen.queryByText('Primeira partida')).not.toBeInTheDocument();
+      });
+
+      it.each(['phone', 'wide'] as const)(
+        'keeps the results coming in out of a %s screen',
+        (size) => {
+          setScreen(size);
+          show(MatchStatus.SCORING, [past, open]);
+          renderMatch();
+
+          expect(scoreboard()).toBeInTheDocument();
+          expect(screen.queryByRole('list', { name: 'Resultados' })).not.toBeInTheDocument();
+        },
+      );
+
+      it('offers the scoreboard and the history on phones, once there is one', () => {
+        setScreen('phone');
+        show(MatchStatus.AWAITING, [past]);
+        renderMatch();
+
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+          'Placar',
+          'Histórico',
+        ]);
+        expect(screen.getByRole('tab', { name: 'Placar' })).toHaveAttribute(
+          'aria-selected',
+          'true',
+        );
+      });
+
+      it('shows the history beside the scoreboard on wide screens, once there is one', () => {
+        setScreen('wide');
+        show(MatchStatus.SCORING, [past, open]);
+        renderMatch();
+
+        expect(screen.getByRole('complementary')).toContainElement(scoreboard());
+        expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+      });
+
+      it('goes back to the table on phones with the bids of the next hand', () => {
+        setScreen('phone');
+        show(MatchStatus.SCORING, [past, open]);
+
+        const page = renderMatch();
+        const update = (): void =>
+          page.rerender(
+            <ThemeProvider theme={theme}>
+              <MemoryRouter>
+                <Routes>
+                  <Route path="/matches/:matchId" element={<MatchPage />} />
+                </Routes>
+              </MemoryRouter>
+            </ThemeProvider>,
+          );
+        const closed = { ...open, closedAt: new Date(1) };
+
+        show(MatchStatus.AWAITING, [past, closed]);
+        update();
+        expect(scoreboard()).toBeInTheDocument();
+
+        show(MatchStatus.BIDDING, [past, closed, buildHand({ index: 2 })]);
+        update();
+        expect(screen.getByRole('tab', { name: 'Mesa' })).toHaveAttribute('aria-selected', 'true');
+      });
+    });
+
+    describe('for a player', () => {
+      it('shows the table on phones, with the scoreboard in a tab before the first hand', () => {
+        setScreen('phone');
+        show(MatchStatus.AWAITING, [], true);
+        renderMatch();
+
+        expect(screen.getByText('Aguardando o dono do jogo dar as cartas.')).toBeInTheDocument();
+        expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+          'Placar',
+          'Mesa',
+        ]);
+      });
+
+      it('shows the scoreboard beside the table on wide screens before the first hand', () => {
+        setScreen('wide');
+        show(MatchStatus.AWAITING, [], true);
+        renderMatch();
+
+        expect(screen.getByText('Aguardando o dono do jogo dar as cartas.')).toBeInTheDocument();
+        expect(screen.getByRole('complementary')).toContainElement(scoreboard());
+      });
+
+      it('shows the results coming in', () => {
+        setScreen('wide');
+        show(MatchStatus.SCORING, [past, open], true);
+        renderMatch();
+
+        expect(screen.getByRole('list', { name: 'Resultados' })).toBeInTheDocument();
+      });
+    });
+  });
+
   describe('when the hand in progress ends', () => {
     const open = buildHand({ index: 1, bids: [1, 0, 1], tricksWon: [1, 1, 1] });
     const past = buildHand({ bids: [1, 0, 1], tricksWon: [1, 1, 1], closedAt: new Date(0) });
@@ -410,7 +558,15 @@ describe('MatchPage', () => {
       const status = currentHandId ? MatchStatus.SCORING : MatchStatus.AWAITING;
 
       state.match = {
-        match: buildMatch({ status, currentHandId }),
+        match: buildMatch({
+          status,
+          currentHandId,
+          players: [
+            buildPlayer({ seat: 1 }),
+            buildPlayer({ seat: 2, kind: 'user', userId: USER.id }),
+            buildPlayer({ seat: 3 }),
+          ],
+        }),
         hands,
         stale: false,
         error: null,

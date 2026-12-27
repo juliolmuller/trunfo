@@ -30,6 +30,19 @@ The security rules enforce this: anyone can read a match by its id, but a list o
 
 The user's own list leaves out closed matches by default. A switch beside its title shows them, and the choice is kept on the device. A closed match offered to the user always shows, since it awaits an answer.
 
+Who only follows a match, signed in or not, sees less of the table than the people in it ([D43](./decisions.md#d43-who-only-follows-a-match-sees-less-of-the-table)). A player who left counts as one of them; an owner who doesn't play does not.
+
+| Status            | People at the table and the owner        | Everyone else                 |
+| ----------------- | ---------------------------------------- | ----------------------------- |
+| `PLAYERS_JOINING` | The players, with the match's code       | The players, without the code |
+| `AWAITING`        | The table, waiting for the next hand     | No table                      |
+| `BIDDING`         | The bids, their sum and whose turn it is | The bids and their sum        |
+| `PLAYING`         | The bids and their sum                   | The same                      |
+| `SCORING`         | The results as they come in              | No table                      |
+| `CLOSED`          | The podium                               | The same                      |
+
+Everyone sees the scoreboard from the start of the match, with zeros until the first hand is closed, and the history and the players' pages once a hand was closed.
+
 Everyone with a match open sees, above its name, how many players and how many spectators are connected to it, live ([D42](./decisions.md#d42-everyone-sees-how-many-people-follow-a-match)). A player counts once, on however many devices; everyone else counts as a spectator, an owner who doesn't play included. The counts are left out while the device is offline.
 
 ## Match owner
@@ -129,7 +142,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - The owner can set `playerTurn` to any player at any time, and can record a bid for any player by pressing their row.
 - The owner's screen shows the bid control for whoever has the turn, user or guest, in that player's row, so the owner can enter every bid one at a time in order. A user player who is not the owner sees the control only on their own turn.
 - Under `mustEqual`, the bids that can only take one value are filled in by the app in the same write as the bid that forces them: `0` for everyone left once the bids reach `r`, and `r − Σa` for the last player, who is never asked ([D13](./decisions.md#d13-answers-to-open-questions)).
-- The card at the top of the bidding screen shows the sum of the bids placed so far (`Σa`), for everyone following the match. It stays face down until the first bid.
+- The card at the top of the bidding screen shows the sum of the bids placed so far (`Σa`), for everyone following the match. It stays face down until the first bid. Only the people at the table and the owner see whose turn it is.
 - The match can move to `PLAYING` only when every player has a bid and the bids follow the match's [bid sum rule](./rules.md#bid-sum-rule).
 
 ### Playing

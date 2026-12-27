@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { type Match, MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 
 import {
@@ -9,6 +10,8 @@ import {
   canReopen,
   canReportOwnTricks,
   canSeeMatchCode,
+  canSeeTable,
+  isAtTable,
   isInProgress,
   isOwner,
 } from './permissions';
@@ -46,6 +49,65 @@ describe('canManage', () => {
     it('lets no one manage it', () => {
       expect(canManage(buildMatch({ status: 'closed' }), 'owner-uid')).toBe(false);
     });
+  });
+});
+
+describe('isAtTable', () => {
+  it('is true for the owner, playing or not', () => {
+    expect(isAtTable(buildMatch({ players }), 'owner-uid')).toBe(true);
+  });
+
+  it('is true for a player at the table', () => {
+    expect(isAtTable(buildMatch({ players }), 'u1')).toBe(true);
+  });
+
+  it('is false for a player who left', () => {
+    const left = [buildPlayer({ seat: 1, id: 'u1', kind: 'user', active: false })];
+
+    expect(isAtTable(buildMatch({ players: left }), 'u1')).toBe(false);
+  });
+
+  it('is false for anyone else, and when signed out', () => {
+    expect(isAtTable(buildMatch({ players }), 'new-user')).toBe(false);
+    expect(isAtTable(buildMatch({ players }), null)).toBe(false);
+  });
+});
+
+describe('canSeeTable', () => {
+  const hand = buildHand();
+  const inHand = (status: MatchStatus): Match =>
+    buildMatch({ currentHandId: hand.id, players, status });
+
+  it.each(Object.values(MatchStatus))('shows it to whoever is at the table in %s', (status) => {
+    expect(canSeeTable(inHand(status), hand, 'u1')).toBe(true);
+    expect(canSeeTable(inHand(status), hand, 'owner-uid')).toBe(true);
+  });
+
+  it.each([
+    MatchStatus.PLAYERS_JOINING,
+    MatchStatus.BIDDING,
+    MatchStatus.PLAYING,
+    MatchStatus.CLOSED,
+  ])('shows it to everyone else in %s', (status) => {
+    expect(canSeeTable(inHand(status), hand, 'new-user')).toBe(true);
+    expect(canSeeTable(inHand(status), hand, null)).toBe(true);
+  });
+
+  it.each([MatchStatus.AWAITING, MatchStatus.SCORING])(
+    'hides it from everyone else in %s',
+    (status) => {
+      expect(canSeeTable(inHand(status), hand, 'new-user')).toBe(false);
+      expect(canSeeTable(inHand(status), hand, null)).toBe(false);
+    },
+  );
+
+  describe('when the hand in progress has not arrived yet', () => {
+    it.each([MatchStatus.BIDDING, MatchStatus.PLAYING])(
+      'hides it from everyone else in %s',
+      (status) => {
+        expect(canSeeTable(inHand(status), null, null)).toBe(false);
+      },
+    );
   });
 });
 

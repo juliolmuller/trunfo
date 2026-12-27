@@ -480,3 +480,16 @@ Ju asked for the match header to show how many players and how many spectators a
 - The same rules close everything else in that database. It held the last matches of the first app, which Ju chose to delete.
 - The counts are left out while they aren't known: offline, or without the database's URL or rules. Because of that, a failure to publish these rules is a warning in the Vercel build, and doesn't stop the release as it does for the ones of Firestore ([D20](#d20-vercel-publishes-the-security-rules)).
 - The free plan takes 100 connections at a time, plenty for a family.
+
+## D43. Who only follows a match sees less of the table
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** "Until the first hand is dealt there is no score to show, so the scoreboard is hidden" in [D17](#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens)
+
+Ju reviewed what each person sees in each status of the match, and what whoever isn't at the table gets to see got simpler. So:
+
+- Being at the table means being one of its players, or the owner, playing or not. Everyone else only follows the match: visitors, signed in or not, and players who left.
+- While the match is `AWAITING` or `SCORING`, who only follows it doesn't see the table: only the scoreboard and, once a hand was closed, the history and the players' pages. The results show up for them when the hand is closed.
+- While it is `BIDDING`, they see the bids and their sum, but not whose turn it is, neither on the screen nor in what a screen reader hears.
+- The scoreboard shows for everyone from the start of the match, with zeros, and not only from the first hand.
+- On phones, the _Mesa_ tab goes away with the table and comes back with it, and there are no tabs while there is only one section. On wide screens the scoreboard takes the page while there is nothing else to put beside it.
+- This is about what the app shows. The match stays public ([requirements](./requirements.md#access)), so the security rules still let anyone read its hands, results in progress included.

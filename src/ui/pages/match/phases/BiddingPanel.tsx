@@ -25,7 +25,7 @@ import {
   hasBid,
   nextPlayerTurn,
 } from '~/domain/bidding';
-import { canPlaceOwnBid } from '~/domain/permissions';
+import { canPlaceOwnBid, isAtTable } from '~/domain/permissions';
 import { BidSumRule, type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
@@ -213,6 +213,7 @@ function BidRow({
   const dialogs = useDialog<'record'>();
   const bid = hand.entries[player.id]?.bid ?? null;
   const onTurn = hand.playerTurn === player.id;
+  const highlighted = onTurn && isAtTable(view.match, view.user?.id);
   // The owner collects the bids one at a time, right in the row of the player
   // on turn, whoever they are.
   const collecting = view.canManage && onTurn && bid === null;
@@ -227,7 +228,7 @@ function BidRow({
         gap: 1.25,
         py: 1.25,
         px: 1,
-        bgcolor: onTurn
+        bgcolor: highlighted
           ? 'color-mix(in srgb, var(--mui-palette-secondary-main) 10%, transparent)'
           : undefined,
         transition: 'background-color 300ms ease',
@@ -274,7 +275,7 @@ function BidRow({
           {hand.leadPlayer === player.id && (
             <Chip size="small" variant="outlined" label={t('bidding.leadBadge')} />
           )}
-          {onTurn && <Chip size="small" color="secondary" label={t('bidding.turnBadge')} />}
+          {highlighted && <Chip size="small" color="secondary" label={t('bidding.turnBadge')} />}
         </Stack>
         <PlayingCard
           key={hand.id}
@@ -355,6 +356,8 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
     .map((playerId) => view.playerById(playerId))
     .filter((player): player is MatchPlayer => !!player);
   const turnPlayer = hand.playerTurn ? view.playerById(hand.playerTurn) : undefined;
+  // Who only follows the match sees the bids, but not whose turn it is.
+  const showsTurn = isAtTable(view.match, view.user?.id);
   const problem = bidsProblem(hand, view.match.settings);
   const sum = bidSum(hand);
   const registeredFor = (playerId: string): null | number => hand.entries[playerId]?.bid ?? null;
@@ -369,19 +372,24 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
   });
   const correcting = lastRecord.correctingId ? view.playerById(lastRecord.correctingId) : undefined;
 
-  let status = t('bidding.allPlaced');
+  let status: null | string = t('bidding.allPlaced');
+  let turnAnnouncement: null | string = t('bidding.allPlaced');
 
-  if (turnPlayer) {
+  if (turnPlayer && showsTurn) {
     status =
       turnPlayer.id === view.me?.id
         ? t('bidding.yourTurn')
         : t('bidding.turnOf', { name: turnPlayer.name });
+    turnAnnouncement = t('bidding.announce', { name: turnPlayer.name });
+  } else if (turnPlayer) {
+    status = null;
+    turnAnnouncement = null;
   }
 
   // The sum goes with the turn, so a screen reader also hears a correction, which
   // changes the sum and not the turn.
   const announcement = [
-    turnPlayer ? t('bidding.announce', { name: turnPlayer.name }) : t('bidding.allPlaced'),
+    ...(turnAnnouncement ? [turnAnnouncement] : []),
     ...(hasAnyBid(hand) ? [t('bidding.sum', { sum, tricks: hand.cardsPerHand })] : []),
   ].join(' ');
 
@@ -391,13 +399,15 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
         <Stack spacing={2}>
           <HandHeader hand={hand} title={t('bidding.title')} aside={<BidSumCard hand={hand} />} />
           <LiveAnnouncer message={announcement} />
-          <Typography
-            variant="h5"
-            component="p"
-            sx={{ color: turnPlayer ? 'secondary.main' : 'success.main' }}
-          >
-            {status}
-          </Typography>
+          {status && (
+            <Typography
+              variant="h5"
+              component="p"
+              sx={{ color: turnPlayer ? 'secondary.main' : 'success.main' }}
+            >
+              {status}
+            </Typography>
+          )}
 
           {/* The owner enters every bid in the list below, the player on turn's row. */}
           {myTurn && !view.canManage && view.me && (
