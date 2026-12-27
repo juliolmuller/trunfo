@@ -406,7 +406,7 @@ The podium showed the first three players listed, so a tie put someone on a lowe
 Only the owner can run the match, so if their device turns off, the table is stuck. Ju asked for the app to check that the owner has at least 25% of battery while a match is in progress, and to warn them otherwise, with a button to pass the match to another player. So:
 
 - The warning shows below 25%, and only while the device is not charging.
-- A match is in progress from its start until it is closed, also while it receives players between hands.
+- A match is in progress from its start until it is closed, also while it receives players between hands. If the owner goes back to receiving players before the first hand is dealt, it is not: nothing was played yet, and the stored match is the same as one that never started. The warning is back once the match starts again.
 - The button opens the same transfer as the owner's menu, so the other player still has to accept it ([D15](#d15-ownership-passes-through-an-offer)). That is one more reason to warn at 25%, and not when the battery is almost gone.
 - The warning is on the match page and stays at the top while it scrolls. It is not a window, which would take the keys from an owner typing bids or results.
 - Once dismissed, it comes back only if the battery recovers and gets low again, or if the owner opens the match anew.

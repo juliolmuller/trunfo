@@ -19,7 +19,9 @@ export function isClosed(match: Pick<Match, 'status'>): boolean {
 
 /**
  * Whether the match is under way, and so needs its owner to run it: from its
- * start until it is closed, also while it receives players between hands.
+ * start until it is closed, also while it receives players between hands. Back
+ * to receiving them before the first hand, it is the same as one that never
+ * started: there is nothing to run yet.
  */
 export function isInProgress(
   match: Pick<Match, 'currentHandId' | 'handsPlayed' | 'status'>,
