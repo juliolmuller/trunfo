@@ -532,3 +532,13 @@ The owner could run a match from two devices or tabs at once, and a player could
 - `instances/{matchId}/{userId}` in the Realtime Database holds the id of the instance in use, apart from the public `presence` of [D42](#d42-everyone-sees-how-many-people-follow-a-match): only the user can read theirs. The server removes it when the connection drops, which may take about a minute if the device just lost its network; until then, the user is asked.
 - Each tab has an id of its own, which it keeps through a reload, so a page doesn't conflict with the connection it had before.
 - It is a guard against mistakes, not a permission. The security rules of Firestore can't read the Realtime Database, so they don't refuse a write from a second place, which would be the same user anyway. While it can't be known, offline or without the database's URL or rules, nothing is blocked.
+
+## D48. Names don't leave the owner's entry screens
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** for the owner while bidding and scoring, "opened from any list of players" in [D29](#d29-each-player-has-a-page-inside-the-match)
+
+In the lists of bids and results, the owner presses a player's row to record or correct their value, but the avatar and the name, a good part of the row on a phone, opened the player's page. Ju finds that an unwanted distraction on a screen where the owner must focus on recording what each player says. So:
+
+- For the owner, the whole row edits, avatar and name included, and only the row's menu has an action of its own.
+- Everyone else records nothing in those lists, so for them the names still open the pages.
+- The owner opens the pages from the scoreboard and the history, which don't change.
