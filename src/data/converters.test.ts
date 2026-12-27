@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { matchFromDoc, profileFromDoc, storedPhotoURL } from './converters';
+import { handFromDoc, matchFromDoc, profileFromDoc, storedPhotoURL } from './converters';
 
 const GOOGLE_PHOTO = 'https://lh3.googleusercontent.com/a/photo';
 
@@ -50,6 +50,17 @@ describe('storedPhotoURL', () => {
     const url = 'https://api.dicebear.com/10.x/thumbs/svg?seed=abc';
 
     expect(storedPhotoURL(url)).toBe(url);
+  });
+});
+
+describe('handFromDoc', () => {
+  it('reads the trump color', () => {
+    expect(handFromDoc('h0', { trumpColor: 'yellow' }).trumpColor).toBe('yellow');
+  });
+
+  it('has none for a hand stored before it existed, or with an unknown color', () => {
+    expect(handFromDoc('h0', {}).trumpColor).toBeNull();
+    expect(handFromDoc('h0', { trumpColor: 'orange' }).trumpColor).toBeNull();
   });
 });
 

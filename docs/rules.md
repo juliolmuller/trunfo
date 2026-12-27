@@ -36,6 +36,10 @@ In each **trick**, every player plays exactly one card. The player holding the h
 
 Since every player plays one card per trick, the number of tricks in a hand always equals the number of cards in each player's hand: `tricks = r`.
 
+### Trump color
+
+Each hand may have a **trump color**, one of the four colors of the deck: red, green, yellow or blue. The players usually find it by turning over a card left after the deal. When every card is dealt there is none left, so they agree on a color or draw one. The app can record the color, and draw it, but it doesn't change the scores ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand)).
+
 ## Bidding
 
 - Each player, in turn, says how many tricks they expect to win in that hand. That number is their **bid** (`a`).

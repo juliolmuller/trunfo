@@ -494,6 +494,29 @@ Ju reviewed what each person sees in each status of the match, and what whoever 
 - On phones, the _Mesa_ tab goes away with the table and comes back with it, and there are no tabs while there is only one section. On wide screens the scoreboard takes the page while there is nothing else to put beside it.
 - This is about what the app shows. The match stays public ([requirements](./requirements.md#access)), so the security rules still let anyone read its hands, results in progress included.
 
+## D44. Tied players are stacked on the podium
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** in how they are shown, "tied players stand together on it" in [D36](#d36-tied-players-share-a-step-of-the-podium)
+
+With an avatar and a name for each tied player, a shared step broke into uneven lines and looked messy. Ju asked for stacked avatars with the names joined. So:
+
+- The avatars of tied players overlap in one line, and their names are one sentence below: _João, Maria e José_.
+- When there are more avatars than fit on a phone, the last one counts the others, as in _+2_. The names are always all there.
+
+## D45. The owner may set the trump color of a hand
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+When every card is dealt, none is left to turn over and tell the trump color. Ju asked for the owner to be able to set it in the app, and to draw it there. So:
+
+- The color belongs to the hand (_partida_), not to the match (_jogo_), since each deal has its own. It is stored in the hand as `trumpColor`: `red`, `green`, `yellow`, `blue` or `null`, the four colors of the cards the app draws.
+- The fourth color of the deck is yellow (_amarelo_, `#e5bf45`), as Ju calls it, here and on every card. It was orange until now, as [D12](#d12-use-the-elfer-raus-card-as-the-visual-identity) and [D21](#d21-players-are-identified-by-their-avatar-and-name) say. That yellow is too light to read on an ivory card, so its numerals have a dark outline, and the bid cards, once orange, follow it.
+- It is optional and only informs the table. Nobody is asked for it, no phase waits for it, and it never changes a bid or a score.
+- The owner picks it from the top of a hand already dealt, while it is `BIDDING`, `PLAYING` or `SCORING`. Dealing doesn't ask for it, and the security rules refuse a new hand that comes with one. They can change or clear it until the hand is closed.
+- _Sortear_ picks one of the four with the same chance. It only selects the color: the others see it once the owner saves, so a draw made by mistake reaches no one.
+- Everyone who sees the hand sees the color, always by name and never by the color alone. The history shows it too.
+- The security rules accept only those values, and only from the owner of a match that isn't closed. A player's own bid or result can't carry it.
+
 ## D46. A user takes part in a match from one place at a time
 
 **Date:** 2026-12-27 · **Status:** accepted

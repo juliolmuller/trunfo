@@ -1,4 +1,5 @@
 import ReplayOutlined from '@mui/icons-material/ReplayOutlined';
+import AvatarGroup from '@mui/material/AvatarGroup';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -11,12 +12,11 @@ import { type ReactNode } from 'react';
 import { reopenMatch, StaleHandError } from '~/data/matches';
 import { hasResults } from '~/domain/permissions';
 import { podium, type PodiumPlace, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
-import { type MatchPlayer } from '~/domain/types';
 
 import { EmptyState } from '../../../components/EmptyState';
 import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { useAction } from '../../../components/useAction';
-import { formatScore } from '../../../i18n/format';
+import { formatList, formatScore } from '../../../i18n/format';
 import { t } from '../../../i18n/t';
 import { type MatchView } from '../types';
 
@@ -32,48 +32,71 @@ const STEP_HEIGHTS: Record<number, number> = { 1: 96, 2: 68, 3: 48 };
  */
 const STEP_ORDER: Record<number, number> = { 2: 1, 1: 2, 3: 3 };
 
-function StepPlayer({
-  first,
-  player,
-  tied,
-}: {
-  first: boolean;
-  player: MatchPlayer;
-  tied: boolean;
-}): ReactNode {
-  const size = first ? 80 : 60;
+/**
+ * Who is on a step: a player, or the ones tied there, with their avatars
+ * stacked and their names in one sentence.
+ */
+function StepPlayers({ place: { rank, rows } }: { place: PodiumPlace }): ReactNode {
+  const first = rank === 1;
+  const tied = rows.length > 1;
+  const size = (first ? 80 : 60) * (tied ? 0.8 : 1);
+  const borderColor = first ? 'secondary.main' : 'divider';
+  const avatars = rows.map(({ player }) => (
+    <PlayerAvatar
+      key={player.id}
+      person={player}
+      size={size}
+      sx={tied ? undefined : { border: 3, borderColor }}
+    />
+  ));
 
   return (
-    <Stack
-      spacing={tied ? 0.5 : 1}
-      // Side by side while each has room for a short name.
-      sx={{ alignItems: 'center', flex: '1 1 72px', maxWidth: 140, minWidth: 0 }}
-    >
-      <PlayerAvatar
-        person={player}
-        size={tied ? size * 0.8 : size}
-        sx={{ border: 3, borderColor: first ? 'secondary.main' : 'divider' }}
-      />
+    <Stack spacing={1} sx={{ alignItems: 'center', width: '100%' }}>
+      {tied ? (
+        <AvatarGroup
+          aria-hidden
+          // The third step is the one with the least room on a phone.
+          max={rank === 3 ? 3 : 4}
+          spacing={size / 4}
+          slotProps={{
+            surplus: {
+              sx: {
+                width: size,
+                height: size,
+                fontSize: size * 0.4,
+                fontWeight: 700,
+                bgcolor: 'felt.dark',
+                color: 'felt.contrastText',
+              },
+            },
+          }}
+          sx={{ '& .MuiAvatar-root': { borderColor: 'background.paper' } }}
+        >
+          {avatars}
+        </AvatarGroup>
+      ) : (
+        avatars
+      )}
       <Typography
         sx={{
           fontWeight: 700,
           maxWidth: '100%',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
+          ...(tied
+            ? { lineHeight: 1.3, overflowWrap: 'anywhere', textWrap: 'balance' }
+            : { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
         }}
       >
-        {player.name}
+        {formatList(rows.map(({ player }) => player.name))}
       </Typography>
     </Stack>
   );
 }
 
 /**
- * A place on the podium. Tied players stand together on it, on a step twice as
- * wide, in as many lines as they need.
+ * A place on the podium. A step shared by tied players is twice as wide.
  */
-function Step({ place: { rank, rows } }: { place: PodiumPlace }): ReactNode {
+function Step({ place }: { place: PodiumPlace }): ReactNode {
+  const { rank, rows } = place;
   const first = rank === 1;
   const tied = rows.length > 1;
 
@@ -84,26 +107,13 @@ function Step({ place: { rank, rows } }: { place: PodiumPlace }): ReactNode {
       sx={{
         alignItems: 'center',
         flex: tied ? 2 : 1,
-        maxWidth: tied ? undefined : 140,
+        maxWidth: tied ? 280 : 140,
         minWidth: 0,
         order: STEP_ORDER[rank],
         animation: `${rise} 600ms ${(3 - rank) * 180}ms both ease-out`,
       }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'center',
-          columnGap: 0.5,
-          rowGap: 1.5,
-          width: '100%',
-        }}
-      >
-        {rows.map(({ player }) => (
-          <StepPlayer key={player.id} player={player} first={first} tied={tied} />
-        ))}
-      </Box>
+      <StepPlayers place={place} />
       <Box
         sx={{
           width: '100%',

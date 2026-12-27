@@ -68,6 +68,7 @@ The owner can:
 - set the players' order at the table;
 - set the number of cards (`cardsPerHand`) of each hand, starting from the app's suggestion ([rules](./rules.md#cards-per-hand));
 - set the player who opens the bidding (`leadPlayer`) of each hand;
+- set, change or clear the trump color (`trumpColor`) of the hand in progress ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand));
 - start and end hands;
 - set whose turn it is (`playerTurn`);
 - open and close the bidding phase;
@@ -134,6 +135,12 @@ On the development server only, the owner can also set any status by hand ([D40]
 ### Starting a hand
 
 From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its `leadPlayer`. The match then moves to `BIDDING`.
+
+### Trump color
+
+- A hand can have a trump color (`trumpColor`): red, green, yellow or blue, the colors of the deck. It is optional, and only information: nothing in the match depends on it ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand)).
+- Only the owner sets it, once the hand is dealt and until it is closed. Dealing never asks for it. They can also change it, clear it, or let the app draw one. The security rules enforce that no one else does.
+- Everyone who sees the hand sees its color at the top, and the history keeps it.
 
 ### Bidding
 
@@ -206,7 +213,7 @@ Each player has a page of their own in the match, with only their data ([D29](./
 
 - The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results.
 - Closing asks first. With a hand in progress, the confirmation warns that it won't count in the scoreboard.
-- A closed match shows the podium: everyone in the first, second and third places among the players still at the table. Who left before the end is not on it ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)). Tied players stand together on their place, so there can be more than three people on it, and a place filled by a tie above it is left out, as in `1, 1, 3` ([D36](./decisions.md#d36-tied-players-share-a-step-of-the-podium)).
+- A closed match shows the podium: everyone in the first, second and third places among the players still at the table. Who left before the end is not on it ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)). Tied players share their place, with their avatars stacked and their names joined ([D44](./decisions.md#d44-tied-players-are-stacked-on-the-podium)), so there can be more than three people on it, and a place filled by a tie above it is left out, as in `1, 1, 3` ([D36](./decisions.md#d36-tied-players-share-a-step-of-the-podium)).
 - A match closed with no closed hand has no results, so it shows an empty state instead of the podium. There, its owner can reopen it: it goes back to `PLAYERS_JOINING`, and a hand that was in progress is discarded. The security rules enforce this ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)).
 
 ## Installing the app

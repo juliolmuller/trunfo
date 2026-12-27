@@ -22,7 +22,13 @@ export interface CardFaceProps {
 export function CardFace({ value, suit, simple = false }: CardFaceProps): ReactNode {
   const theme = useTheme();
   const id = useId().replaceAll(':', '');
-  const ink = (simple ? theme.palette.suitText : theme.palette.suit)[suit];
+  // The yellow of the deck is too light to read on ivory, so its numerals keep
+  // that yellow at every size and get a dark outline instead of a darker ink.
+  const outlined = suit === 'yellow';
+  const ink = (simple && !outlined ? theme.palette.suitText : theme.palette.suit)[suit];
+  const outline = outlined
+    ? { stroke: theme.palette.suitText[suit], strokeLinejoin: 'round' as const }
+    : {};
   const text = String(value);
   const fontSize = text.length > 2 ? 440 : 610;
   const numeral = (
@@ -36,7 +42,9 @@ export function CardFace({ value, suit, simple = false }: CardFaceProps): ReactN
       fontFamily={theme.typography.numeral.fontFamily}
       fontWeight={500}
       fontSize={fontSize}
-      style={{ fontVariantNumeric: 'lining-nums' }}
+      {...outline}
+      strokeWidth={outlined ? 30 : undefined}
+      style={{ fontVariantNumeric: 'lining-nums', paintOrder: 'stroke' }}
     >
       {text}
     </text>
@@ -128,7 +136,16 @@ export function CardFace({ value, suit, simple = false }: CardFaceProps): ReactN
       ) : (
         <>
           <use href={`#${id}num`} transform="translate(530 513.7) scale(1 0.955)" />
-          <rect x="184" y="754" width="690" height="10" rx="4" fill={ink} />
+          <rect
+            x="184"
+            y="754"
+            width="690"
+            height="10"
+            rx="4"
+            fill={ink}
+            {...outline}
+            strokeWidth={outlined ? 6 : undefined}
+          />
           <use href={`#${id}num`} transform="translate(530 1004.3) rotate(180) scale(1 0.955)" />
         </>
       )}

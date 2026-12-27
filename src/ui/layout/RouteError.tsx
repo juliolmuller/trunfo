@@ -20,7 +20,7 @@ export function RouteError(): ReactNode {
 
   return (
     <Stack spacing={2} sx={{ alignItems: 'center', textAlign: 'center', py: 8, px: 2 }}>
-      <PlayingCard width={72} value="?" suit="orange" sx={{ rotate: '-8deg' }} />
+      <PlayingCard width={72} value="?" suit="yellow" sx={{ rotate: '-8deg' }} />
       <Typography variant="h2" component="h1">
         {t('app.error.title')}
       </Typography>
