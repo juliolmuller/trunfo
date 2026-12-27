@@ -369,7 +369,7 @@ describe('matches', () => {
       batch.update(doc(store, 'matches/m1'), changes);
 
       if (code !== null) {
-        batch.set(doc(store, `matches/m1/joins/${BOB}`), { code });
+        batch.set(doc(store, `matches/m1/joins/${BOB}`), { code, joinedAt: serverTimestamp() });
       }
 
       return batch.commit();
@@ -408,7 +408,20 @@ describe('matches', () => {
       await assertSucceeds(joinMatch(bobJoining()));
       await assertFails(getDoc(doc(db(ALICE), `matches/m1/joins/${BOB}`)));
       await assertFails(getDocs(collection(db(OWNER), 'matches/m1/joins')));
-      await assertFails(setDoc(doc(db(ALICE), `matches/m1/joins/${BOB}`), { code: CODE }));
+      await assertFails(
+        setDoc(doc(db(ALICE), `matches/m1/joins/${BOB}`), {
+          code: CODE,
+          joinedAt: serverTimestamp(),
+        }),
+      );
+    });
+
+    it('does not let a user back in with the code from an earlier join', async () => {
+      await assertSucceeds(joinMatch(bobJoining()));
+      // The owner removed him before any hand was closed, so his record is gone.
+      await seed('players joining');
+      await assertFails(joinMatch(bobJoining(), null));
+      await assertSucceeds(joinMatch(bobJoining()));
     });
 
     it('does not let a user join while a seat move is live', async () => {
@@ -2150,6 +2163,7 @@ describe('match codes', () => {
     it('does not let the owner keep the code everyone could read', async () => {
       await assertFails(replaceCode(OWNER, { dropOld: false }));
       await assertFails(replaceCode(OWNER, { code: CODE, dropOld: false }));
+      await assertFails(setDoc(doc(db(OWNER), 'matches/m1/private/code'), { code: CODE }));
     });
 
     it('does not let the owner leave the match without a code', async () => {

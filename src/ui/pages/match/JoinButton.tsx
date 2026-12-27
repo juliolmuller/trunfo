@@ -5,7 +5,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
-import { type FormEvent, type ReactNode, useState } from 'react';
+import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 
 import { joinMatch, WrongMatchCodeError } from '~/data/matches';
 import { isMatchCode, MATCH_CODE_LENGTH, normalizeMatchCode } from '~/domain/matchCode';
@@ -40,12 +40,22 @@ export function JoinButton({ code, match, returning, user }: JoinButtonProps): R
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState<null | string>(null);
 
+  // Whether the user closed the dialog since they last tried to join: a refused
+  // code doesn't open it again then.
+  const dismissedRef = useRef(false);
+
   const ask = (reason: null | string): void => {
     setProblem(reason);
     setAsking(true);
   };
 
+  const dismiss = (): void => {
+    dismissedRef.current = true;
+    setAsking(false);
+  };
+
   const join = (given: null | string): void => {
+    dismissedRef.current = false;
     run(
       async () => {
         try {
@@ -56,7 +66,10 @@ export function JoinButton({ code, match, returning, user }: JoinButtonProps): R
           }
 
           forgetMatchPass(match.id);
-          ask(t('players.code.wrong'));
+
+          if (!dismissedRef.current) {
+            ask(t('players.code.wrong'));
+          }
         }
       },
       { error: t('players.joinError') },
@@ -101,7 +114,7 @@ export function JoinButton({ code, match, returning, user }: JoinButtonProps): R
       >
         {t('players.join')}
       </Button>
-      <Dialog open={asking} onClose={() => setAsking(false)} fullWidth maxWidth="xs">
+      <Dialog open={asking} onClose={dismiss} fullWidth maxWidth="xs">
         <form onSubmit={submit} noValidate>
           <DialogTitle>{t('players.code.title')}</DialogTitle>
           <DialogContent>
@@ -127,7 +140,7 @@ export function JoinButton({ code, match, returning, user }: JoinButtonProps): R
             />
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button onClick={() => setAsking(false)}>{t('common.cancel')}</Button>
+            <Button onClick={dismiss}>{t('common.cancel')}</Button>
             <Button type="submit" variant="contained" loading={pending}>
               {t('players.join')}
             </Button>

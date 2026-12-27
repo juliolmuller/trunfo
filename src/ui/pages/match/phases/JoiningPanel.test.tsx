@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitForElementToBeRemoved } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QRCodeSVG } from 'qrcode.react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -162,6 +162,24 @@ describe('JoiningPanel', () => {
       await userEvent.type(codeField(), 'ABCDEF{Enter}');
 
       expect(await screen.findByText(/^Esse não é o código deste jogo/)).toBeInTheDocument();
+    });
+
+    it('stays closed when the code is refused after the user cancelled', async () => {
+      let refuse: (error: Error) => void = () => undefined;
+
+      data.joinMatch.mockReturnValue(
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+      );
+      renderPanel('visitor');
+      await pressJoin();
+      await userEvent.type(codeField(), 'ABCDEF{Enter}');
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await waitForElementToBeRemoved(() => screen.queryByRole('dialog'));
+      await act(async () => refuse(new data.WrongMatchCodeError()));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('asks for the code when the one from the QR code is wrong', async () => {

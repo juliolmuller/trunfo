@@ -330,12 +330,14 @@ service cloud.firestore {
       }
 
       // The user knows the code of the match: they write it in a record only
-      // the rules read, along with their join (D41). A match without a private
+      // the rules read, along with their join (D41), so a record left from an
+      // earlier join doesn't let them in again. A match without a private
       // code, or that the previous app version created with a public one, takes
       // no one until its owner opens it and it gets one.
       function givesMatchCode() {
-        let given = getAfter(/databases/$(database)/documents/matches/$(matchId)/joins/$(uid())).data.code;
-        return given == get(privateCodePath()).data.code;
+        let join = getAfter(/databases/$(database)/documents/matches/$(matchId)/joins/$(uid())).data;
+        return join.joinedAt == request.time
+          && join.code == get(privateCodePath()).data.code;
       }
 
       // A signed-in user adds themselves as a `user` player while players are
@@ -711,13 +713,15 @@ service cloud.firestore {
       // The code people join with, apart from the match, which anyone can read
       // (D41). Only the owner and the user players at the table see it. The
       // owner gives it once, with its record in `matchCodes`, and it never
-      // changes.
+      // changes. A match that still has a public code loses that one in the same
+      // write.
       match /private/code {
         allow get: if signedIn() && isAtTable(get(/databases/$(database)/documents/matches/$(matchId)).data);
         allow create: if signedIn()
           && request.resource.data.keys().hasOnly(['code'])
           && isMatchCode(request.resource.data.code)
           && getAfter(/databases/$(database)/documents/matches/$(matchId)).data.owner == uid()
+          && !('code' in getAfter(/databases/$(database)/documents/matches/$(matchId)).data)
           && getAfter(/databases/$(database)/documents/matchCodes/$(request.resource.data.code)).data.matchId == matchId;
         allow list, update, delete: if false;
 
@@ -733,8 +737,9 @@ service cloud.firestore {
         allow read, delete: if false;
         allow create, update: if signedIn()
           && uid() == userId
-          && request.resource.data.keys().hasOnly(['code'])
-          && isMatchCode(request.resource.data.code);
+          && request.resource.data.keys().hasOnly(['code', 'joinedAt'])
+          && isMatchCode(request.resource.data.code)
+          && request.resource.data.joinedAt == request.time;
       }
 
       match /hands/{handId} {

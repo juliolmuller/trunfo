@@ -403,7 +403,10 @@ async function addPlayerInTransaction(
     if (memberId) {
       changes.memberIds = arrayUnion(memberId);
       // The security rules let the user in only if this is the match's code.
-      transaction.set(joinRef(matchId, memberId), { code: member.code });
+      transaction.set(joinRef(matchId, memberId), {
+        code: member.code,
+        joinedAt: serverTimestamp(),
+      });
     }
 
     transaction.update(matchRef(matchId), changes);

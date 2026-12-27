@@ -489,7 +489,7 @@ describe('player operations', () => {
     it('sends the code along, for the security rules to check', async () => {
       await joinMatch(seenMatch(), user, CODE);
 
-      expect(store.get('matches/match-1/joins/u9')).toEqual({ code: CODE });
+      expect(store.get('matches/match-1/joins/u9')).toEqual({ code: CODE, joinedAt: NOW });
     });
 
     it.each([

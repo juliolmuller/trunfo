@@ -30,7 +30,7 @@ import {
  * opens. matches/{matchId}/private/code: code, which only the owner and the
  * players at the table read; matches created before it have the code in the
  * match, until their owner opens them. matches/{matchId}/joins/{userId}: code,
- * the one a user joined with, for the security rules only (D41).
+ * the one a user joined with, joinedAt, for the security rules only (D41).
  */
 
 function toDate(value: unknown): Date | null {
