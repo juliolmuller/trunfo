@@ -2663,7 +2663,7 @@ describe('hands', () => {
       for (const status of ['bidding', 'playing', 'scoring']) {
         await seed(status);
 
-        for (const color of ['red', 'green', 'orange', 'blue', null]) {
+        for (const color of ['red', 'green', 'yellow', 'blue', null]) {
           await assertSucceeds(setColor(OWNER, color));
         }
       }
@@ -2672,7 +2672,7 @@ describe('hands', () => {
     it('does not let the owner set anything but a color of the deck', async () => {
       await seed('bidding');
 
-      for (const color of ['yellow', '', 1, ['red']]) {
+      for (const color of ['orange', '', 1, ['red']]) {
         await assertFails(setColor(OWNER, color));
       }
     });

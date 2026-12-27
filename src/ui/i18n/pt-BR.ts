@@ -356,7 +356,7 @@ export const ptBR = {
   'trumpColor.clear': 'Tirar a cor',
   'trumpColor.red': 'Vermelho',
   'trumpColor.green': 'Verde',
-  'trumpColor.orange': 'Laranja',
+  'trumpColor.yellow': 'Amarelo',
   'trumpColor.blue': 'Azul',
 
   // Awaiting

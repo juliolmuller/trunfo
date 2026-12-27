@@ -38,7 +38,7 @@ Since every player plays one card per trick, the number of tricks in a hand alwa
 
 ### Trump color
 
-Each hand may have a **trump color**, one of the four colors of the deck: red, green, orange or blue. The players usually find it by turning over a card left after the deal. When every card is dealt there is none left, so they agree on a color or draw one. The app can record the color, and draw it, but it doesn't change the scores ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand)).
+Each hand may have a **trump color**, one of the four colors of the deck: red, green, yellow or blue. The players usually find it by turning over a card left after the deal. When every card is dealt there is none left, so they agree on a color or draw one. The app can record the color, and draw it, but it doesn't change the scores ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand)).
 
 ## Bidding
 

@@ -509,7 +509,8 @@ With an avatar and a name for each tied player, a shared step broke into uneven 
 
 When every card is dealt, none is left to turn over and tell the trump color. Ju asked for the owner to be able to set it in the app, and to draw it there. So:
 
-- The color belongs to the hand (_partida_), not to the match (_jogo_), since each deal has its own. It is stored in the hand as `trumpColor`: `red`, `green`, `orange`, `blue` or `null`, the four colors of the cards the app draws.
+- The color belongs to the hand (_partida_), not to the match (_jogo_), since each deal has its own. It is stored in the hand as `trumpColor`: `red`, `green`, `yellow`, `blue` or `null`, the four colors of the cards the app draws.
+- The fourth color of the deck is yellow (_amarelo_, `#e5bf45`), as Ju calls it, here and on every card. It was orange until now, as [D12](#d12-use-the-elfer-raus-card-as-the-visual-identity) and [D21](#d21-players-are-identified-by-their-avatar-and-name) say. That yellow is too light to read on an ivory card, so its numerals have a dark outline, and the bid cards, once orange, follow it.
 - It is optional and only informs the table. Nobody is asked for it, no phase waits for it, and it never changes a bid or a score.
 - The owner picks it from the top of a hand already dealt, while it is `BIDDING`, `PLAYING` or `SCORING`. Dealing doesn't ask for it, and the security rules refuse a new hand that comes with one. They can change or clear it until the hand is closed.
 - _Sortear_ picks one of the four with the same chance. It only selects the color: the others see it once the owner saves, so a draw made by mistake reaches no one.

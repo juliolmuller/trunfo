@@ -193,7 +193,7 @@ function ResultRow({
           <PlayingCard
             width={32}
             value={entry?.bid ?? 0}
-            suit="orange"
+            suit="yellow"
             label={t('bidding.bidOf', {
               name: player.name,
               bid: entry?.bid ?? 0,

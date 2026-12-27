@@ -27,7 +27,7 @@ export type BidSumRule = (typeof BidSumRule)[keyof typeof BidSumRule];
 /**
  * The four colors of the Elfer Raus deck the family plays Trunfo with.
  */
-export const DECK_COLORS = ['red', 'green', 'orange', 'blue'] as const;
+export const DECK_COLORS = ['red', 'green', 'yellow', 'blue'] as const;
 export type DeckColor = (typeof DECK_COLORS)[number];
 
 export type PlayerKind = 'guest' | 'user';

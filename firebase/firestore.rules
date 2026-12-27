@@ -792,7 +792,7 @@ service cloud.firestore {
         // their own bid or result (isOwnBid, isOwnReport), so never this. Kept
         // in step with DECK_COLORS in src/domain/types.ts.
         function validTrumpColor(color) {
-          return color == null || color in ['red', 'green', 'orange', 'blue'];
+          return color == null || color in ['red', 'green', 'yellow', 'blue'];
         }
 
         function validHandShape(data) {

@@ -154,7 +154,7 @@ function BidEntry({
         playerId={player.id}
         registeredFor={(playerId) => hand.entries[playerId]?.bid ?? null}
         submitLabel={t('bidding.submit')}
-        suit="orange"
+        suit="yellow"
       />
     </Box>
   );
@@ -281,7 +281,7 @@ function BidRow({
           key={hand.id}
           width={40}
           value={bid ?? ''}
-          suit="orange"
+          suit="yellow"
           faceDown={bid === null}
           label={
             bid === null

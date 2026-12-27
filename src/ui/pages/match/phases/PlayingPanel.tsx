@@ -60,7 +60,7 @@ export function PlayingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                   <PlayingCard
                     width={56}
                     value={bid}
-                    suit="orange"
+                    suit="yellow"
                     label={t('bidding.bidOf', { name: player.name, bid })}
                   />
                   <Stack

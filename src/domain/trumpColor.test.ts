@@ -4,11 +4,11 @@ import { drawTrumpColor, isDeckColor } from './trumpColor';
 
 describe('isDeckColor', () => {
   it('accepts the four colors of the deck', () => {
-    expect(['red', 'green', 'orange', 'blue'].every(isDeckColor)).toBe(true);
+    expect(['red', 'green', 'yellow', 'blue'].every(isDeckColor)).toBe(true);
   });
 
   it('refuses anything else', () => {
-    expect(['yellow', '', null, undefined, 0].some(isDeckColor)).toBe(false);
+    expect(['orange', '', null, undefined, 0].some(isDeckColor)).toBe(false);
   });
 });
 
@@ -21,8 +21,8 @@ describe('drawTrumpColor', () => {
       'red',
       'green',
       'green',
-      'orange',
-      'orange',
+      'yellow',
+      'yellow',
       'blue',
       'blue',
     ]);

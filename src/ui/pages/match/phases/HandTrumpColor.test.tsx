@@ -101,13 +101,13 @@ describe('the trump color', () => {
 
     await userEvent.click(dialog.getByRole('button', { name: 'Sortear' }));
 
-    expect(dialog.getByRole('button', { name: 'Laranja' })).toHaveAttribute('aria-pressed', 'true');
-    expect(dialog.getByText('Cor sorteada: Laranja')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Amarelo' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.getByText('Cor sorteada: Amarelo')).toBeInTheDocument();
     expect(setTrumpColor).not.toHaveBeenCalled();
 
     await userEvent.click(dialog.getByRole('button', { name: 'Salvar' }));
 
-    expect(setTrumpColor).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'orange');
+    expect(setTrumpColor).toHaveBeenCalledExactlyOnceWith('match-1', 'hand-0', 'yellow');
   });
 
   it('is not asked for when dealing', async () => {

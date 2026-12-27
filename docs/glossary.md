@@ -20,7 +20,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Palpite (`a`) | `bid` | How many tricks a player says they will win in a hand. |
 | Rodadas feitas (`g`) | `tricksWon` | How many tricks a player actually won in a hand. |
 | Cartas por partida (`r`) | `cardsPerHand` | Cards dealt to each player in a hand. Always equals the number of tricks in that hand. |
-| Cor-trunfo | `trumpColor` | The color of the deck that is trump in a hand: `red` (vermelho), `green` (verde), `orange` (laranja) or `blue` (azul). Optional, set by the owner. |
+| Cor-trunfo | `trumpColor` | The color of the deck that is trump in a hand: `red` (vermelho), `green` (verde), `yellow` (amarelo) or `blue` (azul). Optional, set by the owner. |
 | Quem abre os palpites | `leadPlayer` | The player who bids first in a hand. Rotates clockwise. |
 | Vez (de palpitar) | `playerTurn` | The player whose turn it is to bid. Not used in scoring, when every player reports tricks won at the same time. |
 | Pontuação da partida | `handScore` | Points a player earned or lost in one hand. |
