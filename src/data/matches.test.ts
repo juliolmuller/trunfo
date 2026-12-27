@@ -37,6 +37,7 @@ import {
   rejoinPlayer,
   removePlayer,
   renamePlayer,
+  reopenMatch,
   reportTricks,
   saveSeats,
   SeatMoveInProgressError,
@@ -1638,6 +1639,38 @@ describe('updateMatchDetails', () => {
 
       expect(storedMatch().name).toBe('Domingo');
     });
+  });
+});
+
+describe('reopenMatch', () => {
+  beforeEach(seatThreeWhileJoining);
+
+  it('takes the match back to receiving players', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'closed' });
+
+    await reopenMatch('match-1');
+
+    expect(storedMatch().status).toBe(MatchStatus.PLAYERS_JOINING);
+  });
+
+  it('discards the hand that was in progress', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'closed', currentHandId: 'h0' });
+    store.set('matches/match-1/hands/h0', handDoc());
+
+    await reopenMatch('match-1');
+
+    expect(store.has('matches/match-1/hands/h0')).toBe(false);
+    expect(storedMatch().currentHandId).toBeNull();
+  });
+
+  it.each([
+    ['is no longer closed', { status: 'bidding', currentHandId: 'h0' }],
+    ['has a closed hand', { status: 'closed', handsPlayed: 1 }],
+  ])('refuses when the match %s', async (_, changes) => {
+    store.set('matches/match-1', { ...storedMatch(), ...changes });
+
+    await expect(reopenMatch('match-1')).rejects.toThrow(StaleHandError);
+    expect(storedMatch()).toMatchObject(changes);
   });
 });
 

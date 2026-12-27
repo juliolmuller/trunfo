@@ -53,7 +53,7 @@ function renderHeader(
             <MatchHeader
               connected={connected}
               tableShown
-              onManagePlayers={() => undefined}
+              onShowTable={() => undefined}
               view={{
                 match,
                 hands: [],

@@ -225,7 +225,10 @@ export const ptBR = {
   'match.readOnly': 'Jogo encerrado. O placar fica disponível só para consulta.',
 
   // Owner menu
+  'dev.badge': 'Dev',
   'owner.menu': 'Ações do dono do jogo',
+  'owner.backTo.bidding': 'Corrigir palpites',
+  'owner.backTo.playing': 'Retomar partida',
   'owner.changeStatus': 'Mudar status',
   'owner.changeStatus.title': 'Mudar o status do jogo',
   'owner.changeStatus.hint':
@@ -258,6 +261,7 @@ export const ptBR = {
   'owner.close.title': 'Encerrar o jogo?',
   'owner.close.body':
     'Depois de encerrado, ninguém mais registra palpites, resultados ou correções. O placar fica público para consulta.',
+  'owner.close.openHand': 'A partida {number} ainda não terminou e não vai contar no placar.',
   'owner.close.submit': 'Encerrar',
   'owner.cancelHand': 'Cancelar esta partida',
   'owner.cancelHand.title': 'Cancelar a partida?',
@@ -496,4 +500,11 @@ export const ptBR = {
   'closed.winner': '{name} venceu com {score} pontos',
   'closed.tie': 'Empate na liderança com {score} pontos',
   'closed.podium': 'Pódio',
+  'closed.empty.title': 'Jogo encerrado sem resultados',
+  'closed.empty.body': 'Nenhuma partida foi concluída, então não há pódio para mostrar.',
+  'closed.reopen': 'Reabrir o jogo',
+  'closed.reopen.hint': 'Encerrou por engano? Reabra o jogo para voltar a receber jogadores.',
+  'closed.reopen.hintDiscard':
+    'Encerrou por engano? Reabra o jogo para voltar a receber jogadores. A partida em andamento será descartada.',
+  'closed.reopen.stale': 'Este jogo já não pode ser reaberto.',
 } as const;

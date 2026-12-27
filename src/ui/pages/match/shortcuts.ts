@@ -124,7 +124,10 @@ function lettersOf(view: MatchView, tableShown: boolean): Shortcut[] {
   return [
     ...(managesPlayers || addsPlayers ? [players] : []),
     { does: 'owner.editSettings', keys: ['C'] },
-    { does: 'owner.changeStatus', keys: ['S'] },
+    // A development tool, as in the owner's menu (OwnerMenu).
+    ...(import.meta.env.DEV
+      ? [{ does: 'owner.changeStatus', keys: ['S'] } satisfies Shortcut]
+      : []),
     share,
     ...(tableShown && view.currentHand
       ? [{ does: 'owner.cancelHand', keys: ['X'] } satisfies Shortcut]

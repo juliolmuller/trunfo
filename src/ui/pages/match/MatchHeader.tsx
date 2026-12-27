@@ -24,7 +24,7 @@ import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
 export function MatchHeader({
   connected,
-  onManagePlayers,
+  onShowTable,
   tableShown,
   view,
 }: ShortcutsButtonProps & {
@@ -32,7 +32,7 @@ export function MatchHeader({
    * `null` while it isn't known who is connected.
    */
   connected: Connected | null;
-  onManagePlayers: () => void;
+  onShowTable: () => void;
 }): ReactNode {
   const { match } = view;
   const { notify } = useFeedback();
@@ -133,7 +133,7 @@ export function MatchHeader({
             {t('match.share')}
           </Button>
         )}
-        {view.isOwner && <OwnerMenu view={view} onManagePlayers={onManagePlayers} />}
+        {view.isOwner && <OwnerMenu view={view} onShowTable={onShowTable} />}
       </Stack>
     </Box>
   );

@@ -1,11 +1,14 @@
+import DeveloperModeOutlined from '@mui/icons-material/DeveloperModeOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
 import MoreVert from '@mui/icons-material/MoreVert';
 import SwapHorizOutlined from '@mui/icons-material/SwapHorizOutlined';
 import SyncAltOutlined from '@mui/icons-material/SyncAltOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
+import UndoOutlined from '@mui/icons-material/UndoOutlined';
 import Alert from '@mui/material/Alert';
 import Button from '@mui/material/Button';
+import Chip from '@mui/material/Chip';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -29,6 +32,7 @@ import {
   StaleHandError,
   updateMatchDetails,
 } from '~/data/matches';
+import { previousPhase } from '~/domain/phases';
 import { areSettingsLocked, MAX_NAME_LENGTH } from '~/domain/settings';
 import { MATCH_STATUSES, MatchStatus } from '~/domain/types';
 
@@ -67,6 +71,21 @@ function seenState(view: MatchView): SeenState {
   return { status, currentHandId, handsPlayed };
 }
 
+/**
+ * Marks what only the development server shows.
+ */
+function DevBadge(): ReactNode {
+  return (
+    <Chip
+      color="warning"
+      icon={<DeveloperModeOutlined />}
+      label={t('dev.badge')}
+      size="small"
+      sx={{ ml: 1 }}
+    />
+  );
+}
+
 function StatusDialog({ view, onClose, closer }: OwnerDialogProps): ReactNode {
   const { pending, run } = useAction();
   const [status, setValue] = useState<MatchStatus>(view.match.status);
@@ -75,7 +94,10 @@ function StatusDialog({ view, onClose, closer }: OwnerDialogProps): ReactNode {
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>{t('owner.changeStatus.title')}</DialogTitle>
+      <DialogTitle>
+        {t('owner.changeStatus.title')}
+        <DevBadge />
+      </DialogTitle>
       <DialogContent>
         <DialogContentText sx={{ mb: 2 }}>{t('owner.changeStatus.hint')}</DialogContentText>
         <TextField
@@ -168,15 +190,18 @@ function SettingsDialog({ view, onClose, closer }: OwnerDialogProps): ReactNode 
 }
 
 /**
- * The owner's less frequent actions: settings, the players between hands,
- * status by hand, ownership and closing. `onManagePlayers` runs once the match
- * is receiving players again.
+ * The owner's less frequent actions: settings, the players between hands, going
+ * back a phase, ownership and closing. The development server also sets the
+ * status by hand
+ * (docs/decisions.md#d40-setting-the-status-by-hand-is-a-development-tool).
+ * `onShowTable` runs once the owner's next step is at the table: the players to
+ * manage, or the phase they went back to.
  */
 export function OwnerMenu({
   view,
-  onManagePlayers,
+  onShowTable,
 }: {
-  onManagePlayers: () => void;
+  onShowTable: () => void;
   view: MatchView;
 }): ReactNode {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
@@ -185,6 +210,8 @@ export function OwnerMenu({
   const { dialog } = dialogs;
   const { pending, run } = useAction();
   const reopening = useAction();
+  const goingBack = useAction();
+  const previous = previousPhase(view.match);
   const betweenHands = view.match.status === MatchStatus.AWAITING;
   const closed = view.match.status === MatchStatus.CLOSED;
   // The state the owner saw on asking to close, which closing is bound to.
@@ -209,7 +236,15 @@ export function OwnerMenu({
         error: (error) =>
           error instanceof StaleHandError ? t('players.manage.stale') : t('match.actionError'),
       })
-      .then((ok) => ok && onManagePlayers());
+      .then((ok) => ok && onShowTable());
+  };
+
+  // What was recorded in the phase left stays as it is.
+  const goBackTo = (phase: MatchStatus): void => {
+    setAnchor(null);
+    goingBack
+      .run(() => setStatus(view.match.id, phase, seenState(view)), { error: statusError })
+      .then((ok) => ok && onShowTable());
   };
 
   const onLetter = useLetterKeys(
@@ -220,7 +255,7 @@ export function OwnerMenu({
           C: () => open('settings'),
           E: () => open('close'),
           J: betweenHands && !reopening.pending ? managePlayers : undefined,
-          S: () => open('status'),
+          S: import.meta.env.DEV ? () => open('status') : undefined,
         },
   );
 
@@ -262,12 +297,21 @@ export function OwnerMenu({
             <MenuKey>J</MenuKey>
           </MenuItem>
         )}
-        {!closed && (
+        {previous && (
+          <MenuItem disabled={goingBack.pending} onClick={() => goBackTo(previous)}>
+            <ListItemIcon>
+              <UndoOutlined fontSize="small" />
+            </ListItemIcon>
+            {t(`owner.backTo.${previous}`)}
+          </MenuItem>
+        )}
+        {import.meta.env.DEV && !closed && (
           <MenuItem onClick={() => open('status')}>
             <ListItemIcon>
               <SyncAltOutlined fontSize="small" />
             </ListItemIcon>
             {t('owner.changeStatus')}
+            <DevBadge />
             <MenuKey>S</MenuKey>
           </MenuItem>
         )}
@@ -288,7 +332,7 @@ export function OwnerMenu({
         )}
       </Menu>
 
-      {dialog === 'status' && (
+      {import.meta.env.DEV && dialog === 'status' && (
         <StatusDialog view={view} onClose={dialogs.close} closer={dialogs.closer} />
       )}
       {dialog === 'settings' && (
@@ -300,7 +344,16 @@ export function OwnerMenu({
       <ConfirmDialog
         open={dialog === 'close'}
         title={t('owner.close.title')}
-        body={t('owner.close.body')}
+        body={
+          <>
+            {view.currentHand && (
+              <Alert severity="warning" sx={{ mb: 2 }}>
+                {t('owner.close.openHand', { number: view.currentHand.index + 1 })}
+              </Alert>
+            )}
+            {t('owner.close.body')}
+          </>
+        }
         confirmLabel={t('owner.close.submit')}
         destructive
         pending={pending}
