@@ -9,6 +9,7 @@ const average = new Intl.NumberFormat(LOCALE, {
 });
 const dateTime = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
 const date = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'long' });
+const list = new Intl.ListFormat(LOCALE, { type: 'conjunction' });
 const pluralRules = new Intl.PluralRules(LOCALE);
 
 /**
@@ -43,6 +44,13 @@ export function formatDateTime(value: Date): string {
 
 export function formatDate(value: Date): string {
   return date.format(value);
+}
+
+/**
+ * Names in a sentence: `João, Maria e José`.
+ */
+export function formatList(items: readonly string[]): string {
+  return list.format(items);
 }
 
 export function pluralCategory(count: number): Intl.LDMLPluralRule {
