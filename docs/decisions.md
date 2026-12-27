@@ -398,3 +398,26 @@ The podium showed the first three players listed, so a tie put someone on a lowe
 - Everyone whose place on the scoreboard is 1, 2 or 3 is on the podium, however many they are.
 - There is one step per place, and tied players stand together on it. Their score shows once, since it is the same.
 - Places are the scoreboard's own. After two winners comes the third place, with no second step, so the podium never disagrees with the scoreboard.
+
+## D39. A match closed without results can be reopened
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** in who is on it, "Everyone whose place on the scoreboard is 1, 2 or 3 is on the podium" in [D36](#d36-tied-players-share-a-step-of-the-podium)
+
+Ju reviewed how a match ends. Who left before the end shouldn't be on the podium, and with no hand closed there is nothing to rank. So:
+
+- A hand in progress never counted in the scoreboard, and nothing said so. Closing the match during one now warns about it in the confirmation. Closing a hand, the routine step, still asks nothing.
+- The podium ranks only the players at the table when the match was closed. They move up to the places of who left, as on the scoreboard with _incluir inativos_ off. With it on, the scoreboard still ranks everyone, so the two can differ.
+- A match closed with no closed hand shows an empty state instead of a podium, and its owner has a button there to reopen it, in case they closed it by mistake.
+- Reopening goes back to `PLAYERS_JOINING`, since the match doesn't keep the status it had. A hand that was in progress is discarded, and the screen says so before.
+- The security rules allow exactly that write, and only to the owner. A match with a closed hand still can't be reopened.
+
+## D40. Setting the status by hand is a development tool
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** in what the app offers, setting the status by hand in [D31](#d31-players-are-managed-only-while-the-match-receives-them), and the `S` key of [D25](#d25-one-letter-for-each-less-frequent-action)
+
+Setting any status by hand can skip a phase, such as collecting results without bids. Ju sees no use for it in production, only as a shortcut while developing. So:
+
+- _Mudar status_ and its `S` key exist only on the development server (`bun run dev` and `bun run dev:prod`), marked with a _Dev_ badge. The built app has neither, the end-to-end build included.
+- To undo a phase started by mistake, the owner's menu has _Corrigir palpites_ while the match is `PLAYING`, back to `BIDDING`, and _Retomar partida_ while it is `SCORING`, back to `PLAYING`. Neither shows in any other status. The bids and results already recorded stay.
+- Otherwise, the owner moves the match with the buttons of each phase, _Gerenciar jogadores_ between hands and _Encerrar o jogo_. During a hand, going back to receiving players means finishing or canceling the hand.
+- This is about what the app offers. The security rules still let the owner set the status of an open match.

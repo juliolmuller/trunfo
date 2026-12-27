@@ -47,7 +47,7 @@ function renderHeader(user: null | User, screenSize: 'phone' | 'wide' = 'phone')
           <KeyboardProvider>
             <MatchHeader
               tableShown
-              onManagePlayers={() => undefined}
+              onShowTable={() => undefined}
               view={{
                 match,
                 hands: [],

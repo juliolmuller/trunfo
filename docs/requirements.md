@@ -40,7 +40,7 @@ The list leaves out closed matches by default. A switch beside its title shows t
 The owner can:
 
 - change the match settings, until the first hand is dealt (canceling that hand unlocks them again); after that, only the name ([D13](./decisions.md#d13-answers-to-open-questions));
-- change the match status, while the match is not closed;
+- move the match from one status to the next, while the match is not closed;
 - add, edit and remove players;
 - choose the avatar of a `guest` player ([D23](./decisions.md#d23-the-owner-chooses-the-avatar-of-guests));
 - set the players' order at the table;
@@ -50,6 +50,7 @@ The owner can:
 - set whose turn it is (`playerTurn`);
 - open and close the bidding phase;
 - open and close the scoring phase;
+- go back from `PLAYING` to `BIDDING` or from `SCORING` to `PLAYING`, keeping what was recorded;
 - record bids and tricks won on behalf of any player;
 - browse the match history, and correct any record while the match is not closed;
 - transfer ownership;
@@ -81,7 +82,7 @@ playersJoining ──► awaiting ──► bidding ──► playing ──► 
                    closed
 ```
 
-The diagram shows the normal flow. The owner can also set any status by hand, and can close the match from any status.
+The diagram shows the normal flow. The owner can also close the match from any status, go back one phase from `PLAYING` (_Corrigir palpites_) or `SCORING` (_Retomar partida_) in the match menu, and reopen one closed without results ([Closing](#closing)).
 
 | Status            | Value             | Português            | What happens                                                              |
 | ----------------- | ----------------- | -------------------- | ------------------------------------------------------------------------- |
@@ -94,7 +95,7 @@ The diagram shows the normal flow. The owner can also set any status by hand, an
 
 `BIDDING` and `SCORING` were called `PLAYERS_BIDDING` (`players bidding`) and `REPORTING_TRICKS` (`reporting tricks`). See [D5](./decisions.md#d5-keep-a-single-match-status-and-rename-the-hand-phases).
 
-The owner can set any status by hand. The rules below say what the app checks when the owner moves the match forward.
+On the development server only, the owner can also set any status by hand ([D40](./decisions.md#d40-setting-the-status-by-hand-is-a-development-tool)). The rules below say what the app checks when the owner moves the match forward.
 
 ### Joining
 
@@ -157,7 +158,7 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 - With no number selected, Backspace opens the last bid or result the owner recorded in the phase, for correction. It needs Enter to save, like any other.
 - While collecting the results, Page Down and Page Up choose whose result comes next, without saving anything.
 - Correcting a past hand, the bids and results are typed, with Tab between them, where the hints are shown. Phones keep the lists. Enter saves there, and also when renaming a player or setting a starting score.
-- Letters open the less frequent actions: `J` adds a player while the match is receiving them (between hands, it first moves the match there, as the menu does; in `BIDDING`, `PLAYING` and `SCORING`, it does nothing), `C` opens the settings, `S` changes the status, `X` cancels the hand, `E` closes the match, `L` shares the link and, on the home page, `N` starts a match. Each works only for whoever can do it, when they can. `X` and `E` ask first.
+- Letters open the less frequent actions: `J` adds a player while the match is receiving them (between hands, it first moves the match there, as the menu does; in `BIDDING`, `PLAYING` and `SCORING`, it does nothing), `C` opens the settings, `X` cancels the hand, `E` closes the match, `L` shares the link and, on the home page, `N` starts a match. Each works only for whoever can do it, when they can. `X` and `E` ask first.
 - `?` lists the keys that work at the moment. The same list has a switch, kept on each device, that limits the keys to the control in focus.
 
 ### History
@@ -181,8 +182,10 @@ Each player has a page of their own in the match, with only their data ([D29](./
 
 ### Closing
 
-- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed (see [Reopening](#open-questions)).
-- A closed match shows the podium: everyone in the first, second and third places of the scoreboard. Tied players stand together on their place, so there can be more than three people on it, and a place filled by a tie above it is left out, as in `1, 1, 3` ([D36](./decisions.md#d36-tied-players-share-a-step-of-the-podium)).
+- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results.
+- Closing asks first. With a hand in progress, the confirmation warns that it won't count in the scoreboard.
+- A closed match shows the podium: everyone in the first, second and third places among the players still at the table. Who left before the end is not on it ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)). Tied players stand together on their place, so there can be more than three people on it, and a place filled by a tie above it is left out, as in `1, 1, 3` ([D36](./decisions.md#d36-tied-players-share-a-step-of-the-podium)).
+- A match closed with no closed hand has no results, so it shows an empty state instead of the podium. There, its owner can reopen it: it goes back to `PLAYERS_JOINING`, and a hand that was in progress is discarded. The security rules enforce this ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)).
 
 ## Installing the app
 
@@ -199,4 +202,4 @@ _Instalar_ opens the browser's own installation window. Safari on an iPhone has 
 Ownership transfer is settled in [D13](./decisions.md#d13-answers-to-open-questions).
 
 - **Audit trail:** whether owner corrections to past hands should be listed as match events, so anyone can see what changed and who changed it.
-- **Reopening:** whether a closed match can be reopened by the owner.
+- **Reopening:** whether a closed match with results can be reopened by the owner.

@@ -1,11 +1,11 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { setStatus, StaleHandError } from '~/data/matches';
 import { MAX_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
-import { buildMatch, buildPlayer } from '~/test/factories';
+import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
 import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
@@ -32,11 +32,12 @@ describe('OwnerMenu', () => {
   };
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
   it('opens below the button, aligned to its right edge', () => {
-    renderWithTheme(<OwnerMenu view={view} onManagePlayers={vi.fn()} />);
+    renderWithTheme(<OwnerMenu view={view} onShowTable={vi.fn()} />);
 
     const button = screen.getByRole('button', { name: 'Ações do dono do jogo' });
 
@@ -49,19 +50,125 @@ describe('OwnerMenu', () => {
     expect(screen.getByRole('menu').parentElement).toHaveStyle({ left: '740px', top: '140px' });
   });
 
+  describe('changing the status by hand', () => {
+    const openMenu = async (): Promise<void> => {
+      renderWithTheme(
+        <KeyboardProvider>
+          <OwnerMenu view={view} onShowTable={vi.fn()} />
+        </KeyboardProvider>,
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
+    };
+
+    it('is marked as a development tool on the development server', async () => {
+      await openMenu();
+
+      const item = screen.getByRole('menuitem', { name: /Mudar status/ });
+
+      expect(within(item).getByText('Dev')).toBeInTheDocument();
+    });
+
+    it('is not in the menu of the built app', async () => {
+      vi.stubEnv('DEV', false);
+      await openMenu();
+
+      expect(screen.getByRole('menuitem', { name: /Encerrar o jogo/ })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitem', { name: /Mudar status/ })).not.toBeInTheDocument();
+    });
+
+    it('does not open with S in the built app', async () => {
+      vi.stubEnv('DEV', false);
+      await openMenu();
+      await userEvent.keyboard('{Escape}s');
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('closing the match', () => {
+    const warning = /A partida 3 ainda não terminou e não vai contar no placar/;
+
+    const askToClose = async (hand: MatchView['currentHand']): Promise<void> => {
+      renderWithTheme(<OwnerMenu view={{ ...view, currentHand: hand }} onShowTable={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Encerrar o jogo' }));
+    };
+
+    it('warns that the hand in progress will not count', async () => {
+      await askToClose(buildHand({ index: 2 }));
+
+      expect(screen.getByRole('dialog')).toHaveTextContent(warning);
+    });
+
+    it('gives no such warning between hands', async () => {
+      await askToClose(null);
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('Encerrar o jogo?');
+      expect(screen.getByRole('dialog')).not.toHaveTextContent(warning);
+    });
+  });
+
+  describe('going back a phase', () => {
+    const onShowTable = vi.fn();
+    const labels = ['Corrigir palpites', 'Retomar partida'];
+
+    const openMenu = async (status: MatchStatus): Promise<void> => {
+      const match = buildMatch({ status, currentHandId: 'h0' });
+
+      renderWithTheme(<OwnerMenu view={{ ...view, match }} onShowTable={onShowTable} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
+    };
+
+    const shownLabels = (): string[] =>
+      labels.filter((name) => screen.queryByRole('menuitem', { name }));
+
+    beforeEach(() => {
+      vi.mocked(setStatus).mockReset().mockResolvedValue();
+      onShowTable.mockReset();
+    });
+
+    it.each([
+      ['Corrigir palpites', MatchStatus.PLAYING, MatchStatus.BIDDING],
+      ['Retomar partida', MatchStatus.SCORING, MatchStatus.PLAYING],
+    ])('offers only "%s" while the match is %s', async (name, status, previous) => {
+      await openMenu(status);
+      expect(shownLabels()).toEqual([name]);
+      await userEvent.click(screen.getByRole('menuitem', { name }));
+
+      expect(setStatus).toHaveBeenCalledExactlyOnceWith('match-1', previous, {
+        status,
+        currentHandId: 'h0',
+        handsPlayed: 0,
+      });
+      expect(onShowTable).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+      MatchStatus.PLAYERS_JOINING,
+      MatchStatus.AWAITING,
+      MatchStatus.BIDDING,
+      MatchStatus.CLOSED,
+    ])('offers neither while the match is %s', async (status) => {
+      await openMenu(status);
+
+      expect(screen.getByRole('menuitem', { name: 'Passar a posse' })).toBeInTheDocument();
+      expect(shownLabels()).toEqual([]);
+    });
+  });
+
   describe('when managing the players', () => {
-    const onManagePlayers = vi.fn();
+    const onShowTable = vi.fn();
 
     const openMenu = async (status: MatchStatus): Promise<void> => {
       const match = buildMatch({ status, handsPlayed: 2 });
 
-      renderWithTheme(<OwnerMenu view={{ ...view, match }} onManagePlayers={onManagePlayers} />);
+      renderWithTheme(<OwnerMenu view={{ ...view, match }} onShowTable={onShowTable} />);
       await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
     };
 
     beforeEach(() => {
       vi.mocked(setStatus).mockReset().mockResolvedValue();
-      onManagePlayers.mockReset();
+      onShowTable.mockReset();
     });
 
     it('moves the match back to receiving players', async () => {
@@ -73,7 +180,7 @@ describe('OwnerMenu', () => {
         currentHandId: null,
         handsPlayed: 2,
       });
-      expect(onManagePlayers).toHaveBeenCalledOnce();
+      expect(onShowTable).toHaveBeenCalledOnce();
     });
 
     it('stays where it is when the match moved on meanwhile', async () => {
@@ -82,7 +189,7 @@ describe('OwnerMenu', () => {
       await openMenu(MatchStatus.AWAITING);
       await userEvent.click(screen.getByRole('menuitem', { name: 'Gerenciar jogadores' }));
 
-      expect(onManagePlayers).not.toHaveBeenCalled();
+      expect(onShowTable).not.toHaveBeenCalled();
     });
 
     it.each([
@@ -102,20 +209,20 @@ describe('OwnerMenu', () => {
   });
 
   describe('from the keyboard', () => {
-    const onManagePlayers = vi.fn();
+    const onShowTable = vi.fn();
     const awaiting = { ...view, match: buildMatch({ status: MatchStatus.AWAITING }) };
 
     const show = (shown = view): void => {
       renderWithTheme(
         <KeyboardProvider>
-          <OwnerMenu view={shown} onManagePlayers={onManagePlayers} />
+          <OwnerMenu view={shown} onShowTable={onShowTable} />
         </KeyboardProvider>,
       );
     };
 
     beforeEach(() => {
       vi.mocked(setStatus).mockReset().mockResolvedValue();
-      onManagePlayers.mockReset();
+      onShowTable.mockReset();
     });
 
     it('goes to the players between hands with J', async () => {
@@ -127,7 +234,7 @@ describe('OwnerMenu', () => {
         MatchStatus.PLAYERS_JOINING,
         expect.objectContaining({ status: MatchStatus.AWAITING }),
       );
-      expect(onManagePlayers).toHaveBeenCalledOnce();
+      expect(onShowTable).toHaveBeenCalledOnce();
     });
 
     it('ignores J while the match is already going to the players', async () => {
@@ -151,7 +258,7 @@ describe('OwnerMenu', () => {
 
     it.each([
       ['c', 'Configurações do jogo'],
-      ['s', 'Mudar o status do jogo'],
+      ['s', /Mudar o status do jogo/],
       ['e', 'Encerrar o jogo?'],
     ])('opens its window with %s', async (key, title) => {
       show();
@@ -165,7 +272,7 @@ describe('OwnerMenu', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
       await userEvent.keyboard('s');
 
-      expect(screen.getByRole('heading', { name: 'Mudar o status do jogo' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Mudar o status do jogo/ })).toBeInTheDocument();
     });
 
     it('opens nothing once the match is closed', async () => {
