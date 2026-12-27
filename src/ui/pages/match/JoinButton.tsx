@@ -7,7 +7,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
 import { type FormEvent, type ReactNode, useRef, useState } from 'react';
 
-import { joinMatch, WrongMatchCodeError } from '~/data/matches';
+import { joinMatch, PublicMatchCodeError, WrongMatchCodeError } from '~/data/matches';
 import { isMatchCode, MATCH_CODE_LENGTH, normalizeMatchCode } from '~/domain/matchCode';
 import { type Match, type User } from '~/domain/types';
 
@@ -72,7 +72,10 @@ export function JoinButton({ code, match, returning, user }: JoinButtonProps): R
           }
         }
       },
-      { error: t('players.joinError') },
+      {
+        error: (error) =>
+          t(error instanceof PublicMatchCodeError ? 'players.code.outdated' : 'players.joinError'),
+      },
     );
   };
 

@@ -278,6 +278,8 @@ export const ptBR = {
   'players.code.title': 'Digite o código do jogo',
   'players.code.body':
     'Peça o código a quem já está no jogo, ou aponte a câmera para o QR Code na tela dessa pessoa.',
+  'players.code.outdated':
+    'O código deste jogo vai mudar. Peça para o dono abrir o jogo e mostrar o novo.',
   'players.code.wrong': 'Esse não é o código deste jogo. Confira e tente de novo.',
   'players.signInToJoin': 'Entre com sua conta Google para participar.',
   'players.addGuest': 'Adicionar jogador sem conta',
