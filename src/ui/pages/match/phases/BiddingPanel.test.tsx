@@ -145,9 +145,13 @@ describe('BiddingPanel', () => {
 
   it('highlights whose turn it is for a player waiting for theirs', () => {
     const players = buildPlayers(3).map((player) =>
-      player.id === 'p1' ? { ...player, kind: 'user' as const, userId: 'u1' } : player,
+      player.id === 'p1' ? { ...player, id: 'u1', kind: 'user' as const, userId: 'u1' } : player,
     );
-    const current = buildHand({ bids: [1, null, null], playerTurn: 'p2' });
+    const current = buildHand({
+      bids: [1, null, null],
+      players: players.map(({ id }) => id),
+      playerTurn: 'p2',
+    });
 
     renderWithTheme(
       <BiddingPanel
@@ -158,12 +162,14 @@ describe('BiddingPanel', () => {
           isOwner: false,
           match: { ...match, players },
           me: players[0]!,
+          playerById: (playerId) => players.find((player) => player.id === playerId),
           user: { id: 'u1', name: 'Player 1', photoURL: null, accountPhotoURL: null },
         }}
         hand={current}
       />,
     );
 
+    expect(screen.getByRole('img', { name: 'Palpite de Player 1: 1' })).toBeInTheDocument();
     expect(screen.getByText('Vez de Player 2')).toBeInTheDocument();
     expect(screen.getByText('Na vez')).toBeInTheDocument();
   });
