@@ -39,6 +39,7 @@ import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { useKeyHint } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { useSignIn } from '../../layout/AccountMenu';
+import { keepMatchPass } from '../match/matchPass';
 
 const heroCards = [
   { value: 7, suit: 'blue' as const },
@@ -141,6 +142,8 @@ function OpenByCode(): ReactNode {
         }
 
         if (result.status === 'found') {
+          // Whoever typed the code here joins without typing it again.
+          keepMatchPass(result.matchId, value);
           navigate(`/matches/${result.matchId}`);
         } else {
           setProblem(t(`home.code.${result.status}`));

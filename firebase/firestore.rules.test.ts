@@ -25,6 +25,7 @@ import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
 const OWNER = 'owner';
 const ALICE = 'alice';
 const BOB = 'bob';
+const CODE = 'K7M2QX';
 const joinedAt = Timestamp.fromDate(new Date('2026-12-15T20:00:00Z'));
 const AVATAR = 'https://api.dicebear.com/10.x';
 
@@ -127,6 +128,18 @@ async function seed(status: string, hand: Record<string, unknown> = {}) {
       bidSum: bidSumOf(hand.entries),
       ...hand,
     });
+  });
+}
+
+/**
+ * Stores the code of `m1`, as the app keeps it.
+ */
+async function storeCode() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+
+    await setDoc(doc(db, 'matches/m1/private/code'), { code: CODE });
+    await setDoc(doc(db, `matchCodes/${CODE}`), { matchId: 'm1' });
   });
 }
 
@@ -345,12 +358,59 @@ describe('matches', () => {
       };
     }
 
+    /**
+     * Bob's write to the match along with the code he typed, as the app sends
+     * them. Without a code, only the write to the match.
+     */
+    function joinMatch(changes: Record<string, unknown>, code: null | string = CODE) {
+      const store = db(BOB);
+      const batch = writeBatch(store);
+
+      batch.update(doc(store, 'matches/m1'), changes);
+
+      if (code !== null) {
+        batch.set(doc(store, `matches/m1/joins/${BOB}`), { code });
+      }
+
+      return batch.commit();
+    }
+
     beforeEach(async () => {
       await seed('players joining');
+      await storeCode();
     });
 
     it('lets a user add themselves while players are joining', async () => {
-      await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+      await assertSucceeds(joinMatch(bobJoining()));
+    });
+
+    it('does not let a user join without the code of the match', async () => {
+      await assertFails(joinMatch(bobJoining(), null));
+      await assertFails(joinMatch(bobJoining(), 'ABCDEF'));
+    });
+
+    it('does not let a user join a match that has no code yet', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await deleteDoc(doc(context.firestore(), 'matches/m1/private/code'));
+      });
+      await assertFails(joinMatch(bobJoining()));
+    });
+
+    it('asks for the code of a match that still keeps it in public', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await deleteDoc(doc(context.firestore(), 'matches/m1/private/code'));
+      });
+      await updateMatch({ code: CODE });
+      await assertFails(joinMatch(bobJoining(), null));
+      await assertFails(joinMatch(bobJoining(), 'ABCDEF'));
+      await assertSucceeds(joinMatch(bobJoining()));
+    });
+
+    it('keeps the code a user joined with from everyone', async () => {
+      await assertSucceeds(joinMatch(bobJoining()));
+      await assertFails(getDoc(doc(db(ALICE), `matches/m1/joins/${BOB}`)));
+      await assertFails(getDocs(collection(db(OWNER), 'matches/m1/joins')));
+      await assertFails(setDoc(doc(db(ALICE), `matches/m1/joins/${BOB}`), { code: CODE }));
     });
 
     it('does not let a user join while a seat move is live', async () => {
@@ -359,7 +419,7 @@ describe('matches', () => {
         seatMoveBy: OWNER,
         seatMoveAt: liveMoveTime(),
       });
-      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+      await assertFails(joinMatch(bobJoining()));
     });
 
     it('lets a user join once a seat move reservation expired', async () => {
@@ -368,7 +428,7 @@ describe('matches', () => {
         seatMoveBy: OWNER,
         seatMoveAt: joinedAt,
       });
-      await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+      await assertSucceeds(joinMatch(bobJoining()));
     });
 
     describe('once a hand was played', () => {
@@ -377,22 +437,15 @@ describe('matches', () => {
       });
 
       it('lets a late joiner join at 0 points, marked as a late joiner', async () => {
-        await assertSucceeds(
-          updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ lateJoiner: true })),
-        );
+        await assertSucceeds(joinMatch(bobJoining({ lateJoiner: true })));
       });
 
       it('does not let a late joiner join unmarked', async () => {
-        await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+        await assertFails(joinMatch(bobJoining()));
       });
 
       it('does not let a late joiner pick their own starting score', async () => {
-        await assertFails(
-          updateDoc(
-            doc(db(BOB), 'matches/m1'),
-            bobJoining({ lateJoiner: true, startingScore: -10 }),
-          ),
-        );
+        await assertFails(joinMatch(bobJoining({ lateJoiner: true, startingScore: -10 })));
       });
     });
 
@@ -400,7 +453,7 @@ describe('matches', () => {
       const { lateJoiner: _, ...unmarked } = userPlayer(BOB, 3);
 
       await assertSucceeds(
-        updateDoc(doc(db(BOB), 'matches/m1'), {
+        joinMatch({
           ...bobJoining(),
           [`players.${BOB}`]: { ...unmarked, joinedAt: serverTimestamp() },
         }),
@@ -424,7 +477,7 @@ describe('matches', () => {
 
       it('lets a user join with the former late join score', async () => {
         await assertSucceeds(
-          updateDoc(doc(db(BOB), 'matches/m1'), {
+          joinMatch({
             ...bobJoining(),
             [`players.${BOB}`]: {
               ...unmarked(userPlayer(BOB, 3)),
@@ -447,7 +500,7 @@ describe('matches', () => {
 
       it('does not let an unmarked late joiner pick another score', async () => {
         await assertFails(
-          updateDoc(doc(db(BOB), 'matches/m1'), {
+          joinMatch({
             ...bobJoining(),
             [`players.${BOB}`]: { ...unmarked(userPlayer(BOB, 3)), joinedAt: serverTimestamp() },
           }),
@@ -456,29 +509,25 @@ describe('matches', () => {
     });
 
     it('does not let an early joiner join marked as a late joiner', async () => {
-      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ lateJoiner: true })));
+      await assertFails(joinMatch(bobJoining({ lateJoiner: true })));
     });
 
     it('still accepts a match stored with the former late join setting', async () => {
       await updateMatch({ 'settings.lateJoinStartingScore': -10 });
-      await assertSucceeds(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+      await assertSucceeds(joinMatch(bobJoining()));
     });
 
     it('does not let a user take a seat already in use', async () => {
-      await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining({ seat: 1 }), lastSeat: 1 }),
-      );
+      await assertFails(joinMatch({ ...bobJoining({ seat: 1 }), lastSeat: 1 }));
     });
 
     it('does not let a user join without counting themselves', async () => {
-      await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), { ...bobJoining(), activePlayerIds: [ALICE, 'g2'] }),
-      );
+      await assertFails(joinMatch({ ...bobJoining(), activePlayerIds: [ALICE, 'g2'] }));
     });
 
     it('does not let a user take more than one place at the table', async () => {
       await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), {
+        joinMatch({
           ...bobJoining(),
           activePlayerIds: [ALICE, 'g2', BOB, BOB],
         }),
@@ -492,7 +541,7 @@ describe('matches', () => {
     async function bobJoiningTable(records: number, active: number) {
       const table = await seatGuests(records, active);
 
-      return updateDoc(doc(db(BOB), 'matches/m1'), {
+      return joinMatch({
         [`players.${BOB}`]: { ...userPlayer(BOB, records + 1), joinedAt: serverTimestamp() },
         memberIds: [OWNER, ALICE, BOB],
         activePlayerIds: [...table, BOB],
@@ -506,6 +555,30 @@ describe('matches', () => {
 
     it('lets a user join when players who left free up room', async () => {
       await assertSucceeds(bobJoiningTable(25, 19));
+    });
+
+    it('stays within what the rules may evaluate in the join that costs the most', async () => {
+      const table = await seatGuests(25, 19);
+
+      await updateMatch({
+        handsPlayed: 3,
+        seatMove: 'move-1',
+        seatMoveBy: OWNER,
+        seatMoveAt: joinedAt,
+      });
+      await assertSucceeds(
+        joinMatch({
+          [`players.${BOB}`]: {
+            ...userPlayer(BOB, 26),
+            joinedAt: serverTimestamp(),
+            lateJoiner: true,
+            photoURL: `${AVATAR}/thumbs/svg?seed=bob123`,
+          },
+          memberIds: [OWNER, ALICE, BOB],
+          activePlayerIds: [...table, BOB],
+          lastSeat: 26,
+        }),
+      );
     });
 
     describe('coming back after being removed', () => {
@@ -537,7 +610,7 @@ describe('matches', () => {
 
       it('does not let a returning user change anything else', async () => {
         await assertFails(
-          updateDoc(doc(db(BOB), 'matches/m1'), {
+          joinMatch({
             activePlayerIds: [ALICE, 'g2', BOB],
             [`players.${BOB}.startingScore`]: 50,
           }),
@@ -546,9 +619,7 @@ describe('matches', () => {
 
       it('does not let a returning user bring someone else back with them', async () => {
         await updateMatch({ activePlayerIds: [ALICE] });
-        await assertFails(
-          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', BOB] }),
-        );
+        await assertFails(joinMatch({ activePlayerIds: [ALICE, 'g2', BOB] }));
       });
 
       it('does not let a removed user come back while a hand is dealt', async () => {
@@ -575,110 +646,74 @@ describe('matches', () => {
       });
 
       it('does not let a returning user take more than one place at the table', async () => {
-        await assertFails(
-          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', BOB, BOB] }),
-        );
-        await assertFails(
-          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, ALICE, 'g2', BOB] }),
-        );
+        await assertFails(joinMatch({ activePlayerIds: [ALICE, 'g2', BOB, BOB] }));
+        await assertFails(joinMatch({ activePlayerIds: [ALICE, ALICE, 'g2', BOB] }));
       });
 
       it('does not let a returning user keep a repeated id in the table list', async () => {
         await updateMatch({ activePlayerIds: [ALICE, 'g2', 'g2'] });
-        await assertFails(
-          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [ALICE, 'g2', 'g2', BOB] }),
-        );
+        await assertFails(joinMatch({ activePlayerIds: [ALICE, 'g2', 'g2', BOB] }));
       });
 
       it('does not let a user come back to a table of 20 players', async () => {
         const table = await seatGuests(20, 20);
 
         await updateMatch({ [`players.${BOB}`]: userPlayer(BOB, 21), lastSeat: 21 });
-        await assertFails(
-          updateDoc(doc(db(BOB), 'matches/m1'), { activePlayerIds: [...table, BOB] }),
-        );
+        await assertFails(joinMatch({ activePlayerIds: [...table, BOB] }));
       });
     });
 
     it('does not accept a photo that is not served over https', async () => {
-      await assertFails(
-        updateDoc(
-          doc(db(BOB), 'matches/m1'),
-          bobJoining({ photoURL: 'http://tracker.example/pixel.png' }),
-        ),
-      );
+      await assertFails(joinMatch(bobJoining({ photoURL: 'http://tracker.example/pixel.png' })));
     });
 
     it('accepts a Google profile photo', async () => {
       await assertSucceeds(
-        updateDoc(
-          doc(db(BOB), 'matches/m1'),
-          bobJoining({ photoURL: 'https://lh3.googleusercontent.com/a/bob=s96-c' }),
-        ),
+        joinMatch(bobJoining({ photoURL: 'https://lh3.googleusercontent.com/a/bob=s96-c' })),
       );
     });
 
     it('accepts a generated avatar', async () => {
-      await assertSucceeds(
-        updateDoc(
-          doc(db(BOB), 'matches/m1'),
-          bobJoining({ photoURL: `${AVATAR}/thumbs/svg?seed=bob123` }),
-        ),
-      );
+      await assertSucceeds(joinMatch(bobJoining({ photoURL: `${AVATAR}/thumbs/svg?seed=bob123` })));
     });
 
     it('does not accept a generated avatar in a style the app does not offer', async () => {
-      await assertFails(
-        updateDoc(
-          doc(db(BOB), 'matches/m1'),
-          bobJoining({ photoURL: `${AVATAR}/avataaars/svg?seed=bob123` }),
-        ),
-      );
+      await assertFails(joinMatch(bobJoining({ photoURL: `${AVATAR}/avataaars/svg?seed=bob123` })));
     });
 
     it('does not accept a generated avatar with other options', async () => {
       await assertFails(
-        updateDoc(
-          doc(db(BOB), 'matches/m1'),
-          bobJoining({ photoURL: `${AVATAR}/thumbs/svg?seed=bob&backgroundColor=000` }),
-        ),
+        joinMatch(bobJoining({ photoURL: `${AVATAR}/thumbs/svg?seed=bob&backgroundColor=000` })),
       );
     });
 
     it('does not accept a photo from any other host', async () => {
       await assertFails(
-        updateDoc(
-          doc(db(BOB), 'matches/m1'),
+        joinMatch(
           bobJoining({ photoURL: 'https://tracker.example/pixel.png?u=googleusercontent.com' }),
         ),
       );
     });
 
     it('does not accept a name longer than 40 characters', async () => {
-      await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ name: 'B'.repeat(41) })),
-      );
+      await assertFails(joinMatch(bobJoining({ name: 'B'.repeat(41) })));
     });
 
     it('does not let a user choose their own starting score', async () => {
-      await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ startingScore: 1000000 })),
-      );
+      await assertFails(joinMatch(bobJoining({ startingScore: 1000000 })));
     });
 
     it('does not let a user join as a guest', async () => {
-      await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ kind: 'guest', userId: null })),
-      );
+      await assertFails(joinMatch(bobJoining({ kind: 'guest', userId: null })));
     });
 
     it('does not let a user backdate when they joined', async () => {
-      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining({ joinedAt })));
+      await assertFails(joinMatch(bobJoining({ joinedAt })));
     });
 
     it('does not let a user add someone else', async () => {
       await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), {
+        joinMatch({
           'players.carol': userPlayer('carol', 3),
           'memberIds': [OWNER, ALICE, 'carol'],
         }),
@@ -687,7 +722,7 @@ describe('matches', () => {
 
     it('does not let a user change other players while joining', async () => {
       await assertFails(
-        updateDoc(doc(db(BOB), 'matches/m1'), {
+        joinMatch({
           [`players.${BOB}`]: userPlayer(BOB, 3),
           'players.g2.name': 'Hacked',
           'memberIds': [OWNER, ALICE, BOB],
@@ -697,7 +732,7 @@ describe('matches', () => {
 
     it('does not let a user join after the match started', async () => {
       await seed('awaiting');
-      await assertFails(updateDoc(doc(db(BOB), 'matches/m1'), bobJoining()));
+      await assertFails(joinMatch(bobJoining()));
     });
   });
 
@@ -1968,8 +2003,6 @@ describe('matches', () => {
 });
 
 describe('match codes', () => {
-  const CODE = 'K7M2QX';
-
   /**
    * Creates a match `id` with a code, as the app does, in one write.
    */
@@ -1977,7 +2010,8 @@ describe('match codes', () => {
     const store = db(owner);
     const batch = writeBatch(store);
 
-    batch.set(doc(store, `matches/${id}`), { ...newMatch(owner), code });
+    batch.set(doc(store, `matches/${id}`), newMatch(owner));
+    batch.set(doc(store, `matches/${id}/private/code`), { code });
     batch.set(doc(store, `matchCodes/${code}`), { matchId: codeMatchId });
 
     return batch.commit();
@@ -1987,7 +2021,7 @@ describe('match codes', () => {
     const store = db(userId);
     const batch = writeBatch(store);
 
-    batch.update(doc(store, 'matches/m1'), { code });
+    batch.set(doc(store, 'matches/m1/private/code'), { code });
     batch.set(doc(store, `matchCodes/${code}`), { matchId: 'm1' });
 
     return batch.commit();
@@ -2011,8 +2045,9 @@ describe('match codes', () => {
       },
     );
 
-    it('refuses a match whose code has no record, or one of another match', async () => {
-      await assertFails(setDoc(doc(db(OWNER), 'matches/new'), { ...newMatch(), code: CODE }));
+    it('refuses a code that has no record, or one of another match', async () => {
+      await seed('players joining');
+      await assertFails(setDoc(doc(db(OWNER), 'matches/m1/private/code'), { code: CODE }));
       await assertFails(createWithCode('new', CODE, OWNER, 'other'));
     });
 
@@ -2031,9 +2066,15 @@ describe('match codes', () => {
       await seed('players joining');
       await assertSucceeds(assignCode(OWNER));
       await assertFails(assignCode(OWNER, 'ABCDEF'));
-      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { code: null }));
+      await assertFails(deleteDoc(doc(db(OWNER), 'matches/m1/private/code')));
       await assertFails(updateDoc(doc(db(OWNER), `matchCodes/${CODE}`), { matchId: 'other' }));
       await assertFails(deleteDoc(doc(db(OWNER), `matchCodes/${CODE}`)));
+    });
+
+    it('does not let the owner put the code in the public match', async () => {
+      await seed('players joining');
+      await assertSucceeds(assignCode(OWNER));
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { code: CODE }));
     });
 
     it('lets the owner go on running a match that has a code', async () => {
@@ -2042,10 +2083,74 @@ describe('match codes', () => {
     });
   });
 
+  describe('seeing the code of a match', () => {
+    beforeEach(async () => {
+      await seed('players joining');
+      await storeCode();
+    });
+
+    const readCode = (userId?: string) => getDoc(doc(db(userId), 'matches/m1/private/code'));
+
+    it('lets the owner and the players at the table see it', async () => {
+      await assertSucceeds(readCode(OWNER));
+      await assertSucceeds(readCode(ALICE));
+    });
+
+    it('does not let anyone else see it', async () => {
+      await assertFails(readCode(BOB));
+      await assertFails(readCode());
+    });
+
+    it('does not let a player who left see it', async () => {
+      await updateMatch({ activePlayerIds: ['g2'] });
+      await assertFails(readCode(ALICE));
+    });
+  });
+
+  describe('of a match that still keeps its code in public', () => {
+    beforeEach(async () => {
+      await seed('awaiting');
+      await updateMatch({ code: CODE });
+      await env.withSecurityRulesDisabled(async (context) => {
+        await setDoc(doc(context.firestore(), `matchCodes/${CODE}`), { matchId: 'm1' });
+      });
+    });
+
+    function hideCode(userId: string, code = CODE) {
+      const store = db(userId);
+      const batch = writeBatch(store);
+
+      batch.update(doc(store, 'matches/m1'), { code: deleteField() });
+      batch.set(doc(store, 'matches/m1/private/code'), { code });
+
+      return batch.commit();
+    }
+
+    it('lets the owner move it out of the match', async () => {
+      await assertFails(hideCode(ALICE));
+      await assertSucceeds(hideCode(OWNER));
+    });
+
+    it('does not let the owner drop or change it', async () => {
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { code: deleteField() }));
+      await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { code: null }));
+      await assertFails(hideCode(OWNER, 'ABCDEF'));
+    });
+
+    it('still lets the previous app create one', async () => {
+      const store = db(OWNER);
+      const batch = writeBatch(store);
+
+      batch.set(doc(store, 'matches/new'), { ...newMatch(), code: 'ABCDEF' });
+      batch.set(doc(store, 'matchCodes/ABCDEF'), { matchId: 'new' });
+      await assertSucceeds(batch.commit());
+    });
+  });
+
   describe('opening a match', () => {
     beforeEach(async () => {
       await seed('players joining');
-      await assertSucceeds(assignCode(OWNER));
+      await storeCode();
     });
 
     it('lets anyone read the code while players are joining', async () => {

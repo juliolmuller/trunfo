@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { isMatchCode } from '~/domain/matchCode';
 import { defaultSettings } from '~/domain/settings';
-import { type MatchPlayer, MatchStatus, type OwnershipOffer } from '~/domain/types';
+import { type Match, type MatchPlayer, MatchStatus, type OwnershipOffer } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 
+import { matchFromDoc } from './converters';
 import {
   acceptOwnershipOffer,
   addGuest,
@@ -49,6 +50,7 @@ import {
   startPlaying,
   startScoring,
   updateMatchDetails,
+  WrongMatchCodeError,
 } from './matches';
 
 /**
@@ -371,10 +373,16 @@ describe('player operations', () => {
 
     it('gives the match a code that leads back to it', async () => {
       const id = await createMatch(owner, newMatch);
-      const code = store.get(`matches/${id}`)?.code;
+      const code = store.get(`matches/${id}/private/code`)?.code;
 
       expect(isMatchCode(code)).toBe(true);
       expect(store.get(`matchCodes/${code}`)).toEqual({ matchId: id });
+    });
+
+    it('keeps the code out of the match, which anyone can read', async () => {
+      const id = await createMatch(owner, newMatch);
+
+      expect(store.get(`matches/${id}`)).not.toHaveProperty('code');
     });
 
     it('tries another code when the first is refused', async () => {
@@ -399,18 +407,30 @@ describe('player operations', () => {
   });
 
   describe('assignMatchCode', () => {
+    const storedCode = (): unknown => store.get('matches/match-1/private/code')?.code;
+
     it('gives a code to a match without one', async () => {
       await assignMatchCode('match-1');
 
-      expect(store.get(`matchCodes/${storedMatch().code}`)).toEqual({ matchId: 'match-1' });
+      expect(store.get(`matchCodes/${storedCode()}`)).toEqual({ matchId: 'match-1' });
+      expect(storedMatch()).not.toHaveProperty('code');
     });
 
     it('keeps the code a match already has', async () => {
+      store.set('matches/match-1/private/code', { code: 'K7M2QX' });
+
+      await assignMatchCode('match-1');
+
+      expect(storedCode()).toBe('K7M2QX');
+    });
+
+    it('moves the code of an older match out of its public data', async () => {
       store.set('matches/match-1', { ...storedMatch(), code: 'K7M2QX' });
 
       await assignMatchCode('match-1');
 
-      expect(storedMatch().code).toBe('K7M2QX');
+      expect(storedCode()).toBe('K7M2QX');
+      expect(storedMatch()).not.toHaveProperty('code');
     });
   });
 
@@ -440,9 +460,36 @@ describe('player operations', () => {
 
   describe('joinMatch', () => {
     const user = { id: 'u9', name: 'Ana', photoURL: null, accountPhotoURL: null };
+    const CODE = 'K7M2QX';
+
+    /**
+     * The match as the user sees it when they press the button.
+     */
+    const seenMatch = (): Match => matchFromDoc('match-1', storedMatch());
+
+    beforeEach(() => {
+      store.set(`matchCodes/${CODE}`, { matchId: 'match-1' });
+    });
+
+    it('sends the code along, for the security rules to check', async () => {
+      await joinMatch(seenMatch(), user, CODE);
+
+      expect(store.get('matches/match-1/joins/u9')).toEqual({ code: CODE });
+    });
+
+    it.each([
+      ['no code', null],
+      ['a code no match has', 'ABCDEF'],
+      ['the code of another match', 'XYZ234'],
+    ])('refuses %s', async (_, code) => {
+      store.set('matchCodes/XYZ234', { matchId: 'match-2' });
+
+      await expect(joinMatch(seenMatch(), user, code)).rejects.toThrow(WrongMatchCodeError);
+      expect(storedMatch().players.u9).toBeUndefined();
+    });
 
     it('seats the user after the last seat and counts them', async () => {
-      await joinMatch(buildMatch({ id: 'match-1' }), user);
+      await joinMatch(seenMatch(), user, CODE);
 
       expect(storedMatch().players.u9.seat).toBe(4);
       expect(storedMatch().lastSeat).toBe(4);
@@ -456,7 +503,7 @@ describe('player operations', () => {
         photoURL: 'https://api.dicebear.com/10.x/thumbs/svg?seed=abc',
       });
 
-      await joinMatch(buildMatch({ id: 'match-1' }), user);
+      await joinMatch(seenMatch(), user, CODE);
 
       expect(storedMatch().players.u9.name).toBe('Aninha');
       expect(storedMatch().players.u9.photoURL).toBe(
@@ -465,8 +512,8 @@ describe('player operations', () => {
     });
 
     it('changes nothing when the user already joined', async () => {
-      await joinMatch(buildMatch({ id: 'match-1' }), user);
-      await joinMatch(buildMatch({ id: 'match-1' }), user);
+      await joinMatch(seenMatch(), user, CODE);
+      await joinMatch(seenMatch(), user, CODE);
 
       expect(storedMatch().players.u9.seat).toBe(4);
       expect(storedMatch().activePlayerIds).toHaveLength(3);
@@ -486,7 +533,7 @@ describe('player operations', () => {
       });
 
       it('brings them back to the table with the record they kept', async () => {
-        await joinMatch(buildMatch({ id: 'match-1' }), user);
+        await joinMatch(seenMatch(), user, CODE);
 
         expect(storedMatch().activePlayerIds).toContain('u9');
         expect(storedMatch().players.u9.seat).toBe(3);
@@ -494,12 +541,16 @@ describe('player operations', () => {
         expect(storedMatch().lastSeat).toBe(3);
       });
 
+      it('does not ask them for the code again', async () => {
+        await joinMatch(seenMatch(), user, null);
+
+        expect(storedMatch().activePlayerIds).toContain('u9');
+      });
+
       it('refuses once the match is under way', async () => {
         store.set('matches/match-1', { ...storedMatch(), status: 'awaiting' });
 
-        await expect(joinMatch(buildMatch({ id: 'match-1' }), user)).rejects.toThrow(
-          PlayersNotJoiningError,
-        );
+        await expect(joinMatch(seenMatch(), user, CODE)).rejects.toThrow(PlayersNotJoiningError);
         expect(storedMatch().activePlayerIds).not.toContain('u9');
       });
 
@@ -512,24 +563,23 @@ describe('player operations', () => {
           players: { ...storedMatch().players, u9: players.u9 },
         });
 
-        await expect(joinMatch(buildMatch({ id: 'match-1' }), user)).rejects.toThrow(
-          MatchFullError,
-        );
+        await expect(joinMatch(seenMatch(), user, CODE)).rejects.toThrow(MatchFullError);
         expect(storedMatch().activePlayerIds).not.toContain('u9');
       });
     });
 
     it('cuts a long account name to the longest name the rules accept', async () => {
-      await joinMatch(buildMatch({ id: 'match-1' }), { ...user, name: 'A'.repeat(50) });
+      await joinMatch(seenMatch(), { ...user, name: 'A'.repeat(50) }, CODE);
 
       expect(storedMatch().players.u9.name).toBe('A'.repeat(40));
     });
 
     it('leaves out a profile photo that is not from Google', async () => {
-      await joinMatch(buildMatch({ id: 'match-1' }), {
-        ...user,
-        photoURL: 'https://tracker.example/pixel.png',
-      });
+      await joinMatch(
+        seenMatch(),
+        { ...user, photoURL: 'https://tracker.example/pixel.png' },
+        CODE,
+      );
 
       expect(storedMatch().players.u9.photoURL).toBeNull();
     });
@@ -537,7 +587,7 @@ describe('player operations', () => {
     it('refuses a 21st player', async () => {
       seatTwenty();
 
-      await expect(joinMatch(buildMatch({ id: 'match-1' }), user)).rejects.toThrow(MatchFullError);
+      await expect(joinMatch(seenMatch(), user, CODE)).rejects.toThrow(MatchFullError);
       expect(storedMatch().players.u9).toBeUndefined();
     });
   });

@@ -9,6 +9,7 @@ import {
   newPerson,
   openTab,
   pick,
+  qrCodeUrl,
   recordFor,
   resetEmulators,
   scoreRow,
@@ -194,7 +195,7 @@ test('the owner gives a guest an avatar, and spectators see it', async ({
   await spectator.context().close();
 });
 
-test('a player joins by the link while the match is accepting players', async ({
+test('a player who came by the link types the code to join, and only then sees it', async ({
   page,
   browser,
   baseURL,
@@ -202,13 +203,32 @@ test('a player joins by the link while the match is accepting players', async ({
   await signIn(page, 'Ana');
 
   const url = await createMatch(page, 'Domingo');
+  const code = await page.getByLabel('Código do jogo').innerText();
 
   const bruno = await newPerson(browser, baseURL);
 
   await signIn(bruno, 'Bruno');
   await bruno.goto(url);
   await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+
+  const qrCode = bruno.getByRole('img', {
+    name: 'QR Code com o link do jogo',
+    includeHidden: true,
+  });
+  const dialog = bruno.getByRole('dialog', { name: 'Digite o código do jogo' });
+  const field = dialog.getByRole('textbox', { name: 'Código do jogo' });
+
+  await expect(field).toBeFocused();
+  await expect(bruno.getByText(code)).toHaveCount(0);
+  await expect(qrCode).toHaveCount(0);
+  await field.fill('ABCDEF');
+  await field.press('Enter');
+  await expect(dialog.getByText('Esse não é o código deste jogo.', { exact: false })).toBeVisible();
+  await field.fill(code.toLowerCase());
+  await field.press('Enter');
   await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
+  await expect(bruno.getByText(code)).toBeVisible();
+  await expect(qrCode).toBeVisible();
 
   // The owner sees the new player arrive, live.
   await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
@@ -216,6 +236,27 @@ test('a player joins by the link while the match is accepting players', async ({
   await page.getByRole('button', { name: 'Começar o jogo' }).click();
   await expect(bruno.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
   await expect(bruno.getByRole('button', { name: 'Entrar no jogo' })).toBeHidden();
+});
+
+test('a player who scans the QR code joins without typing, and the code leaves the address', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Domingo');
+  const bruno = await newPerson(browser, baseURL);
+
+  // He signs in only after opening the match, as someone new to the app does.
+  await bruno.goto(await qrCodeUrl(page));
+  await expect(bruno.getByRole('heading', { level: 1, name: 'Domingo' })).toBeVisible();
+  await expect(bruno).toHaveURL(url);
+  await bruno.waitForFunction(() => 'trunfoTest' in window);
+  await bruno.evaluate(async () => window.trunfoTest.signIn('Bruno', 'bruno@example.com'));
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
 });
 
 test('a player opens a match by its code, only while it is accepting players', async ({
@@ -258,12 +299,12 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
 }) => {
   await signIn(page, 'Ana');
 
-  const url = await createMatch(page, 'Noite de sexta', { rule: 'Soma não pode ser igual' });
+  await createMatch(page, 'Noite de sexta', { rule: 'Soma não pode ser igual' });
 
   const bruno = await newPerson(browser, baseURL);
 
   await signIn(bruno, 'Bruno');
-  await bruno.goto(url);
+  await bruno.goto(await qrCodeUrl(page));
   await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
   // Wait for Bruno's seat before adding the guest, so the seat order is fixed.
   await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
@@ -659,11 +700,12 @@ test('the owner offers a match to someone from another match, who takes it', asy
 }) => {
   await signIn(page, 'Ana');
 
-  const saturday = await createMatch(page, 'Sábado');
+  await createMatch(page, 'Sábado');
+
   const bruno = await newPerson(browser, baseURL);
 
   await signIn(bruno, 'Bruno');
-  await bruno.goto(saturday);
+  await bruno.goto(await qrCodeUrl(page));
   await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
   await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
 
@@ -712,11 +754,12 @@ test('the owner of a match in progress hands it over when their battery is low',
 
   await signIn(page, 'Ana');
 
-  const url = await createMatch(page, 'Virada');
+  await createMatch(page, 'Virada');
+
   const bruno = await newPerson(browser, baseURL);
 
   await signIn(bruno, 'Bruno');
-  await bruno.goto(url);
+  await bruno.goto(await qrCodeUrl(page));
   await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
   await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
   await expect(warning).toBeHidden();

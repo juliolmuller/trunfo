@@ -26,7 +26,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('~/data/hooks', () => ({
-  useEnsureMatchCode: () => undefined,
+  useMatchCode: () => null,
   useAuth: () => ({ user: state.user }),
   useLowBattery: () => state.lowBattery,
   useMatch: () => state.match,
