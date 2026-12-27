@@ -159,6 +159,17 @@ export async function recordFor(
   await expect(dialog).toBeHidden();
 }
 
+/**
+ * The owner closes the hand, once every result is in.
+ */
+export async function closeHand(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+  await page
+    .getByRole('dialog', { name: /^Encerrar a partida/ })
+    .getByRole('button', { name: 'Encerrar' })
+    .click();
+}
+
 export async function dealHand(page: Page, cards: number, lead?: string): Promise<void> {
   await page.getByRole('button', { name: 'Dar as cartas' }).click();
 

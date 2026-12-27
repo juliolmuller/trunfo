@@ -7,6 +7,7 @@ import DialogTitle from '@mui/material/DialogTitle';
 import { type ReactNode, useId } from 'react';
 
 import { t } from '../i18n/t';
+import { ignoreHeldEnter } from '../keyboard/ignoreHeldEnter';
 
 export interface ConfirmDialogProps {
   body: ReactNode;
@@ -35,7 +36,14 @@ export function ConfirmDialog({
   // a dropped connection. Callers close it on success only if it is still the
   // same opening of the dialog (see `useDialog`).
   return (
-    <Dialog open={open} onClose={onClose} aria-labelledby={titleId} maxWidth="xs" fullWidth>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      onKeyDown={ignoreHeldEnter}
+      aria-labelledby={titleId}
+      maxWidth="xs"
+      fullWidth
+    >
       <DialogTitle id={titleId}>{title}</DialogTitle>
       <DialogContent>
         <DialogContentText component="div">{body}</DialogContentText>
@@ -46,6 +54,7 @@ export function ConfirmDialog({
           {t('common.cancel')}
         </Button>
         <Button
+          autoFocus={!destructive}
           variant="contained"
           color={destructive ? 'error' : 'primary'}
           onClick={onConfirm}

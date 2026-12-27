@@ -410,6 +410,10 @@ export const ptBR = {
   'scoring.problem.sumMismatch':
     'As rodadas feitas somam {sum}, mas a partida teve {tricks}. Descubram na mesa quem se enganou e corrijam.',
   'scoring.close': 'Encerrar a partida',
+  'scoring.close.title': 'Encerrar a partida {number}?',
+  'scoring.close.body':
+    'Os pontos entram no placar e a coleta de resultados termina. Depois disso, palpites e resultados desta partida só podem ser corrigidos no histórico.',
+  'scoring.close.submit': 'Encerrar',
   'scoring.closeError': 'Não deu para encerrar a partida. Confira os resultados e tente de novo.',
   'scoring.record': 'Registrar resultado',
   'scoring.pending': 'Aguardando',

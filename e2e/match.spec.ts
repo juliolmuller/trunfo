@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import {
   addGuest,
+  closeHand,
   createMatch,
   dealHand,
   expectOpenTab,
@@ -360,7 +361,7 @@ test('a full hand: bids in turn, the bid sum rule, results and scores for everyo
   // Bruno's result is wrong: the owner corrects it.
   await recordFor(page, 'Resultados', 'Bruno', 'Registrar resultado', 0);
 
-  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+  await closeHand(page);
 
   // Ana hit 1 (+10), Bruno hit 0 (0), Vó Lurdes bid 2 and made 1 (-10).
   // On phones, the end of the hand opens the scoreboard for everyone.
@@ -471,10 +472,13 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await page.keyboard.press('Enter');
 
   // On phones, the end of the hand opens the scoreboard.
-  await moveOn(
-    'Encerrar a partida',
-    page.viewportSize()!.width >= 900 ? 'Próxima partida' : 'Placar',
-  );
+  await moveOn('Encerrar a partida', 'Encerrar a partida 1?');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('heading', {
+      name: page.viewportSize()!.width >= 900 ? 'Próxima partida' : 'Placar',
+    }),
+  ).toBeVisible();
   await expectOpenTab(page, 'Placar');
   await expect(scoreRow(page, 'Bia')).toContainText('+100');
   await expect(scoreRow(page, 'Caio')).toContainText('+20');
@@ -670,7 +674,7 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
   await page.getByRole('button', { name: 'Coletar resultados' }).click();
   await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 0);
   await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 1);
-  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+  await closeHand(page);
 
   await openTab(page, 'Placar');
   await expect(scoreRow(page, 'Vó Lurdes')).toContainText('−10');
@@ -779,7 +783,7 @@ test('the owner goes back a phase after moving the hand on by mistake', async ({
   await ownerMenu('Retomar partida');
   await page.getByRole('button', { name: 'Coletar resultados' }).click();
   await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 0);
-  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+  await closeHand(page);
   await openTab(page, 'Placar');
   await expect(scoreRow(page, 'Vó Lurdes')).toContainText('+10');
 });
@@ -807,7 +811,7 @@ test('anyone opens the page of a player from the scoreboard or the history, and 
   await page.getByRole('button', { name: 'Coletar resultados' }).click();
   await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 1);
   await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 0);
-  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+  await closeHand(page);
 
   // A visitor without an account sees it too.
   const visitor = await newPerson(browser, baseURL);
@@ -957,7 +961,7 @@ test('the owner sets the starting score the table agreed on for a late joiner', 
   await page.getByRole('button', { name: 'Coletar resultados' }).click();
   await recordFor(page, 'Resultados', 'Vó Lurdes', 'Registrar resultado', 1);
   await recordFor(page, 'Resultados', 'Tio Zé', 'Registrar resultado', 0);
-  await page.getByRole('button', { name: 'Encerrar a partida' }).click();
+  await closeHand(page);
 
   // Primo Léo sits down after the first hand and starts at 0.
   await openTab(page, 'Mesa');

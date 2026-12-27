@@ -1,8 +1,9 @@
 import { ThemeProvider } from '@mui/material/styles';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { closeHand } from '~/data/matches';
 import { MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
@@ -12,6 +13,10 @@ import { type MatchView } from '../types';
 import { ScoringPanel } from './ScoringPanel';
 
 vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
+vi.mock('~/data/matches', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  closeHand: vi.fn(),
+}));
 
 describe('ScoringPanel', () => {
   const hand = buildHand({ bids: [1, 1, 0] });
@@ -27,6 +32,33 @@ describe('ScoringPanel', () => {
     rows: [],
     user: null,
   };
+
+  describe('closing the hand', () => {
+    const complete = buildHand({ index: 1, bids: [1, 1, 0], tricksWon: [1, 1, 1] });
+
+    beforeEach(async () => {
+      vi.mocked(closeHand).mockReset().mockResolvedValue();
+      renderWithTheme(<ScoringPanel view={view} hand={complete} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Encerrar a partida' }));
+    });
+
+    it('asks first', () => {
+      expect(screen.getByRole('dialog', { name: 'Encerrar a partida 2?' })).toBeInTheDocument();
+      expect(closeHand).not.toHaveBeenCalled();
+    });
+
+    it('closes it once confirmed', async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Encerrar' }));
+
+      expect(closeHand).toHaveBeenCalledExactlyOnceWith('match-1', complete.id);
+    });
+
+    it('keeps it open when canceled', async () => {
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+
+      expect(closeHand).not.toHaveBeenCalled();
+    });
+  });
 
   describe('the row of a player', () => {
     it('opens the entry of their result when pressed', async () => {

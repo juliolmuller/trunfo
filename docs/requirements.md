@@ -158,6 +158,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - The owner can also record or correct the result of any player, in any order, by pressing their row. Here and in bidding, the player's avatar and name still open their page once they are a link ([D29](./decisions.md#d29-each-player-has-a-page-inside-the-match)).
 - The owner can close the hand only when every player has reported and the reported tricks add up to the number of tricks in the hand: `Σg = r`.
 - If they don't add up, the app blocks closing the hand. The table sorts out offline who reported the wrong number, and the owner corrects it.
+- Closing the hand asks first ([D47](./decisions.md#d47-closing-a-hand-asks-first)).
 - When the owner closes the hand, the hand scores are computed and the match goes back to `AWAITING`. There is no last hand: only the owner closes the match ([D13](./decisions.md#d13-answers-to-open-questions)).
 
 ### Locking submitted values
@@ -173,7 +174,7 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 
 - Digits and arrow keys select a bid, a result or the cards per hand, and Enter records it. Selecting never saves anything.
 - Two digits typed one after the other make one number when it exists in the hand: `1` `0` is 10 with 10 cards or more, and 0 with fewer.
-- Enter also runs the main action of the phase: start the match, deal, start playing, collect the results and close the hand.
+- Enter also runs the main action of the phase: start the match, deal, start playing, collect the results and close the hand, which asks first, so a second Enter confirms it.
 - A number typed for a player who submits it themselves meanwhile is dropped, never recorded for the next player.
 - With no number selected, Backspace opens the last bid or result the owner recorded in the phase, for correction. It needs Enter to save, like any other.
 - While collecting the results, Page Down and Page Up choose whose result comes next, without saving anything.

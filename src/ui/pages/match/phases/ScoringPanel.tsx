@@ -22,6 +22,7 @@ import { entryScore, isBidHit } from '~/domain/scoring';
 import { type Hand, type MatchPlayer } from '~/domain/types';
 
 import { PlayingCard } from '../../../cards/PlayingCard';
+import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { ScoreValue } from '../../../components/ScoreValue';
 import { useAction } from '../../../components/useAction';
 import { useDialog } from '../../../components/useDialog';
@@ -265,6 +266,7 @@ function ResultRow({
  */
 export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): ReactNode {
   const { pending, run } = useAction();
+  const dialogs = useDialog<'close'>();
   const players = biddingOrder(hand)
     .map((playerId) => view.playerById(playerId))
     .filter((player): player is MatchPlayer => !!player);
@@ -395,11 +397,7 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
                 size="large"
                 disabled={!!problem}
                 loading={pending}
-                onClick={() =>
-                  run(() => closeHand(view.match.id, hand.id), {
-                    error: t('scoring.closeError'),
-                  })
-                }
+                onClick={() => dialogs.open('close')}
                 sx={{ flex: { xs: 1, sm: 'none' } }}
               >
                 {t('scoring.close')}
@@ -408,6 +406,21 @@ export function ScoringPanel({ view, hand }: { hand: Hand; view: MatchView }): R
           )}
         </Stack>
       </CardContent>
+      <ConfirmDialog
+        open={view.canManage && dialogs.dialog === 'close'}
+        title={t('scoring.close.title', { number: hand.index + 1 })}
+        body={t('scoring.close.body')}
+        confirmLabel={t('scoring.close.submit')}
+        pending={pending}
+        onClose={dialogs.close}
+        onConfirm={() => {
+          const closeThis = dialogs.closer();
+
+          run(() => closeHand(view.match.id, hand.id), {
+            error: t('scoring.closeError'),
+          }).then((ok) => ok && closeThis());
+        }}
+      />
       {correcting && (
         <ResultDialog
           action={recordAction}

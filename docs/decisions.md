@@ -502,3 +502,13 @@ With an avatar and a name for each tied player, a shared step broke into uneven 
 
 - The avatars of tied players overlap in one line, and their names are one sentence below: _João, Maria e José_.
 - When there are more avatars than fit on a phone, the last one counts the others, as in _+2_. The names are always all there.
+
+## D47. Closing a hand asks first
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** "Closing a hand, the routine step, still asks nothing" in [D39](#d39-a-match-closed-without-results-can-be-reopened)
+
+Ju asked for a confirmation before closing a hand while the results are collected. So:
+
+- _Encerrar a partida_ opens a confirmation. It says that the scores enter the scoreboard, and that the bids and results can then be corrected only in the history.
+- Closing a hand loses no data, so the confirmation is not styled as destructive. The focus starts on confirming, and the owner still closes a hand from the keyboard with Enter twice ([D24](#d24-the-owner-runs-a-hand-from-the-keyboard)). Holding Enter counts once.
+- What does discard a hand, _Cancelar esta partida_ and _Encerrar o jogo_ during one, already asked first, and there the focus starts on canceling.

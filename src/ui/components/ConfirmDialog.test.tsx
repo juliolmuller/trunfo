@@ -25,4 +25,32 @@ describe('ConfirmDialog', () => {
 
     expect(onClose).toHaveBeenCalled();
   });
+
+  describe('when it opens', () => {
+    const open = (destructive: boolean): void => {
+      renderWithTheme(
+        <ConfirmDialog
+          open
+          destructive={destructive}
+          title="Encerrar?"
+          body="Texto"
+          confirmLabel="Encerrar"
+          onConfirm={vi.fn()}
+          onClose={vi.fn()}
+        />,
+      );
+    };
+
+    it('puts the focus on the confirmation, for Enter to run it', () => {
+      open(false);
+
+      expect(screen.getByRole('button', { name: 'Encerrar' })).toHaveFocus();
+    });
+
+    it('puts the focus on canceling when the action is destructive', () => {
+      open(true);
+
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    });
+  });
 });
