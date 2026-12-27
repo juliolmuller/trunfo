@@ -82,13 +82,20 @@ describe('ClosedPanel', () => {
 
       expect(rest).toHaveLength(0);
       expect(within(first!).getByLabelText('1º lugar')).toBeInTheDocument();
-      expect(within(first!).getByText('Player 1')).toBeInTheDocument();
-      expect(within(first!).getByText('Player 2')).toBeInTheDocument();
+      expect(within(first!).getByText('Player 1 e Player 2')).toBeInTheDocument();
       expect(within(third!).getByLabelText('3º lugar')).toBeInTheDocument();
-      expect(within(third!).getByText('Player 3')).toBeInTheDocument();
-      expect(within(third!).getByText('Player 4')).toBeInTheDocument();
-      expect(screen.queryByText('Player 5')).not.toBeInTheDocument();
+      expect(within(third!).getByText('Player 3 e Player 4')).toBeInTheDocument();
+      expect(screen.queryByText(/Player 5/)).not.toBeInTheDocument();
       expect(screen.getByText('Empate na liderança com +40 pontos')).toBeInTheDocument();
+    });
+
+    it('names everyone, even those whose avatar does not fit', () => {
+      const [first] = renderPodium(40, 40, 40, 40, 40);
+
+      expect(
+        within(first!).getByText('Player 1, Player 2, Player 3, Player 4 e Player 5'),
+      ).toBeInTheDocument();
+      expect(within(first!).getByText('+2')).toBeInTheDocument();
     });
 
     it('shows the score they share once', () => {
