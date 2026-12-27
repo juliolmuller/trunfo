@@ -16,6 +16,7 @@ const USER = { id: 'u2', name: 'Bruno Lima' };
 
 const state = vi.hoisted(() => ({
   blocked: false,
+  takingOver: false,
   takeOver: vi.fn(),
   lowBattery: undefined as boolean | undefined,
   user: undefined as { id: string; name: string } | null | undefined,
@@ -34,7 +35,7 @@ vi.mock('~/data/hooks', () => ({
   useSingleInstance: () => ({
     blocked: state.blocked,
     takeOver: state.takeOver,
-    takingOver: false,
+    takingOver: state.takingOver,
   }),
   useLowBattery: () => state.lowBattery,
   useMatch: () => state.match,
@@ -93,6 +94,7 @@ describe('MatchPage', () => {
 
     afterEach(() => {
       state.blocked = false;
+      state.takingOver = false;
     });
 
     it('asks where to use it, in place of the page', async () => {
@@ -108,6 +110,15 @@ describe('MatchPage', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Usar aqui' }));
       expect(state.takeOver).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits, still blocked, while it takes over', () => {
+      state.takingOver = true;
+      state.match = { match: OFFERED, hands: [], stale: false, error: null };
+      renderMatch();
+
+      expect(screen.getByRole('button', { name: /Usar aqui/ })).toBeDisabled();
+      expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     });
   });
 

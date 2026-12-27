@@ -11,6 +11,7 @@ import { PlayerPage } from './PlayerPage';
 
 const state = vi.hoisted(() => ({
   blocked: false,
+  takingOver: false,
   match: {} as MatchState,
   takeOver: vi.fn(),
 }));
@@ -21,7 +22,7 @@ vi.mock('~/data/hooks', () => ({
   useSingleInstance: () => ({
     blocked: state.blocked,
     takeOver: state.takeOver,
-    takingOver: false,
+    takingOver: state.takingOver,
   }),
   useMatch: () => state.match,
 }));
@@ -77,6 +78,7 @@ describe('PlayerPage', () => {
 
     afterEach(() => {
       state.blocked = false;
+      state.takingOver = false;
     });
 
     it('asks where to use it, in place of the page', async () => {
@@ -91,6 +93,14 @@ describe('PlayerPage', () => {
 
       await userEvent.click(screen.getByRole('button', { name: 'Usar aqui' }));
       expect(state.takeOver).toHaveBeenCalledTimes(1);
+    });
+
+    it('waits, still blocked, while it takes over', () => {
+      state.takingOver = true;
+      renderPlayer('p1');
+
+      expect(screen.getByRole('button', { name: /Usar aqui/ })).toBeDisabled();
+      expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
     });
   });
 

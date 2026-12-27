@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import {
   addGuest,
+  countInstances,
   createMatch,
   dealHand,
   expectOpenTab,
@@ -663,7 +664,9 @@ test('the owner and a player use a match in one tab at a time, and visitors in m
   await third.getByRole('button', { name: 'Usar aqui' }).click();
   await isUsed(third);
   await isBlocked(page);
+  await expect.poll(() => countInstances(url)).toBe(1);
   await third.close();
+  await expect.poll(() => countInstances(url)).toBe(0);
   await page.reload();
   await isBlocked(page);
   await page.getByRole('button', { name: 'Usar aqui' }).click();

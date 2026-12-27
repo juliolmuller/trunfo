@@ -64,8 +64,9 @@ export function claimMatch(
   const db = realtimeDatabase();
   const key = `${matchId}/${userId}`;
   const place = ref(db, `instances/${key}`);
-  let known = isKnownPlace(key);
-  let takingOver = takeOver;
+  let known = takeOver || isKnownPlace(key);
+  // The choice to take over is good for one attempt that reaches the server.
+  let mayTakeOver = takeOver;
   let latest: null | Place = null;
   let mine = false;
   let taken = false;
@@ -96,12 +97,24 @@ export function claimMatch(
       return;
     }
 
+    const wasKnown = known;
+    const takingOver = mayTakeOver;
+
+    // If the answer is lost, the claim may still have been written, and another
+    // instance may have taken over since. The next attempt must not undo that.
+    mayTakeOver = false;
+    known = true;
+
     // Two instances may open at once, and only one can find the place free.
     const { committed } = await runTransaction(
       place,
       (current: null | Place): Place | undefined => {
+        if (own !== entry) {
+          return undefined;
+        }
+
         const isHolder = current?.holder === instanceId;
-        const isFree = !current?.connections && (!current || !known);
+        const isFree = !current?.connections && (!current || !wasKnown);
 
         return takingOver || isHolder || isFree
           ? {
@@ -126,9 +139,7 @@ export function claimMatch(
       return;
     }
 
-    takingOver = false;
     mine = true;
-    known = true;
     rememberPlace(key);
     onUsable();
     // Another may have taken over before this got to know it was its own.

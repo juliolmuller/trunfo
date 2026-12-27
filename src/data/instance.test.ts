@@ -238,6 +238,47 @@ describe('claimMatch', () => {
     );
   });
 
+  describe('when the connection drops after the claim is sent', () => {
+    async function claimUnanswered(takeOver: boolean): Promise<void> {
+      leave = claimMatch('m1', 'ana', { onError, onTaken, onUsable, takeOver });
+      // The server gets the claim, but its answer is lost.
+      answers = false;
+      await settle();
+      expect(place).toEqual({ holder: 'here', connections: { c1: true } });
+      connect(false);
+      answers = true;
+    }
+
+    it.each([false, true])('keeps the place it got (taking over: %s)', async (takeOver) => {
+      place = takeOver ? THERE : null;
+      await claimUnanswered(takeOver);
+      connect(true);
+      await settle();
+
+      expect(place).toEqual({ holder: 'here', connections: { c2: true } });
+      expect(onTaken).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { takeOver: false, next: THERE },
+      { takeOver: false, next: { holder: 'there' } },
+      { takeOver: true, next: THERE },
+      { takeOver: true, next: { holder: 'there' } },
+    ])(
+      'gives way to a later takeover (taking over: $takeOver, now: $next)',
+      async ({ takeOver, next }) => {
+        place = takeOver ? THERE : null;
+        await claimUnanswered(takeOver);
+        change(next);
+        connect(true);
+        await settle();
+
+        expect(onTaken).toHaveBeenCalledTimes(1);
+        expect(place).toEqual(next);
+      },
+    );
+  });
+
   describe('after a reload', () => {
     it('keeps its place, which the end of the connection before does not free', async () => {
       place = { holder: 'here', connections: { c0: true } };
