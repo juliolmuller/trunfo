@@ -1104,14 +1104,18 @@ export async function setStatus(
 /**
  * Takes a match closed without any result back to receiving players. A hand
  * that was in progress is discarded. Throws `StaleHandError` when the match is
- * no longer one its owner can reopen.
+ * no longer one its owner can reopen, or when that hand is not the one the
+ * owner saw, `seenHandId`.
  */
-export async function reopenMatch(matchId: string): Promise<void> {
+export async function reopenMatch(
+  matchId: string,
+  seenHandId: Match['currentHandId'],
+): Promise<void> {
   await runTransaction(db, async (transaction) => {
     const match = await currentMatchIn(transaction, matchId);
 
     // The security rules check that the user is the owner.
-    if (!canReopen(match, match.owner)) {
+    if (!canReopen(match, match.owner) || match.currentHandId !== seenHandId) {
       throw new StaleHandError('The match can no longer be reopened.');
     }
 

@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { isOwner } from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
+import { type Connected } from '~/domain/presence';
 import { type User } from '~/domain/types';
 import { buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
@@ -22,7 +23,11 @@ const OWNER: User = { id: 'owner', name: 'Ana', photoURL: null, accountPhotoURL:
 const PLAYER: User = { id: 'player', name: 'Bruno', photoURL: null, accountPhotoURL: null };
 const OUTSIDER: User = { id: 'outsider', name: 'Caio', photoURL: null, accountPhotoURL: null };
 
-function renderHeader(user: null | User, screenSize: 'phone' | 'wide' = 'phone'): void {
+function renderHeader(
+  user: null | User,
+  screenSize: 'phone' | 'wide' = 'phone',
+  connected: Connected | null = null,
+): void {
   window.matchMedia = (query: string) =>
     Object.defineProperty(realMatchMedia(query), 'matches', {
       value: screenSize === 'phone' && query.includes('max-width'),
@@ -46,6 +51,7 @@ function renderHeader(user: null | User, screenSize: 'phone' | 'wide' = 'phone')
         <main>
           <KeyboardProvider>
             <MatchHeader
+              connected={connected}
               tableShown
               onShowTable={() => undefined}
               view={{
@@ -122,6 +128,32 @@ describe('MatchHeader', () => {
 
       expect(shareIn('main')).toBeInTheDocument();
       expect(shareIn('banner')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('who is connected', () => {
+    it.each([
+      ['the owner', OWNER],
+      ['a signed-out spectator', null],
+    ])('shows to %s', (_, user) => {
+      renderHeader(user, 'phone', { players: 3, spectators: 2 });
+
+      expect(screen.getByText('Conectados: 3 jogadores · 2 observadores')).toBeInTheDocument();
+    });
+
+    it.each([
+      [{ players: 1, spectators: 0 }, 'Conectados: 1 jogador · nenhum observador'],
+      [{ players: 0, spectators: 1 }, 'Conectados: nenhum jogador · 1 observador'],
+    ])('reads well for %j', (connected, text) => {
+      renderHeader(null, 'phone', connected);
+
+      expect(screen.getByText(text)).toBeInTheDocument();
+    });
+
+    it('is left out while unknown', () => {
+      renderHeader(OWNER);
+
+      expect(screen.queryByText(/^Conectados/)).not.toBeInTheDocument();
     });
   });
 });

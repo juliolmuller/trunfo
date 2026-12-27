@@ -302,7 +302,7 @@ export function OwnerMenu({
             <ListItemIcon>
               <UndoOutlined fontSize="small" />
             </ListItemIcon>
-            {t(`owner.backTo.${previous}`)}
+            {t(view.match.status === MatchStatus.PLAYING ? 'owner.fixBids' : 'owner.resumeHand')}
           </MenuItem>
         )}
         {import.meta.env.DEV && !closed && (

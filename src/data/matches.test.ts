@@ -1648,7 +1648,7 @@ describe('reopenMatch', () => {
   it('takes the match back to receiving players', async () => {
     store.set('matches/match-1', { ...storedMatch(), status: 'closed' });
 
-    await reopenMatch('match-1');
+    await reopenMatch('match-1', null);
 
     expect(storedMatch().status).toBe(MatchStatus.PLAYERS_JOINING);
   });
@@ -1657,10 +1657,18 @@ describe('reopenMatch', () => {
     store.set('matches/match-1', { ...storedMatch(), status: 'closed', currentHandId: 'h0' });
     store.set('matches/match-1/hands/h0', handDoc());
 
-    await reopenMatch('match-1');
+    await reopenMatch('match-1', 'h0');
 
     expect(store.has('matches/match-1/hands/h0')).toBe(false);
     expect(storedMatch().currentHandId).toBeNull();
+  });
+
+  it('keeps a hand other than the one the owner saw', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'closed', currentHandId: 'h1' });
+    store.set('matches/match-1/hands/h1', handDoc());
+
+    await expect(reopenMatch('match-1', 'h0')).rejects.toThrow(StaleHandError);
+    expect(store.has('matches/match-1/hands/h1')).toBe(true);
   });
 
   it.each([
@@ -1669,7 +1677,9 @@ describe('reopenMatch', () => {
   ])('refuses when the match %s', async (_, changes) => {
     store.set('matches/match-1', { ...storedMatch(), ...changes });
 
-    await expect(reopenMatch('match-1')).rejects.toThrow(StaleHandError);
+    await expect(reopenMatch('match-1', storedMatch().currentHandId)).rejects.toThrow(
+      StaleHandError,
+    );
     expect(storedMatch()).toMatchObject(changes);
   });
 });

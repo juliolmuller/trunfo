@@ -34,6 +34,8 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Soma de palpites | `totalBid` | Sum of a player's bids over the match. |
 | Total de rodadas feitas | `totalTricksWon` | Sum of the tricks a player won over the match. |
 | Código do jogo | `code` | The 6 characters that let people join a match, and open it from the home page, while it is accepting players. |
+| Conectados | `connected` / `presence` | Who has the match open right now, in the app. |
+| Observador | `spectator` | Someone who follows a match without playing in it, signed in or not. |
 | Status do jogo | `MatchStatus` | The state the match is in. See [requirements](./requirements.md#match-status). |
 | Coleta de palpites | `bidding` | The hand phase in which players bid, one at a time. |
 | Coleta de resultados | `scoring` | The hand phase in which players report their tricks won, all at once. |

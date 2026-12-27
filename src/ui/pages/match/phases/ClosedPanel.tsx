@@ -154,7 +154,7 @@ function NoResults({ view: { isOwner, match } }: { view: MatchView }): ReactNode
                 startIcon={<ReplayOutlined />}
                 loading={pending}
                 onClick={() =>
-                  run(() => reopenMatch(match.id), {
+                  run(() => reopenMatch(match.id, match.currentHandId), {
                     error: (error) =>
                       error instanceof StaleHandError
                         ? t('closed.reopen.stale')

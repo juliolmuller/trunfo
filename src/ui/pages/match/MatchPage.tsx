@@ -11,7 +11,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
-import { useAuth, useMatch } from '~/data/hooks';
+import { useAuth, useConnected, useMatch } from '~/data/hooks';
 import { isOfferedTo } from '~/domain/ownership';
 import { canManage, hasResults, isInProgress, isOwner } from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
@@ -51,6 +51,7 @@ export function MatchPage(): ReactNode {
   const { matchId } = useParams();
   const { user } = useAuth();
   const { match, hands, stale, error } = useMatch(matchId);
+  const connected = useConnected(match, user === undefined ? undefined : (user?.id ?? null));
   const [tab, setTab] = useEntryState<TabKey>('match.tab', 'table');
   // The first section comes in with the page, so only a change of tab animates.
   const [tabChanged, setTabChanged] = useState(false);
@@ -189,6 +190,7 @@ export function MatchPage(): ReactNode {
         <Stack spacing={2}>
           {view.isOwner && isInProgress(view.match) && <BatteryWarning view={view} />}
           <MatchHeader
+            connected={connected}
             tableShown={wide || shownTab === 'table'}
             view={view}
             onShowTable={() => openTab('table')}

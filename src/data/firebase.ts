@@ -18,7 +18,7 @@ const env = import.meta.env;
 export const usesEmulators =
   env.MODE === 'development' || env.VITE_FIREBASE_USE_EMULATORS === 'true';
 
-const EMULATOR_HOST = '127.0.0.1';
+export const EMULATOR_HOST = '127.0.0.1';
 
 /**
  * The emulators keep each project's data apart. Development uses `demo-trunfo`;
@@ -31,12 +31,14 @@ const config = usesEmulators
   ? {
       apiKey: 'demo-api-key',
       authDomain: `${EMULATOR_PROJECT}.firebaseapp.com`,
+      databaseURL: `https://${EMULATOR_PROJECT}-default-rtdb.firebaseio.com`,
       projectId: EMULATOR_PROJECT,
       appId: 'demo-app',
     }
   : {
       apiKey: env.VITE_FIREBASE_API_KEY,
       authDomain: env.VITE_FIREBASE_AUTH_DOMAIN,
+      databaseURL: env.VITE_FIREBASE_DATABASE_URL,
       projectId: env.VITE_FIREBASE_PROJECT_ID,
       storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
       messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
@@ -45,6 +47,12 @@ const config = usesEmulators
     };
 
 export const app: FirebaseApp = initializeApp(config);
+
+/**
+ * Whether there is a Realtime Database, which only counts who is connected to a
+ * match. Without its URL, the app works and leaves the count out.
+ */
+export const hasRealtimeDatabase = !!config.databaseURL;
 
 export const auth: Auth = getAuth(app);
 

@@ -130,6 +130,8 @@ describe('OwnerMenu', () => {
     it.each([
       ['Corrigir palpites', MatchStatus.PLAYING, MatchStatus.BIDDING],
       ['Retomar partida', MatchStatus.SCORING, MatchStatus.PLAYING],
+      ['Retomar partida', MatchStatus.PLAYERS_JOINING, MatchStatus.BIDDING],
+      ['Retomar partida', MatchStatus.AWAITING, MatchStatus.BIDDING],
     ])('offers only "%s" while the match is %s', async (name, status, previous) => {
       await openMenu(status);
       expect(shownLabels()).toEqual([name]);
@@ -143,17 +145,15 @@ describe('OwnerMenu', () => {
       expect(onShowTable).toHaveBeenCalledOnce();
     });
 
-    it.each([
-      MatchStatus.PLAYERS_JOINING,
-      MatchStatus.AWAITING,
-      MatchStatus.BIDDING,
-      MatchStatus.CLOSED,
-    ])('offers neither while the match is %s', async (status) => {
-      await openMenu(status);
+    it.each([MatchStatus.BIDDING, MatchStatus.CLOSED])(
+      'offers neither while the match is %s',
+      async (status) => {
+        await openMenu(status);
 
-      expect(screen.getByRole('menuitem', { name: 'Passar a posse' })).toBeInTheDocument();
-      expect(shownLabels()).toEqual([]);
-    });
+        expect(screen.getByRole('menuitem', { name: 'Passar a posse' })).toBeInTheDocument();
+        expect(shownLabels()).toEqual([]);
+      },
+    );
   });
 
   describe('when managing the players', () => {

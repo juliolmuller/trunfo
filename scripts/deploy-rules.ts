@@ -26,15 +26,26 @@ function isServiceAccountKey(value: string): boolean {
   }
 }
 
+export interface PublishedRules {
+  /**
+   * `null` when the app has no Realtime Database.
+   */
+  database: boolean | null;
+  firestore: boolean;
+}
+
 /**
- * Publishes `firebase/firestore.rules` to the Firebase project the app being
- * built uses, when the build is for the release branch. Returns whether it
- * published them, and throws when it should have but could not, so the build
- * fails and the app is not released ahead of its rules.
+ * Publishes the security rules to the Firebase project the app being built
+ * uses, when the build is for the release branch, and returns which it
+ * published. Throws when it could not publish the ones of Firestore, so the
+ * build fails and the app is not released ahead of its rules. The ones of the
+ * Realtime Database don't stop a release: only the count of who is connected
+ * needs them, and the app leaves it out without them. They go to the project's
+ * default database, which must be the one in `VITE_FIREBASE_DATABASE_URL`.
  */
-export function deployRules(env: Env, runFirebase: RunFirebase): boolean {
+export function deployRules(env: Env, runFirebase: RunFirebase): PublishedRules {
   if (env.VERCEL_GIT_COMMIT_REF !== RELEASE_BRANCH) {
-    return false;
+    return { database: null, firestore: false };
   }
 
   const project = env.VITE_FIREBASE_PROJECT_ID;
@@ -57,19 +68,23 @@ export function deployRules(env: Env, runFirebase: RunFirebase): boolean {
   try {
     writeFileSync(keyFile, key, { mode: 0o600 });
 
-    const exitCode = runFirebase(
-      ['deploy', '--only', 'firestore:rules', '--project', project, '--non-interactive'],
-      { ...env, GOOGLE_APPLICATION_CREDENTIALS: keyFile },
-    );
+    const publish = (target: string): boolean =>
+      runFirebase(['deploy', '--only', target, '--project', project, '--non-interactive'], {
+        ...env,
+        GOOGLE_APPLICATION_CREDENTIALS: keyFile,
+      }) === 0;
 
-    if (exitCode !== 0) {
+    if (!publish('firestore:rules')) {
       throw new Error('The Firebase CLI could not publish the Firestore rules.');
     }
+
+    return {
+      database: env.VITE_FIREBASE_DATABASE_URL ? publish('database') : null,
+      firestore: true,
+    };
   } finally {
     rmSync(directory, { force: true, recursive: true });
   }
-
-  return true;
 }
 
 if (import.meta.main) {
@@ -84,8 +99,16 @@ if (import.meta.main) {
   });
 
   console.info(
-    published
+    published.firestore
       ? 'Firestore rules published.'
       : `Firestore rules not published: only builds of ${RELEASE_BRANCH} publish them.`,
   );
+
+  if (published.database) {
+    console.info('Realtime Database rules published.');
+  } else if (published.database === false) {
+    console.warn(
+      'Realtime Database rules NOT published, so the app may not show who is connected. The service account needs the Firebase Realtime Database Admin role. See "Deploying" in README.md.',
+    );
+  }
 }
