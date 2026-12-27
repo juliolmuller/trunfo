@@ -209,6 +209,10 @@ export const ptBR = {
   'match.code.copyError':
     'O navegador não deixou copiar. Selecione o código na tela para copiá-lo.',
   'match.ownerBadge': 'Dono do jogo',
+  'instance.title': 'Este jogo está aberto em outro lugar',
+  'instance.body':
+    'Sua conta já está neste jogo em outro aparelho ou em outra aba. Se você usar aqui, ele será desativado lá.',
+  'instance.useHere': 'Usar aqui',
   'match.connected': 'Conectados: {players} · {spectators}',
   'match.connected.players_one': '{count} jogador',
   'match.connected.players_other': '{count} jogadores',

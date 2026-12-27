@@ -11,7 +11,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
-import { useAuth, useConnected, useMatch } from '~/data/hooks';
+import { useAuth, useConnected, useMatch, useSingleInstance } from '~/data/hooks';
 import { isOfferedTo } from '~/domain/ownership';
 import { canManage, canSeeTable, hasResults, isInProgress, isOwner } from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
@@ -31,6 +31,7 @@ import { NotFoundPage } from '../not-found/NotFoundPage';
 import { BatteryWarning } from './BatteryWarning';
 import { HistoryPanel } from './HistoryPanel';
 import { MatchHeader } from './MatchHeader';
+import { OtherInstanceDialog } from './OtherInstanceDialog';
 import { PhasePanel } from './phases/PhasePanel';
 import { PlayerLinks } from './PlayerLink';
 import { ScoreboardPanel } from './ScoreboardPanel';
@@ -51,7 +52,12 @@ export function MatchPage(): ReactNode {
   const { matchId } = useParams();
   const { user } = useAuth();
   const { match, hands, stale, error } = useMatch(matchId);
-  const connected = useConnected(match, user === undefined ? undefined : (user?.id ?? null));
+  const instance = useSingleInstance(match, user?.id);
+  // A blocked instance isn't following the match, so it doesn't count.
+  const connected = useConnected(
+    match,
+    user === undefined || instance.blocked ? undefined : (user?.id ?? null),
+  );
   const [tab, setTab] = useEntryState<TabKey>('match.tab', 'table');
   // The first section comes in with the page, so only a change of tab animates.
   const [tabChanged, setTabChanged] = useState(false);
@@ -160,6 +166,11 @@ export function MatchPage(): ReactNode {
       </SidePanelLayout>
     </PlayerLinks>
   );
+
+  // Instead of the page, so nothing in it can be used, not even by the keyboard.
+  if (instance.blocked) {
+    return <OtherInstanceDialog onUseHere={instance.takeOver} />;
+  }
 
   if (error && (!match || !hands)) {
     return withOffer(<Alert severity="error">{t('match.loadError')}</Alert>);

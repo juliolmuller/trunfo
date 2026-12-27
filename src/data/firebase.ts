@@ -49,8 +49,9 @@ const config = usesEmulators
 export const app: FirebaseApp = initializeApp(config);
 
 /**
- * Whether there is a Realtime Database, which only counts who is connected to a
- * match. Without its URL, the app works and leaves the count out.
+ * Whether there is a Realtime Database, which only knows who is connected to a
+ * match, and from where. Without its URL, the app works, but leaves the count
+ * out and lets a user have the same match open in two places.
  */
 export const hasRealtimeDatabase = !!config.databaseURL;
 

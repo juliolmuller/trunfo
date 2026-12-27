@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MatchState } from '~/data/hooks';
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
@@ -9,11 +9,16 @@ import { renderWithTheme } from '~/test/render';
 
 import { PlayerPage } from './PlayerPage';
 
-const state = vi.hoisted(() => ({ match: {} as MatchState }));
+const state = vi.hoisted(() => ({
+  blocked: false,
+  match: {} as MatchState,
+  takeOver: vi.fn(),
+}));
 
 vi.mock('~/data/hooks', () => ({
   useAuth: () => ({ user: null }),
   useConnected: () => null,
+  useSingleInstance: () => ({ blocked: state.blocked, takeOver: state.takeOver }),
   useMatch: () => state.match,
 }));
 
@@ -61,6 +66,30 @@ beforeEach(() => {
 });
 
 describe('PlayerPage', () => {
+  describe('when the match is open in another instance', () => {
+    beforeEach(() => {
+      state.blocked = true;
+    });
+
+    afterEach(() => {
+      state.blocked = false;
+    });
+
+    it('asks where to use it, in place of the page', async () => {
+      state.takeOver.mockClear();
+      renderPlayer('p1');
+
+      expect(
+        screen.getByRole('dialog', { name: 'Este jogo está aberto em outro lugar' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Voltar ao início' })).toHaveAttribute('href', '/');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Usar aqui' }));
+      expect(state.takeOver).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("shows only that player's bid, result, points and total in each hand, newest first", () => {
     renderPlayer('p1');
 

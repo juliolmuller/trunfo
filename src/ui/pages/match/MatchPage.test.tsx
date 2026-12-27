@@ -15,6 +15,8 @@ import { MatchPage } from './MatchPage';
 const USER = { id: 'u2', name: 'Bruno Lima' };
 
 const state = vi.hoisted(() => ({
+  blocked: false,
+  takeOver: vi.fn(),
   lowBattery: undefined as boolean | undefined,
   user: undefined as { id: string; name: string } | null | undefined,
   match: {
@@ -29,6 +31,7 @@ vi.mock('~/data/hooks', () => ({
   useMatchCode: () => null,
   useAuth: () => ({ user: state.user }),
   useConnected: () => null,
+  useSingleInstance: () => ({ blocked: state.blocked, takeOver: state.takeOver }),
   useLowBattery: () => state.lowBattery,
   useMatch: () => state.match,
   useMyMatches: () => ({ matches: [], error: null }),
@@ -79,6 +82,31 @@ function renderMatch(key: string = crypto.randomUUID()): ReturnType<typeof rende
 }
 
 describe('MatchPage', () => {
+  describe('when the match is open in another instance', () => {
+    beforeEach(() => {
+      state.blocked = true;
+    });
+
+    afterEach(() => {
+      state.blocked = false;
+    });
+
+    it('asks where to use it, in place of the page', async () => {
+      state.takeOver.mockClear();
+      state.match = { match: OFFERED, hands: [], stale: false, error: null };
+      renderMatch();
+
+      expect(
+        screen.getByRole('dialog', { name: 'Este jogo está aberto em outro lugar' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Voltar ao início' })).toHaveAttribute('href', '/');
+
+      await userEvent.click(screen.getByRole('button', { name: 'Usar aqui' }));
+      expect(state.takeOver).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('when the match is offered to the user', () => {
     beforeEach(() => {
       state.match = {

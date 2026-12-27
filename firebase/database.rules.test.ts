@@ -89,6 +89,47 @@ describe('presence', () => {
   });
 });
 
+describe('instances', () => {
+  const OWN = `instances/m1/${ALICE}`;
+  const INSTANCE = 'a'.repeat(32);
+
+  async function seedInstance() {
+    await env.withSecurityRulesDisabled(async (context) => {
+      await set(ref(context.database(), `${OWN}/${INSTANCE}`), true);
+    });
+  }
+
+  it('lets a user claim a match, and take it over from another instance', async () => {
+    await assertSucceeds(set(at(OWN, ALICE), { [INSTANCE]: true }));
+    await assertSucceeds(set(at(OWN, ALICE), { ['b'.repeat(32)]: true }));
+  });
+
+  it('lets only the user know where they have a match open', async () => {
+    await assertSucceeds(get(at(OWN, ALICE)));
+    await assertFails(get(at(OWN, BOB)));
+    await assertFails(get(at(OWN)));
+    await assertFails(get(at('instances/m1', ALICE)));
+  });
+
+  it('does not let anyone claim a match for someone else', async () => {
+    await assertFails(set(at(OWN, BOB), { [INSTANCE]: true }));
+    await assertFails(set(at(`${OWN}/${INSTANCE}`, BOB), true));
+    await assertFails(remove(at(OWN, BOB)));
+  });
+
+  it('lets an instance be removed after its user signed out', async () => {
+    await seedInstance();
+    await assertSucceeds(remove(at(`${OWN}/${INSTANCE}`)));
+  });
+
+  it('stores nothing but the ids of instances', async () => {
+    await assertFails(set(at(OWN, ALICE), true));
+    await assertFails(set(at(OWN, ALICE), { short: true }));
+    await assertFails(set(at(OWN, ALICE), { [INSTANCE]: 'x' }));
+    await assertFails(set(at(`instances/${'m'.repeat(41)}/${ALICE}`, ALICE), { [INSTANCE]: true }));
+  });
+});
+
 describe('everything else', () => {
   it('stays closed', async () => {
     await assertFails(get(at('matches', ALICE)));

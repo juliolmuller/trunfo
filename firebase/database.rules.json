@@ -2,6 +2,19 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "instances": {
+      "$matchId": {
+        "$userId": {
+          ".read": "auth !== null && auth.uid === $userId",
+          ".write": "auth !== null && auth.uid === $userId && $matchId.length <= 40",
+          ".validate": "newData.hasChildren()",
+          "$instanceId": {
+            ".write": "!newData.exists()",
+            ".validate": "newData.val() === true && $instanceId.length === 32"
+          }
+        }
+      }
+    },
     "presence": {
       "$matchId": {
         ".read": "$matchId.length <= 40",

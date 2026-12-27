@@ -493,3 +493,19 @@ Ju reviewed what each person sees in each status of the match, and what whoever 
 - The scoreboard shows for everyone from the start of the match, with zeros, and not only from the first hand.
 - On phones, the _Mesa_ tab goes away with the table and comes back with it, and there are no tabs while there is only one section. On wide screens the scoreboard takes the page while there is nothing else to put beside it.
 - This is about what the app shows. The match stays public ([requirements](./requirements.md#access)), so the security rules still let anyone read its hands, results in progress included.
+
+## D46. A user takes part in a match from one place at a time
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+The owner could run a match from two devices or tabs at once, and a player could bid from two. Ju asked for that to be prevented, the way WhatsApp Web does. So:
+
+- It applies to who takes part in the match: the owner, playing or not, and the players at the table. Who only follows it can have it open in any number of places. It covers the match and the pages of its players.
+- Whoever opens a match that is already in use elsewhere is asked whether to use it there or go back to the home page. Using it there deactivates the other place, which shows the same question. The question takes the place of the page, so nothing in it can be used.
+- A place that lost the match never takes it back by itself, not even when the other one closes or after being offline: the user chooses.
+- It is one place for each match. The same user can have different matches open at once.
+- It ends when the match is closed, since then there is only the result to look at. If the match is reopened, it applies again.
+- It also starts when who was following a match in two tabs joins it or becomes its owner: one of the tabs keeps the match and the other asks.
+- `instances/{matchId}/{userId}` in the Realtime Database holds the id of the instance in use, apart from the public `presence` of [D42](#d42-everyone-sees-how-many-people-follow-a-match): only the user can read theirs. The server removes it when the connection drops, which may take about a minute if the device just lost its network; until then, the user is asked.
+- Each tab has an id of its own, which it keeps through a reload, so a page doesn't conflict with the connection it had before.
+- It is a guard against mistakes, not a permission. The security rules of Firestore can't read the Realtime Database, so they don't refuse a write from a second place, which would be the same user anyway. While it can't be known, offline or without the database's URL or rules, nothing is blocked.

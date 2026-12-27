@@ -8,7 +8,7 @@ import Typography from '@mui/material/Typography';
 import { type MouseEvent, type ReactNode, useMemo } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router';
 
-import { useAuth, useConnected, useMatch } from '~/data/hooks';
+import { useAuth, useConnected, useMatch, useSingleInstance } from '~/data/hooks';
 import { playerStats } from '~/domain/playerStats';
 import { closedHands, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { type Hand, type Match, type MatchPlayer } from '~/domain/types';
@@ -19,6 +19,7 @@ import { PlayerAvatar } from '../../components/PlayerAvatar';
 import { useIncludeInactive } from '../../components/useIncludeInactive';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
+import { OtherInstanceDialog } from '../match/OtherInstanceDialog';
 import { NotFoundPage } from '../not-found/NotFoundPage';
 import { BidsCard } from './BidsCard';
 import { BreakdownCard } from './BreakdownCard';
@@ -175,8 +176,14 @@ export function PlayerPage(): ReactNode {
   const { user } = useAuth();
   const { match, hands, stale, error } = useMatch(matchId);
 
-  // Whoever looks at a player is still following the match.
-  useConnected(match, user === undefined ? undefined : (user?.id ?? null));
+  // Whoever looks at a player still has the match open.
+  const instance = useSingleInstance(match, user?.id);
+
+  useConnected(match, user === undefined || instance.blocked ? undefined : (user?.id ?? null));
+
+  if (instance.blocked) {
+    return <OtherInstanceDialog onUseHere={instance.takeOver} />;
+  }
 
   if (error && (!match || !hands)) {
     return <Alert severity="error">{t('match.loadError')}</Alert>;
