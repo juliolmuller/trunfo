@@ -4,14 +4,15 @@ import { QRCodeSVG } from 'qrcode.react';
 import { type ReactNode } from 'react';
 
 import { t } from '../../i18n/t';
-import { matchUrl } from './matchUrl';
+import { matchJoinUrl } from './matchUrl';
 
 /**
- * The link of the match as a QR code, for the people at the table to scan from
- * the owner's screen. It stays dark on white in both themes, with the quiet
- * zone of 4 modules the standard asks for, so every camera reads it.
+ * The link of the match with its code as a QR code, for people to scan from the
+ * screen of someone at the table and join without typing. It stays dark on
+ * white in both themes, with the quiet zone of 4 modules the standard asks for,
+ * so every camera reads it.
  */
-export function MatchQrCode({ matchId }: { matchId: string }): ReactNode {
+export function MatchQrCode({ code, matchId }: { code: string; matchId: string }): ReactNode {
   return (
     <Box sx={{ textAlign: { xs: 'center', sm: 'start' } }}>
       <Typography variant="body2" sx={{ opacity: 0.85, mb: 1 }}>
@@ -27,7 +28,12 @@ export function MatchQrCode({ matchId }: { matchId: string }): ReactNode {
           '& svg': { display: 'block', width: '100%', height: 'auto' },
         }}
       >
-        <QRCodeSVG value={matchUrl(matchId)} level="M" marginSize={4} title={t('match.qrCode')} />
+        <QRCodeSVG
+          value={matchJoinUrl(matchId, code)}
+          level="M"
+          marginSize={4}
+          title={t('match.qrCode')}
+        />
       </Box>
     </Box>
   );

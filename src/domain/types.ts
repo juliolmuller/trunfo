@@ -62,11 +62,6 @@ export interface MatchPlayer {
 }
 
 export interface Match {
-  /**
-   * Opens the match from the home page while players are joining. `null` for a
-   * match created before codes existed, until its owner opens it.
-   */
-  code: null | string;
   createdAt: Date;
   createdBy: string;
   currentHandId: null | string;

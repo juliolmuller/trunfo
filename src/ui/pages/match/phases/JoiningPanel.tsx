@@ -9,9 +9,9 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { type ReactNode } from 'react';
 
-import { useEnsureMatchCode } from '~/data/hooks';
-import { joinMatch, startMatch } from '~/data/matches';
-import { canJoin } from '~/domain/permissions';
+import { useMatchCode } from '~/data/hooks';
+import { startMatch } from '~/data/matches';
+import { canJoin, canSeeMatchCode } from '~/domain/permissions';
 import { activePlayers, hasRoomForPlayer } from '~/domain/players';
 import { MAX_PLAYERS, MIN_PLAYERS } from '~/domain/settings';
 
@@ -21,6 +21,7 @@ import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
 import { EnterButton } from '../../../keyboard/EnterButton';
 import { useSignIn } from '../../../layout/AccountMenu';
+import { JoinButton } from '../JoinButton';
 import { MatchCode } from '../MatchCode';
 import { MatchQrCode } from '../MatchQrCode';
 import { PlayersSection } from '../PlayersSection';
@@ -32,8 +33,10 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
   const { match, user } = view;
   const players = activePlayers(match.players);
 
-  useEnsureMatchCode(match, view.isOwner);
-
+  const code = useMatchCode(match.id, {
+    canSee: canSeeMatchCode(match, user?.id),
+    isOwner: view.isOwner,
+  });
   const missing = Math.max(0, MIN_PLAYERS - players.length);
 
   const start = (): void => {
@@ -72,8 +75,8 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
             spacing={2}
             useFlexGap
             sx={{
-              // The QR code makes the owner's card tall: the avatars stay by the title.
-              alignItems: { sm: view.isOwner ? 'flex-start' : 'center' },
+              // The QR code makes the card tall: the avatars stay by the title.
+              alignItems: { sm: code ? 'flex-start' : 'center' },
               // The card is narrow where the columns begin. Beside many avatars the QR
               // code would be cut there, so it goes below them.
               flexWrap: { sm: 'wrap' },
@@ -117,8 +120,8 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
               <Typography variant="h3" component="h2">
                 {t('status.players joining')}
               </Typography>
-              {match.code && <MatchCode code={match.code} />}
-              {view.isOwner && <MatchQrCode matchId={match.id} />}
+              {code && <MatchCode code={code} />}
+              {code && <MatchQrCode code={code} matchId={match.id} />}
               {view.me?.active && (
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                   <CheckCircleOutline fontSize="small" />
@@ -131,20 +134,7 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
                 </Typography>
               )}
               {user && canJoin(match, user.id) && hasRoomForPlayer(match) && (
-                <Button
-                  variant="contained"
-                  color="secondary"
-                  size="large"
-                  loading={pending}
-                  onClick={() =>
-                    run(() => joinMatch(match, user), {
-                      error: t('players.joinError'),
-                    })
-                  }
-                  sx={{ alignSelf: 'flex-start' }}
-                >
-                  {t('players.join')}
-                </Button>
+                <JoinButton code={code} match={match} returning={view.me !== null} user={user} />
               )}
               {user === null && (
                 <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>

@@ -4,6 +4,7 @@ import { PageLoader } from './components/PageLoader';
 import { AppLayout, type RouteHandle } from './layout/AppLayout';
 import { leavePopState } from './layout/pageMotion';
 import { RouteError } from './layout/RouteError';
+import { takeMatchPass } from './pages/match/matchPass';
 
 /**
  * Routes are split by page, so a phone downloads only the screen it opens.
@@ -32,6 +33,8 @@ export const router = createBrowserRouter([
           },
           {
             path: 'matches/:matchId',
+            // The code in the address of a QR code never stays in it.
+            loader: takeMatchPass,
             // The scoreboard is a side panel at the left edge of the screen.
             handle: { fullBleed: true } satisfies RouteHandle,
             lazy: async () => ({ Component: (await import('./pages/match/MatchPage')).default }),

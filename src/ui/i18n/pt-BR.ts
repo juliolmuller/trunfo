@@ -275,6 +275,10 @@ export const ptBR = {
   'players.join': 'Entrar no jogo',
   'players.joined': 'Você está no jogo!',
   'players.joinError': 'Não deu para entrar no jogo.',
+  'players.code.title': 'Digite o código do jogo',
+  'players.code.body':
+    'Peça o código a quem já está no jogo, ou aponte a câmera para o QR Code na tela dessa pessoa.',
+  'players.code.wrong': 'Esse não é o código deste jogo. Confira e tente de novo.',
   'players.signInToJoin': 'Entre com sua conta Google para participar.',
   'players.addGuest': 'Adicionar jogador sem conta',
   'players.addGuest.label': 'Nome do jogador',

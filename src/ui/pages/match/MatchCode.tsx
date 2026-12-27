@@ -9,8 +9,8 @@ import { useFeedback } from '../../components/Feedback';
 import { t } from '../../i18n/t';
 
 /**
- * The code people type on the home page to open the match, large enough to read
- * across the table.
+ * The code people type to join the match, large enough to read across the
+ * table.
  */
 export function MatchCode({ code }: { code: string }): ReactNode {
   const { notify } = useFeedback();

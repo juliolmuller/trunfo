@@ -33,7 +33,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Partidas sem perder pontos | `handsWithoutLoss` | How many of a player's hands scored `0` or more. |
 | Soma de palpites | `totalBid` | Sum of a player's bids over the match. |
 | Total de rodadas feitas | `totalTricksWon` | Sum of the tricks a player won over the match. |
-| Código do jogo | `code` | The 6 characters that open a match from the home page while it is accepting players. |
+| Código do jogo | `code` | The 6 characters that let people join a match, and open it from the home page, while it is accepting players. |
 | Status do jogo | `MatchStatus` | The state the match is in. See [requirements](./requirements.md#match-status). |
 | Coleta de palpites | `bidding` | The hand phase in which players bid, one at a time. |
 | Coleta de resultados | `scoring` | The hand phase in which players report their tricks won, all at once. |

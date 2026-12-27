@@ -104,6 +104,18 @@ export async function createMatch(
   return page.url();
 }
 
+/**
+ * The address in the QR code of the match, as a phone that scans it opens it:
+ * the owner's page shows the code it carries.
+ */
+export async function qrCodeUrl(owner: Page): Promise<string> {
+  await expect(owner.getByRole('img', { name: 'QR Code com o link do jogo' })).toBeVisible();
+
+  const code = await owner.getByLabel('Código do jogo').innerText();
+
+  return `${owner.url()}?pass=${code}`;
+}
+
 export async function addGuest(page: Page, name: string): Promise<void> {
   await page.getByRole('textbox', { name: 'Nome do jogador' }).fill(name);
   await page.getByRole('button', { name: 'Adicionar', exact: true }).click();
