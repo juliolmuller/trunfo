@@ -345,6 +345,20 @@ export const ptBR = {
   'players.startHint_other': 'Faltam {count} jogadores para começar.',
   'players.waitingOwner': 'Aguardando o dono do jogo começar.',
 
+  // Trump color
+  'trumpColor.title': 'Cor-trunfo',
+  'trumpColor.current': 'Cor-trunfo: {color}',
+  'trumpColor.set': 'Definir cor-trunfo',
+  'trumpColor.change': 'Mudar cor-trunfo: {color}',
+  'trumpColor.hint': 'Todos que acompanham a partida veem a cor.',
+  'trumpColor.draw': 'Sortear',
+  'trumpColor.drawn': 'Cor sorteada: {color}',
+  'trumpColor.clear': 'Tirar a cor',
+  'trumpColor.red': 'Vermelho',
+  'trumpColor.green': 'Verde',
+  'trumpColor.orange': 'Laranja',
+  'trumpColor.blue': 'Azul',
+
   // Awaiting
   'awaiting.title': 'Próxima partida',
   'awaiting.firstTitle': 'Primeira partida',
@@ -357,6 +371,7 @@ export const ptBR = {
   'deal.decrease': 'Menos uma carta',
   'deal.increase': 'Mais uma carta',
   'deal.leadPlayer': 'Quem abre os palpites',
+  'deal.trumpColor': 'Cor-trunfo (opcional)',
   'deal.submit': 'Abrir palpites',
   'deal.notEnoughPlayers': 'São necessários pelo menos {min} jogadores na mesa.',
 

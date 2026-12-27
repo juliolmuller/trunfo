@@ -10,4 +10,5 @@ export * from './reporting';
 export * from './scoreboard';
 export * from './scoring';
 export * from './settings';
+export * from './trumpColor';
 export * from './types';

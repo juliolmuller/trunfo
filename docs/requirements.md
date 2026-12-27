@@ -66,6 +66,7 @@ The owner can:
 - set the players' order at the table;
 - set the number of cards (`cardsPerHand`) of each hand, starting from the app's suggestion ([rules](./rules.md#cards-per-hand));
 - set the player who opens the bidding (`leadPlayer`) of each hand;
+- set, change or clear the trump color (`trumpColor`) of the hand in progress ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand));
 - start and end hands;
 - set whose turn it is (`playerTurn`);
 - open and close the bidding phase;
@@ -132,6 +133,12 @@ On the development server only, the owner can also set any status by hand ([D40]
 ### Starting a hand
 
 From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its `leadPlayer`. The match then moves to `BIDDING`.
+
+### Trump color
+
+- A hand can have a trump color (`trumpColor`): red, green, orange or blue, the colors of the deck. It is optional, and only information: nothing in the match depends on it ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand)).
+- Only the owner sets it, as they deal the hand or at any time until the hand is closed. They can also change it, clear it, or let the app draw one. The security rules enforce that no one else does.
+- Everyone who sees the hand sees its color at the top, and the history keeps it.
 
 ### Bidding
 

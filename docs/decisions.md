@@ -493,3 +493,16 @@ Ju reviewed what each person sees in each status of the match, and what whoever 
 - The scoreboard shows for everyone from the start of the match, with zeros, and not only from the first hand.
 - On phones, the _Mesa_ tab goes away with the table and comes back with it, and there are no tabs while there is only one section. On wide screens the scoreboard takes the page while there is nothing else to put beside it.
 - This is about what the app shows. The match stays public ([requirements](./requirements.md#access)), so the security rules still let anyone read its hands, results in progress included.
+
+## D45. The owner may set the trump color of a hand
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+When every card is dealt, none is left to turn over and tell the trump color. Ju asked for the owner to be able to set it in the app, and to draw it there. So:
+
+- The color belongs to the hand (_partida_), not to the match (_jogo_), since each deal has its own. It is stored in the hand as `trumpColor`: `red`, `green`, `orange`, `blue` or `null`, the four colors of the cards the app draws.
+- It is optional and only informs the table. Nobody is asked for it, no phase waits for it, and it never changes a bid or a score.
+- The owner picks it while dealing, or from the top of the hand while it is `BIDDING`, `PLAYING` or `SCORING`. They can change or clear it until the hand is closed.
+- _Sortear_ picks one of the four with the same chance. It only selects the color: the others see it once the owner saves, so a draw made by mistake reaches no one.
+- Everyone who sees the hand sees the color, always by name and never by the color alone. The history shows it too.
+- The security rules accept only those values, and only from the owner of a match that isn't closed. A player's own bid or result can't carry it.

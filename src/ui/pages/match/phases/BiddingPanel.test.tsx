@@ -133,7 +133,13 @@ describe('BiddingPanel', () => {
       showSpectator([1, null, null], 'p2');
 
       expect(screen.getByRole('img', { name: 'Palpite de Player 1: 1' })).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent(/^Soma dos palpites: 1 de 3$/);
+      // The other region tells the trump color, which this hand has none.
+      expect(
+        screen
+          .getAllByRole('status')
+          .map((region) => region.textContent)
+          .join(''),
+      ).toBe('Soma dos palpites: 1 de 3');
     });
 
     it('says when everyone has bid', () => {

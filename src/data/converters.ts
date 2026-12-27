@@ -2,6 +2,7 @@ import { type DocumentData, Timestamp } from 'firebase/firestore';
 
 import { isAllowedPhotoURL, profileName } from '~/domain/profile';
 import { defaultSettings, isValidZeroBidPoints } from '~/domain/settings';
+import { isDeckColor } from '~/domain/trumpColor';
 import {
   BidSumRule,
   type Hand,
@@ -24,13 +25,14 @@ import {
  * hop and cleared by its holder with a fresh stamp; D19)
  * matches/{matchId}/hands/{handId}: index, cardsPerHand, leadPlayer,
  * playerTurn, players, entries: { [playerId]: { bid, tricksWon } }, bidSum,
- * createdAt, closedAt. `bidSum` is kept for the security rules only; the app
- * adds up the bids from `entries`. users/{userId}: name, photoURL, updatedAt,
- * the user's public profile. matchCodes/{code}: matchId, the match a code
- * opens. matches/{matchId}/private/code: code, which only the owner and the
- * players at the table read; matches created before it have the code in the
- * match, until their owner opens them. matches/{matchId}/joins/{userId}: code,
- * the one a user joined with, joinedAt, for the security rules only (D41).
+ * trumpColor (missing from hands stored before it existed), createdAt,
+ * closedAt. `bidSum` is kept for the security rules only; the app adds up the
+ * bids from `entries`. users/{userId}: name, photoURL, updatedAt, the user's
+ * public profile. matchCodes/{code}: matchId, the match a code opens.
+ * matches/{matchId}/private/code: code, which only the owner and the players at
+ * the table read; matches created before it have the code in the match, until
+ * their owner opens them. matches/{matchId}/joins/{userId}: code, the one a
+ * user joined with, joinedAt, for the security rules only (D41).
  */
 
 function toDate(value: unknown): Date | null {
@@ -153,6 +155,7 @@ export function handFromDoc(id: string, data: DocumentData): Hand {
     playerTurn: typeof data.playerTurn === 'string' ? data.playerTurn : null,
     players: Array.isArray(data.players) ? data.players.map(String) : Object.keys(entries),
     entries,
+    trumpColor: isDeckColor(data.trumpColor) ? data.trumpColor : null,
     createdAt: toDate(data.createdAt) ?? new Date(),
     closedAt: toDate(data.closedAt),
   };

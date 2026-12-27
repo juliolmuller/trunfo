@@ -788,8 +788,15 @@ service cloud.firestore {
           return uid() in players && players[uid()].kind == 'user' && uid() in parentMatch().activePlayerIds;
         }
 
+        // The trump color the owner may set (D45), or null. Players write only
+        // their own bid or result (isOwnBid, isOwnReport), so never this. Kept
+        // in step with DECK_COLORS in src/domain/types.ts.
+        function validTrumpColor(color) {
+          return color == null || color in ['red', 'green', 'orange', 'blue'];
+        }
+
         function validHandShape(data) {
-          return data.keys().hasOnly(['index', 'cardsPerHand', 'leadPlayer', 'playerTurn', 'players', 'entries', 'bidSum', 'createdAt', 'closedAt'])
+          return data.keys().hasOnly(['index', 'cardsPerHand', 'leadPlayer', 'playerTurn', 'players', 'entries', 'bidSum', 'trumpColor', 'createdAt', 'closedAt'])
             && data.index is int && data.index >= 0
             && data.cardsPerHand is int && data.cardsPerHand >= 1
             && data.cardsPerHand * data.players.size() <= 80
@@ -800,7 +807,8 @@ service cloud.firestore {
             && data.players.size() <= 20
             && data.entries is map
             && data.bidSum is int
-            && data.bidSum >= 0;
+            && data.bidSum >= 0
+            && validTrumpColor(data.get('trumpColor', null));
         }
 
         // The position of `id` among the `n` players of a hand, or -1. Unrolled:

@@ -1,12 +1,10 @@
 import { alpha, createTheme, type Theme } from '@mui/material/styles';
 
 import { type BidOutcome } from '~/domain/playerStats';
+import { DECK_COLORS, type DeckColor } from '~/domain/types';
 
-/**
- * The four colors of the Elfer Raus deck the family plays Trunfo with.
- */
-export const SUITS = ['red', 'green', 'orange', 'blue'] as const;
-export type Suit = (typeof SUITS)[number];
+export const SUITS = DECK_COLORS;
+export type Suit = DeckColor;
 
 /**
  * The colors that tell how a bid turned out, in charts.

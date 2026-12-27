@@ -397,7 +397,12 @@ export function BiddingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
     <Card ref={cardRef}>
       <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack spacing={2}>
-          <HandHeader hand={hand} title={t('bidding.title')} aside={<BidSumCard hand={hand} />} />
+          <HandHeader
+            view={view}
+            hand={hand}
+            title={t('bidding.title')}
+            aside={<BidSumCard hand={hand} />}
+          />
           <LiveAnnouncer message={announcement} />
           {status && (
             <Typography

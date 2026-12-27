@@ -565,6 +565,14 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByRole('list', { name: 'Palpites' })).toBeVisible();
   await expect(visitor.getByText(/^(Vez de|Na vez)/)).toHaveCount(0);
 
+  // The owner sets the trump color, and only they can.
+  await page.getByRole('button', { name: 'Definir cor-trunfo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Azul' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('button', { name: 'Mudar cor-trunfo: Azul' })).toBeVisible();
+  await expect(visitor.getByText('Cor-trunfo: Azul').last()).toBeVisible();
+  await expect(visitor.getByRole('button', { name: /cor-trunfo/i })).toHaveCount(0);
+
   for (const name of ['Ana', 'Vó Lurdes', 'Tio Zé']) {
     await recordFor(page, 'Palpites', name, 'Registrar palpite', 0);
   }

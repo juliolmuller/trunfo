@@ -84,6 +84,7 @@ export function buildHand(
     cardsPerHand: 3,
     leadPlayer: players[0] ?? 'p1',
     playerTurn: null,
+    trumpColor: null,
     players,
     entries,
     createdAt: EPOCH,

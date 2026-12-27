@@ -31,7 +31,7 @@ export function PlayingPanel({ view, hand }: { hand: Hand; view: MatchView }): R
     <Card>
       <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack spacing={2.5}>
-          <HandHeader hand={hand} title={t('playing.title')} />
+          <HandHeader view={view} hand={hand} title={t('playing.title')} />
           <Typography sx={{ color: 'text.secondary' }}>{t('playing.body')}</Typography>
           <Box
             role="list"
