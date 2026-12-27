@@ -73,6 +73,25 @@ export function canReportOwnTricks(
 }
 
 /**
+ * Whether any hand was closed, so the match has results to show.
+ */
+export function hasResults(match: Pick<Match, 'handsPlayed'>): boolean {
+  return match.handsPlayed > 0;
+}
+
+/**
+ * Whether the user may reopen the match: the owner, once it was closed without
+ * any result, most likely by mistake
+ * (docs/decisions.md#d39-a-match-closed-without-results-can-be-reopened).
+ */
+export function canReopen(
+  match: Pick<Match, 'handsPlayed' | 'owner' | 'status'>,
+  userId: null | string | undefined,
+): boolean {
+  return isOwner(match, userId) && isClosed(match) && !hasResults(match);
+}
+
+/**
  * Whether the user may change records, players and status: the owner, while the
  * match is not closed.
  */

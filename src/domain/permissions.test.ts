@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 
-import { canJoin, canManage, canPlaceOwnBid, canReportOwnTricks, isOwner } from './permissions';
+import {
+  canJoin,
+  canManage,
+  canPlaceOwnBid,
+  canReopen,
+  canReportOwnTricks,
+  isOwner,
+} from './permissions';
 
 const players = [
   buildPlayer({ seat: 1, id: 'u1', kind: 'user' }),
@@ -125,5 +132,25 @@ describe('canReportOwnTricks', () => {
     });
 
     expect(canReportOwnTricks(left, buildHand({ players: ['u1', 'g2'] }), 'u1')).toBe(false);
+  });
+});
+
+describe('canReopen', () => {
+  const closed = { status: 'closed', handsPlayed: 0 } as const;
+
+  it('lets the owner reopen a match closed before any hand was', () => {
+    expect(canReopen(buildMatch(closed), 'owner-uid')).toBe(true);
+  });
+
+  it('lets nobody else', () => {
+    expect(canReopen(buildMatch(closed), 'u1')).toBe(false);
+  });
+
+  it('refuses once a hand was closed', () => {
+    expect(canReopen(buildMatch({ ...closed, handsPlayed: 1 }), 'owner-uid')).toBe(false);
+  });
+
+  it('refuses while the match is not closed', () => {
+    expect(canReopen(buildMatch({ ...closed, status: 'awaiting' }), 'owner-uid')).toBe(false);
   });
 });

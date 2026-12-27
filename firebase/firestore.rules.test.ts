@@ -1583,6 +1583,53 @@ describe('matches', () => {
       await assertFails(updateDoc(doc(db(OWNER), 'matches/m1/hands/h0'), { 'entries.g2.bid': 1 }));
     });
 
+    describe('reopening it', () => {
+      const reopening = { status: 'players joining', currentHandId: null };
+      const reopen = (user: string, changes: Record<string, unknown> = {}) => {
+        const userDb = db(user);
+        const batch = writeBatch(userDb);
+
+        batch.delete(doc(userDb, 'matches/m1/hands/h0'));
+        batch.update(doc(userDb, 'matches/m1'), { ...reopening, ...changes });
+
+        return batch.commit();
+      };
+
+      it('lets the owner do it before any hand is closed, discarding the open one', async () => {
+        await assertSucceeds(reopen(OWNER));
+      });
+
+      it('lets the owner do it when no hand was dealt', async () => {
+        await updateMatch({ currentHandId: null });
+        await assertSucceeds(
+          updateDoc(doc(db(OWNER), 'matches/m1'), { status: 'players joining' }),
+        );
+      });
+
+      it('does not let anyone else do it', async () => {
+        await assertFails(reopen(ALICE));
+      });
+
+      it('does not let the owner do it once a hand was closed', async () => {
+        await updateMatch({ currentHandId: null, handsPlayed: 1 });
+        await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { status: 'players joining' }));
+      });
+
+      it('does not let the owner keep the open hand', async () => {
+        await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), { status: 'players joining' }));
+        await assertFails(updateDoc(doc(db(OWNER), 'matches/m1'), reopening));
+      });
+
+      it('does not let the owner go to another status or change anything else', async () => {
+        await assertFails(reopen(OWNER, { status: 'awaiting' }));
+        await assertFails(reopen(OWNER, { name: 'Outro' }));
+      });
+
+      it('does not let the owner discard the hand and leave the match closed', async () => {
+        await assertFails(reopen(OWNER, { status: 'closed' }));
+      });
+    });
+
     it('still lets the owner offer the match to someone', async () => {
       await assertSucceeds(
         updateDoc(doc(db(OWNER), 'matches/m1'), {

@@ -30,6 +30,7 @@ import {
   nextPlayerTurn,
 } from '~/domain/bidding';
 import { generateMatchCode } from '~/domain/matchCode';
+import { canReopen } from '~/domain/permissions';
 import {
   activePlayers,
   canBringBackPlayers,
@@ -997,6 +998,31 @@ export async function setStatus(
     }
 
     transaction.update(matchRef(matchId), changes);
+  });
+}
+
+/**
+ * Takes a match closed without any result back to receiving players. A hand
+ * that was in progress is discarded. Throws `StaleHandError` when the match is
+ * no longer one its owner can reopen.
+ */
+export async function reopenMatch(matchId: string): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    const match = await currentMatchIn(transaction, matchId);
+
+    // The security rules check that the user is the owner.
+    if (!canReopen(match, match.owner)) {
+      throw new StaleHandError('The match can no longer be reopened.');
+    }
+
+    if (match.currentHandId) {
+      transaction.delete(handRef(matchId, match.currentHandId));
+    }
+
+    transaction.update(matchRef(matchId), {
+      status: MatchStatus.PLAYERS_JOINING,
+      currentHandId: null,
+    });
   });
 }
 

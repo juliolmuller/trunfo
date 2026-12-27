@@ -655,6 +655,16 @@ service cloud.firestore {
         && validOffer(request.resource.data)
         && isNewOfferStamped();
 
+      // The owner reopens a match closed before any hand was, to receive players
+      // again (D39). A hand that was open is discarded in the same write.
+      allow update: if isOwner()
+        && resource.data.status == 'closed'
+        && resource.data.handsPlayed == 0
+        && changedKeys().hasOnly(['status', 'currentHandId'])
+        && request.resource.data.status == 'players joining'
+        && request.resource.data.currentHandId == null
+        && keepsCurrentHandPointer();
+
       // The owner gives a code to a match that has none, created before codes
       // existed. Once given, it never changes.
       allow update: if isOwner()
@@ -894,8 +904,11 @@ service cloud.firestore {
         allow update: if isOwnBid() || isOwnReport();
 
         // An open hand dealt by mistake is discarded; when it is the current one,
-        // the match stops pointing at it in the same write.
-        allow delete: if isMatchOwner() && matchOpen() && resource.data.closedAt == null
+        // the match stops pointing at it in the same write. In a closed match,
+        // only the write that reopens it discards one (D39).
+        allow delete: if isMatchOwner()
+          && (matchOpen() || matchAfter().status != 'closed')
+          && resource.data.closedAt == null
           && (!isCurrentHand() || currentHandAfter() == null);
       }
     }
