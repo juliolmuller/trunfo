@@ -34,6 +34,17 @@ export function isInProgress(
   );
 }
 
+/**
+ * Whether the user may see the code people join the match with, also in its QR
+ * code: the owner and the players at the table.
+ */
+export function canSeeMatchCode(
+  match: Pick<Match, 'owner' | 'players'>,
+  userId: null | string | undefined,
+): boolean {
+  return isOwner(match, userId) || !!playerOfUser(match, userId)?.active;
+}
+
 export function canJoin(
   match: Pick<Match, 'currentHandId' | 'players' | 'status'>,
   userId: null | string | undefined,

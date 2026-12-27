@@ -8,6 +8,7 @@ import { MatchStatus } from '~/domain/types';
 import { buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
+import { matchPass } from '../match/matchPass';
 import { HomePage } from './HomePage';
 
 const lists = vi.hoisted(() => ({
@@ -241,6 +242,15 @@ describe('HomePage', () => {
 
       expect(await screen.findByText('A mesa')).toBeInTheDocument();
       expect(findMatchByCode).toHaveBeenCalledWith('K7M2QX');
+    });
+
+    it('keeps the code, so joining the match does not ask for it again', async () => {
+      findMatchByCode.mockResolvedValue({ status: 'found', matchId: 'm1' });
+
+      await enter('K7M2QX');
+      await screen.findByText('A mesa');
+
+      expect(matchPass('m1')).toBe('K7M2QX');
     });
 
     it('does not open the match for someone who left the page meanwhile', async () => {

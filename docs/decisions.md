@@ -412,3 +412,18 @@ Only the owner can run the match, so if their device turns off, the table is stu
 - Once dismissed, it comes back only if the battery recovers and gets low again, or if the owner opens the match anew.
 - The battery level stays on the device: it is never sent to the match, so the other players see nothing.
 - Safari and Firefox don't tell a page the battery level. There is no way around it in a web app, so an owner on an iPhone gets no warning.
+
+## D41. Joining a match takes its code
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+Anyone with the link of a match could join it, and its code showed to every visitor. Ju asked for the code to be what lets people in, and for only the people of the match to have it. This changes parts of [D26](#d26-a-match-has-a-code-to-join-it). So:
+
+- The QR code carries the code of the match, in `?pass=`. The app keeps it in memory and takes it out of the address before the page shows, so an address copied from the browser lets no one in. The link from the share button has no code either: it is for following the match.
+- Whoever scanned the QR code, or typed the code on the home page, joins without typing it. Anyone else is asked for it when they press the Join button. The code lasts while the app is open, so after reloading the page it is asked for.
+- Only the owner and the user players at the table see the code and the QR code, so any of them can bring in the next person. A player who leaves the table no longer does.
+- The match is public, so the code moved out of it, to `matches/{matchId}/private/code`, which the security rules let only those people read.
+- The security rules check the code too. A user joining writes the code they have in `matches/{matchId}/joins/{userId}`, which no one can read, in the same write, and the rules compare the two.
+- A removed user who comes back with the record they kept needs no code, and neither do guests, whom the owner adds.
+- The code of a match created before this was public, so anyone may have read it. When its owner opens the match while it is accepting players, it gets a new private code, and the old one stops working, even for people it was shared with. Until then, no one can join it.
+- A version of the app from before this can't join matches: it has to be updated.
