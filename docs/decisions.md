@@ -525,7 +525,7 @@ The owner could run a match from two devices or tabs at once, and a player could
 
 - It applies to who takes part in the match: the owner, playing or not, and the players at the table. Who only follows it can have it open in any number of places. It covers the match and the pages of its players.
 - Whoever opens a match that is already in use elsewhere is asked whether to use it there or go back to the home page. Using it there deactivates the other place, which shows the same question. The question takes the place of the page, so nothing in it can be used.
-- A place that lost the match never takes it back by itself, not even when the other one closes or after being offline: the user chooses.
+- A place that lost the match never takes it back by itself, not even when the other one closes or after being offline: the user chooses. That lasts while the match is open there, reloads included. Who goes back to the home page gives the match up in that place, and opening it again later is a new choice, as in a new tab: it asks only if the match is in use elsewhere at that moment.
 - It is one place for each match. The same user can have different matches open at once.
 - It ends when the match is closed, since then there is only the result to look at. If the match is reopened, it applies again.
 - It also starts when who was following a match in two tabs joins it or becomes its owner: one of the tabs keeps the match and the other asks.

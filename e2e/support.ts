@@ -35,6 +35,11 @@ export async function countInstances(matchUrl: string): Promise<number> {
   const response = await fetch(`${DATABASE}/instances/${matchId}.json?ns=${PROJECT}-default-rtdb`, {
     headers: { Authorization: 'Bearer owner' },
   });
+
+  if (!response.ok) {
+    throw new Error(`Could not read the instances: ${response.status}`);
+  }
+
   const places = (await response.json()) as null | Record<
     string,
     { connections?: Record<string, true> }
