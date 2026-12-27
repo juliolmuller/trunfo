@@ -237,6 +237,9 @@ export const ptBR = {
   'owner.transfer.canceled': 'Oferta cancelada.',
   'owner.transfer.gone':
     'Esta oferta já foi respondida ou trocada por outra. Confira a oferta atual e tente de novo.',
+  'owner.lowBattery':
+    'Bateria abaixo de 25%. Se este aparelho desligar, o jogo fica sem ninguém no controle.',
+  'owner.lowBattery.dismiss': 'Entendi',
   'owner.close': 'Encerrar o jogo',
   'owner.statusStale':
     'O jogo mudou enquanto isso. Feche esta janela, abra de novo para conferir e tente outra vez.',

@@ -15,6 +15,7 @@ import { MatchPage } from './MatchPage';
 const USER = { id: 'u2', name: 'Bruno Lima' };
 
 const state = vi.hoisted(() => ({
+  lowBattery: undefined as boolean | undefined,
   user: undefined as { id: string; name: string } | undefined,
   match: {
     match: undefined,
@@ -27,7 +28,9 @@ const state = vi.hoisted(() => ({
 vi.mock('~/data/hooks', () => ({
   useEnsureMatchCode: () => undefined,
   useAuth: () => ({ user: state.user }),
+  useLowBattery: () => state.lowBattery,
   useMatch: () => state.match,
+  useMyMatches: () => ({ matches: [], error: null }),
 }));
 
 vi.mock('~/data/matches', () => ({
@@ -493,5 +496,89 @@ describe('MatchPage', () => {
 
       expect(window.scrollTo).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('MatchPage on a low battery', () => {
+  const OWNER = { id: 'owner-uid', name: 'Ana Souza' };
+  const warning = (): HTMLElement | null => screen.queryByText(/^Bateria abaixo de 25%/);
+
+  const setMatch = (status: MatchStatus): void => {
+    state.match = { match: buildMatch({ status }), hands: [], stale: false, error: null };
+  };
+
+  beforeEach(() => {
+    state.user = OWNER;
+    state.lowBattery = true;
+    setMatch(MatchStatus.AWAITING);
+  });
+
+  afterEach(() => {
+    state.lowBattery = undefined;
+  });
+
+  it('warns the owner of a match in progress', () => {
+    renderMatch();
+
+    expect(warning()).toBeInTheDocument();
+  });
+
+  it('warns nobody else', () => {
+    state.user = USER;
+    renderMatch();
+
+    expect(warning()).not.toBeInTheDocument();
+  });
+
+  it.each([MatchStatus.PLAYERS_JOINING, MatchStatus.CLOSED])(
+    'says nothing while the match is %s',
+    (status) => {
+      setMatch(status);
+      renderMatch();
+
+      expect(warning()).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([false, undefined])('says nothing when a low battery is %s', (low) => {
+    state.lowBattery = low;
+    renderMatch();
+
+    expect(warning()).not.toBeInTheDocument();
+  });
+
+  it('opens the transfer of the match', async () => {
+    renderMatch();
+    await userEvent.click(screen.getByRole('button', { name: 'Passar a posse' }));
+
+    expect(screen.getByRole('heading', { name: 'Passar a posse do jogo' })).toBeInTheDocument();
+  });
+
+  it('stays dismissed when the owner comes back to the page', async () => {
+    const { unmount } = renderMatch('low-battery-visit');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Entendi' }));
+    expect(warning()).not.toBeInTheDocument();
+
+    unmount();
+    renderMatch('low-battery-visit');
+
+    expect(warning()).not.toBeInTheDocument();
+  });
+
+  it('warns again when the battery gets low after recovering', async () => {
+    const key = 'low-battery-again';
+    const first = renderMatch(key);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Entendi' }));
+    first.unmount();
+
+    state.lowBattery = false;
+    renderMatch(key).unmount();
+
+    state.lowBattery = true;
+    renderMatch(key);
+
+    expect(warning()).toBeInTheDocument();
   });
 });

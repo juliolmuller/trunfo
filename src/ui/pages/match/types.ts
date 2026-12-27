@@ -24,3 +24,15 @@ export interface MatchView {
   rows: ScoreboardRow[];
   user: null | User;
 }
+
+/**
+ * What each of the owner's dialogs on the match page needs.
+ */
+export interface OwnerDialogProps {
+  /**
+   * Closes this opening of the dialog, once a save started now succeeds.
+   */
+  closer: () => () => void;
+  onClose: () => void;
+  view: MatchView;
+}
