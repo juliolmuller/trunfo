@@ -494,6 +494,15 @@ Ju reviewed what each person sees in each status of the match, and what whoever 
 - On phones, the _Mesa_ tab goes away with the table and comes back with it, and there are no tabs while there is only one section. On wide screens the scoreboard takes the page while there is nothing else to put beside it.
 - This is about what the app shows. The match stays public ([requirements](./requirements.md#access)), so the security rules still let anyone read its hands, results in progress included.
 
+## D44. Tied players are stacked on the podium
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** in how they are shown, "tied players stand together on it" in [D36](#d36-tied-players-share-a-step-of-the-podium)
+
+With an avatar and a name for each tied player, a shared step broke into uneven lines and looked messy. Ju asked for stacked avatars with the names joined. So:
+
+- The avatars of tied players overlap in one line, and their names are one sentence below: _João, Maria e José_.
+- When there are more avatars than fit on a phone, the last one counts the others, as in _+2_. The names are always all there.
+
 ## D45. The owner may set the trump color of a hand
 
 **Date:** 2026-12-27 · **Status:** accepted
