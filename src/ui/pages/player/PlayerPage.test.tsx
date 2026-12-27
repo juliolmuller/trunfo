@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({ match: {} as MatchState }));
 
 vi.mock('~/data/hooks', () => ({
   useAuth: () => ({ user: null }),
+  useConnected: () => null,
   useMatch: () => state.match,
 }));
 

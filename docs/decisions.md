@@ -440,3 +440,19 @@ Anyone with the link of a match could join it, and its code showed to every visi
 - A removed user who comes back with the record they kept needs no code, and neither do guests, whom the owner adds.
 - The code of a match created before this was public, so anyone may have read it. When its owner opens the match while it is accepting players, it gets a new private code, and the old one stops working, even for people it was shared with. Until then, no one can join it.
 - A version of the app from before this can't join matches: it has to be updated.
+
+## D42. Everyone sees how many people follow a match
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+Ju asked for the match header to show how many players and how many spectators are connected, to everyone and not only to the owner. So:
+
+- The counts sit above the match's name: _Conectados: 3 jogadores · 2 observadores_. Being connected means having the match, or the page of one of its players, open.
+- A player counts once, however many devices they use. Everyone who isn't at the table is a spectator, an owner who doesn't play included. Nothing is known about who spectators are, so someone watching on two devices counts as two.
+- Only numbers are shown, not who is connected.
+- It uses the Realtime Database, next to Firestore, which still holds everything else ([D9](#d9-store-matches-in-cloud-firestore)). Firestore can't tell when a connection drops, and refreshing a timestamp in it would cost writes all the time and take minutes to notice who left. The Realtime Database server removes the entry of a connection by itself.
+- `presence/{matchId}/{connectionId}` holds one entry for each connection: `true` for a spectator, or the player's user id. Each connection gets a new entry, since the server may notice that an old one dropped only after the new one is up.
+- The security rules (`firebase/database.rules.json`) let anyone, signed in or not, add an entry, as spectators need no account, but nobody can pass for another player. Anyone may also remove an entry, because the server does so for connections whose user has just signed out. Someone could therefore distort the counts on purpose. That is accepted: they are informative, and nothing in the match depends on them.
+- The same rules close everything else in that database. It held the last matches of the first app, which Ju chose to delete.
+- The counts are left out while they aren't known: offline, or without the database's URL or rules. Because of that, a failure to publish these rules is a warning in the Vercel build, and doesn't stop the release as it does for the ones of Firestore ([D20](#d20-vercel-publishes-the-security-rules)).
+- The free plan takes 100 connections at a time, plenty for a family.

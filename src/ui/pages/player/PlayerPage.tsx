@@ -8,7 +8,7 @@ import Typography from '@mui/material/Typography';
 import { type MouseEvent, type ReactNode, useMemo } from 'react';
 import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router';
 
-import { useAuth, useMatch } from '~/data/hooks';
+import { useAuth, useConnected, useMatch } from '~/data/hooks';
 import { playerStats } from '~/domain/playerStats';
 import { closedHands, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { type Hand, type Match, type MatchPlayer } from '~/domain/types';
@@ -174,6 +174,9 @@ export function PlayerPage(): ReactNode {
   const { matchId = '', playerId } = useParams();
   const { user } = useAuth();
   const { match, hands, stale, error } = useMatch(matchId);
+
+  // Whoever looks at a player is still following the match.
+  useConnected(match, user === undefined ? undefined : (user?.id ?? null));
 
   if (error && (!match || !hands)) {
     return <Alert severity="error">{t('match.loadError')}</Alert>;

@@ -9,21 +9,31 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useRef } from 'react';
 
+import { type Connected } from '~/domain/presence';
+
 import { useFeedback } from '../../components/Feedback';
 import { StatusChip } from '../../components/StatusChip';
 import { t } from '../../i18n/t';
 import { useKeyHint } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { AppBarActions } from '../../layout/AppBarActions';
+import { ConnectedCount } from './ConnectedCount';
 import { matchUrl } from './matchUrl';
 import { OwnerMenu } from './OwnerMenu';
 import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
 export function MatchHeader({
+  connected,
   onManagePlayers,
   tableShown,
   view,
-}: ShortcutsButtonProps & { onManagePlayers: () => void }): ReactNode {
+}: ShortcutsButtonProps & {
+  /**
+   * `null` while it isn't known who is connected.
+   */
+  connected: Connected | null;
+  onManagePlayers: () => void;
+}): ReactNode {
   const { match } = view;
   const { notify } = useFeedback();
   const shareButtonRef = useRef<HTMLButtonElement>(null);
@@ -75,6 +85,7 @@ export function MatchHeader({
       <Stack
         direction="row"
         spacing={1}
+        useFlexGap
         sx={{ gridArea: 'status', alignItems: 'center', flexWrap: 'wrap', rowGap: 0.5 }}
       >
         <StatusChip status={match.status} />
@@ -83,6 +94,7 @@ export function MatchHeader({
             {t('match.youAreOwner')}
           </Typography>
         )}
+        {connected && <ConnectedCount connected={connected} />}
       </Stack>
       <Typography variant="h2" component="h1" sx={{ gridArea: 'title', overflowWrap: 'anywhere' }}>
         {match.name}

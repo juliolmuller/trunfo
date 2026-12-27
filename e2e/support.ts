@@ -7,6 +7,7 @@ import { type Browser, expect, type Page } from '@playwright/test';
 const PROJECT = 'demo-trunfo-e2e';
 const FIRESTORE = 'http://127.0.0.1:8180';
 const AUTH = 'http://127.0.0.1:9099';
+const DATABASE = 'http://127.0.0.1:9000';
 
 /**
  * Clears the end-to-end project in the emulators, so every test starts from an
@@ -18,6 +19,10 @@ export async function resetEmulators(): Promise<void> {
       method: 'DELETE',
     }),
     fetch(`${AUTH}/emulator/v1/projects/${PROJECT}/accounts`, { method: 'DELETE' }),
+    fetch(`${DATABASE}/.json?ns=${PROJECT}-default-rtdb`, {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer owner' },
+    }),
   ]);
 }
 

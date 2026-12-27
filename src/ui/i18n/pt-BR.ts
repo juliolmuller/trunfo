@@ -209,6 +209,13 @@ export const ptBR = {
   'match.code.copyError':
     'O navegador não deixou copiar. Selecione o código na tela para copiá-lo.',
   'match.ownerBadge': 'Dono do jogo',
+  'match.connected': 'Conectados: {players} · {spectators}',
+  'match.connected.players_one': '{count} jogador',
+  'match.connected.players_other': '{count} jogadores',
+  'match.connected.noPlayers': 'nenhum jogador',
+  'match.connected.spectators_one': '{count} observador',
+  'match.connected.spectators_other': '{count} observadores',
+  'match.connected.noSpectators': 'nenhum observador',
   'match.youAreOwner': 'Você é o dono deste jogo',
   'match.handLabel': 'Partida {number}',
   'match.cardsPerHand_one': '{count} carta',

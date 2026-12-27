@@ -15,7 +15,7 @@ describe('deployRules', () => {
     it('publishes only the Firestore rules, to the project the app uses', () => {
       const runFirebase = vi.fn<RunFirebase>(() => 0);
 
-      expect(deployRules(releaseEnv, runFirebase)).toBe(true);
+      expect(deployRules(releaseEnv, runFirebase)).toEqual({ database: null, firestore: true });
       expect(runFirebase).toHaveBeenCalledTimes(1);
       expect(runFirebase.mock.calls[0]?.[0]).toEqual([
         'deploy',
@@ -43,13 +43,34 @@ describe('deployRules', () => {
     });
   });
 
+  describe('when the app has a Realtime Database', () => {
+    const env = { ...releaseEnv, VITE_FIREBASE_DATABASE_URL: 'https://demo.firebaseio.com' };
+
+    it('publishes its rules too', () => {
+      const runFirebase = vi.fn<RunFirebase>(() => 0);
+
+      expect(deployRules(env, runFirebase)).toEqual({ database: true, firestore: true });
+      expect(runFirebase.mock.calls.map(([args]) => args[2])).toEqual([
+        'firestore:rules',
+        'database',
+      ]);
+    });
+
+    it('releases the app even if they could not be published', () => {
+      const runFirebase: RunFirebase = (args) => (args.includes('database') ? 1 : 0);
+
+      expect(deployRules(env, runFirebase)).toEqual({ database: false, firestore: true });
+    });
+  });
+
   describe('when the build is for another branch', () => {
     it.each(['feat/new-rules', 'feat/main', undefined])('does not publish from %s', (branch) => {
       const runFirebase = vi.fn<RunFirebase>(() => 0);
 
-      expect(deployRules({ ...releaseEnv, VERCEL_GIT_COMMIT_REF: branch }, runFirebase)).toBe(
-        false,
-      );
+      expect(deployRules({ ...releaseEnv, VERCEL_GIT_COMMIT_REF: branch }, runFirebase)).toEqual({
+        database: null,
+        firestore: false,
+      });
       expect(runFirebase).not.toHaveBeenCalled();
     });
   });

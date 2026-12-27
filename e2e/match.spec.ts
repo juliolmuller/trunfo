@@ -558,6 +558,43 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByText('Aguardando o dono do jogo dar as cartas.')).toBeVisible();
 });
 
+test('everyone sees how many players and spectators are connected to the match', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Casa cheia');
+  const scanned = await qrCodeUrl(page);
+
+  await expect(page.getByText('Conectados: 1 jogador · nenhum observador')).toBeVisible();
+
+  const bruno = await newPerson(browser, baseURL);
+
+  await signIn(bruno, 'Bruno');
+  await bruno.goto(scanned);
+  await expect(page.getByText('Conectados: 1 jogador · 1 observador')).toBeVisible();
+
+  // Joining turns a spectator into a player.
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(page.getByText('Conectados: 2 jogadores · nenhum observador')).toBeVisible();
+
+  const visitor = await newPerson(browser, baseURL);
+
+  await visitor.goto(url);
+
+  for (const person of [page, bruno, visitor]) {
+    await expect(person.getByText('Conectados: 2 jogadores · 1 observador')).toBeVisible();
+  }
+
+  // Going to another page and closing the app both count as leaving.
+  await bruno.getByRole('link', { name: 'Início', exact: true }).click();
+  await expect(page.getByText('Conectados: 1 jogador · 1 observador')).toBeVisible();
+  await visitor.context().close();
+  await expect(page.getByText('Conectados: 1 jogador · nenhum observador')).toBeVisible();
+});
+
 test('a signed-in user finds a match in progress and follows it, until it is closed', async ({
   page,
   browser,

@@ -4,6 +4,7 @@ export * from './ownership';
 export * from './permissions';
 export * from './players';
 export * from './playerStats';
+export * from './presence';
 export * from './profile';
 export * from './reporting';
 export * from './scoreboard';

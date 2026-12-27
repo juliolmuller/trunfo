@@ -30,6 +30,8 @@ The security rules enforce this: anyone can read a match by its id, but a list o
 
 The user's own list leaves out closed matches by default. A switch beside its title shows them, and the choice is kept on the device. A closed match offered to the user always shows, since it awaits an answer.
 
+Everyone with a match open sees, above its name, how many players and how many spectators are connected to it, live ([D42](./decisions.md#d42-everyone-sees-how-many-people-follow-a-match)). A player counts once, on however many devices; everyone else counts as a spectator, an owner who doesn't play included. The counts are left out while the device is offline.
+
 ## Match owner
 
 - The user who creates a match becomes its **owner** (`owner`).

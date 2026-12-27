@@ -1,0 +1,15 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "presence": {
+      "$matchId": {
+        ".read": "$matchId.length <= 40",
+        "$connectionId": {
+          ".write": "$matchId.length <= 40 && $connectionId.length === 20 && (!data.exists() || !newData.exists())",
+          ".validate": "newData.val() === true || (auth !== null && newData.val() === auth.uid)"
+        }
+      }
+    }
+  }
+}
