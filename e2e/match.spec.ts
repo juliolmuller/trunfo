@@ -734,6 +734,43 @@ test('the owner offers a match to someone from another match, who takes it', asy
   await expect(page.locator('.MuiCard-root').filter({ hasText: 'Domingo' })).toBeHidden();
 });
 
+test('the owner of a match in progress hands it over when their battery is low', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  // The test's browser has no battery: this stands in for one.
+  await page.addInitScript(() => {
+    const battery = Object.assign(new EventTarget(), { charging: false, level: 0.24 });
+
+    Object.assign(navigator, { getBattery: () => Promise.resolve(battery) });
+  });
+
+  const warning = page.getByRole('alert').filter({ hasText: 'Bateria abaixo de 25%' });
+
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Virada');
+  const bruno = await newPerson(browser, baseURL);
+
+  await signIn(bruno, 'Bruno');
+  await bruno.goto(url);
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
+  await expect(warning).toBeHidden();
+
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await warning.getByRole('button', { name: 'Passar a posse' }).click();
+  await expect(page.getByRole('combobox', { name: 'Novo dono' })).toHaveText('Bruno');
+  await page.getByRole('button', { name: 'Oferecer a posse' }).click();
+  await expect(page.getByText('Oferta enviada para Bruno.')).toBeVisible();
+
+  // Once Bruno runs the match, Ana's battery no longer matters.
+  await bruno.getByRole('button', { name: 'Aceitar' }).click();
+  await expect(bruno.getByText('Você é o dono deste jogo', { exact: true })).toBeVisible();
+  await expect(warning).toBeHidden();
+});
+
 test('the owner sets the starting score the table agreed on for a late joiner', async ({
   page,
 }) => {
