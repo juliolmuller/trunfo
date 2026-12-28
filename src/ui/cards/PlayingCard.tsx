@@ -56,6 +56,8 @@ export function PlayingCard({
           aspectRatio: `${CARD_RATIO}`,
           perspective: '800px',
           flexShrink: 0,
+          // The numerals are artwork: a tap or a drag must not select them as text.
+          userSelect: 'none',
           filter: 'drop-shadow(0 2px 3px rgb(20 30 25 / 0.25))',
         },
         ...(Array.isArray(sx) ? sx : [sx]),
