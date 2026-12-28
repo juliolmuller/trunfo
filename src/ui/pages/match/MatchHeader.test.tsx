@@ -27,17 +27,21 @@ function renderHeader(
   user: null | User,
   screenSize: 'phone' | 'wide' = 'phone',
   connected: Connected | null = null,
+  { playerActive = true }: { playerActive?: boolean } = {},
 ): void {
+  // A wide screen comes with a mouse, so the keyboard hints show there.
   window.matchMedia = (query: string) =>
     Object.defineProperty(realMatchMedia(query), 'matches', {
-      value: screenSize === 'phone' && query.includes('max-width'),
+      value: query.includes(screenSize === 'phone' ? 'max-width' : 'pointer: fine'),
     });
 
   const base = buildMatch({ owner: OWNER.id });
   const match = {
     ...base,
     players: base.players.map((player, index) =>
-      index === 0 ? { ...player, kind: 'user' as const, userId: PLAYER.id } : player,
+      index === 0
+        ? { ...player, active: playerActive, kind: 'user' as const, userId: PLAYER.id }
+        : player,
     ),
   };
   const owner = isOwner(match, user?.id);
@@ -76,8 +80,11 @@ function renderHeader(
 const shareIn = (landmark: 'banner' | 'main'): HTMLElement | null =>
   within(screen.getByRole(landmark)).queryByRole('button', { name: 'Compartilhar' });
 
+const shortcuts = (): HTMLElement | null => screen.queryByRole('button', { name: 'Atalhos' });
+
 afterEach(() => {
   window.matchMedia = realMatchMedia;
+  localStorage.clear();
 });
 
 describe('MatchHeader', () => {
@@ -86,7 +93,6 @@ describe('MatchHeader', () => {
       ['the owner', OWNER],
       ['a player', PLAYER],
       ['a signed-in spectator', OUTSIDER],
-      ['a signed-out spectator', null],
     ])('shares from the top bar only, for %s', (_, user) => {
       renderHeader(user);
 
@@ -97,7 +103,7 @@ describe('MatchHeader', () => {
     it('copies the link from the top bar', async () => {
       const person = userEvent.setup();
 
-      renderHeader(null);
+      renderHeader(PLAYER);
       await person.click(shareIn('banner')!);
 
       expect(await screen.findByText('Link copiado!')).toBeInTheDocument();
@@ -109,7 +115,7 @@ describe('MatchHeader', () => {
     it('still shares with the L key', async () => {
       const person = userEvent.setup();
 
-      renderHeader(null);
+      renderHeader(PLAYER);
       await person.keyboard('l');
 
       expect(await screen.findByText('Link copiado!')).toBeInTheDocument();
@@ -122,12 +128,76 @@ describe('MatchHeader', () => {
   describe('on a wide screen', () => {
     it.each([
       ['the owner', OWNER],
-      ['a spectator', null],
+      ['a player', PLAYER],
+      ['a signed-in spectator', OUTSIDER],
     ])('shares beside the title, for %s', (_, user) => {
       renderHeader(user, 'wide');
 
       expect(shareIn('main')).toBeInTheDocument();
       expect(shareIn('banner')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('without an account', () => {
+    it.each(['phone', 'wide'] as const)('has nothing to share with, on a %s screen', (size) => {
+      renderHeader(null, size);
+
+      expect(screen.queryByRole('button', { name: 'Compartilhar' })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('the shortcuts', () => {
+    it.each([
+      ['the owner, even without playing', OWNER],
+      ['a player', PLAYER],
+    ])('show to %s', (_, user) => {
+      renderHeader(user, 'wide');
+
+      expect(shortcuts()).toBeInTheDocument();
+      expect(shareIn('main')).toHaveAttribute('aria-keyshortcuts', 'L');
+    });
+
+    it.each([
+      ['a signed-in spectator', OUTSIDER],
+      ['a signed-out spectator', null],
+    ])('stay hidden from %s', (_, user) => {
+      renderHeader(user, 'wide');
+
+      expect(shortcuts()).not.toBeInTheDocument();
+    });
+
+    it('stay hidden from a player who left the table', () => {
+      renderHeader(PLAYER, 'wide', null, { playerActive: false });
+
+      expect(shortcuts()).not.toBeInTheDocument();
+    });
+
+    it('stay hidden from a spectator whose device has them off', () => {
+      localStorage.setItem('trunfo.keyboard.shortcuts', 'false');
+      renderHeader(OUTSIDER, 'wide');
+
+      expect(shortcuts()).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ['a signed-in spectator', OUTSIDER],
+      ['a signed-out spectator', null],
+    ])('do nothing for %s', async (_, user) => {
+      const person = userEvent.setup();
+
+      await navigator.clipboard.writeText('untouched');
+      renderHeader(user, 'wide');
+      await person.keyboard('l?');
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByText('Link copiado!')).not.toBeInTheDocument();
+      expect(await navigator.clipboard.readText()).toBe('untouched');
+    });
+
+    it('leave no key on the share button of a spectator', () => {
+      renderHeader(OUTSIDER, 'wide');
+
+      expect(shareIn('main')).not.toHaveAttribute('aria-keyshortcuts');
     });
   });
 

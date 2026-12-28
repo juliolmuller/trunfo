@@ -557,3 +557,13 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see, and stops the loads still waiting for it.
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
+
+## D52. Spectators see fewer buttons
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+Whoever only watched a match had two buttons above it that they had little use for: the list of shortcuts and sharing. Ju asked to hide sharing from who isn't signed in, and the shortcuts from who isn't playing. So:
+
+- Sharing the link of a match takes an account. It is not a permission: the match stays public, and its address can still be copied from the browser.
+- The button that lists the shortcuts is for the owner and the players at the table. The owner has it even without playing, since they run the match from the keyboard ([D24](#d24-the-owner-runs-a-hand-from-the-keyboard)). A player who left the table is a spectator.
+- Without that button, a spectator couldn't turn the shortcuts off, which [D24](#d24-the-owner-runs-a-hand-from-the-keyboard) promises to everyone who has them. So `?` and `L` do nothing for them, and a signed-in spectator shares with the button only.
