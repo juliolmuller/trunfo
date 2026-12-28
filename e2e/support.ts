@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page } from '@playwright/test';
 
 /**
  * The end-to-end build's own emulator project (`.env.emulator`), apart from
@@ -61,13 +61,19 @@ declare global {
 export async function signIn(page: Page, name: string): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => 'trunfoTest' in window);
+
+  // An address takes no accents, unlike a name.
+  const account = name.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase();
+
   await page.evaluate(
     async ([displayName, email]) =>
       window.trunfoTest.signIn(displayName as string, email as string),
-    [name, `${name.toLowerCase()}@example.com`],
+    [name, `${account}@example.com`],
   );
   await expect(page.getByRole('heading', { name: `Oi, ${name}!` })).toBeVisible();
 }
+
+const people: BrowserContext[] = [];
 
 /**
  * A new browser context, as another person on another phone.
@@ -79,7 +85,17 @@ export async function newPerson(browser: Browser, baseURL: string | undefined): 
     locale: 'pt-BR',
   });
 
+  people.push(context);
+
   return context.newPage();
+}
+
+/**
+ * Closes the browsers of everyone `newPerson` brought, which Playwright leaves
+ * open, still listening to the database, for the tests after.
+ */
+export async function closePeople(): Promise<void> {
+  await Promise.all(people.splice(0).map((context) => context.close()));
 }
 
 export interface MatchOptions {
@@ -218,6 +234,15 @@ export function scoreRow(page: Page, player: string) {
     .getByRole('table', { name: 'Placar acumulado do jogo' })
     .getByRole('row')
     .filter({ hasText: player });
+}
+
+/**
+ * The total of each player on the scoreboard, whatever their order there.
+ */
+export async function expectTotals(page: Page, totals: Record<string, string>): Promise<void> {
+  for (const [player, total] of Object.entries(totals)) {
+    await expect(scoreRow(page, player).getByRole('cell').last()).toHaveText(total);
+  }
 }
 
 /**
