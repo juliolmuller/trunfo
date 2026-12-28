@@ -11,15 +11,12 @@ import {
   offeredMatchesSource,
 } from './matchSources';
 import { profileSource } from './profileSource';
+import { currentSession } from './session';
 
 /**
  * Loads what a page shows before the page opens. Each resolves once everything
  * the page starts with is there, failures included, which the page shows.
  */
-
-function currentUserId(): null | string {
-  return auth.currentUser?.uid ?? null;
-}
 
 /**
  * The signed-in user, with their profile. Resolves to their id, or to `null` if
@@ -27,15 +24,17 @@ function currentUserId(): null | string {
  * again.
  */
 export async function loadSession(): Promise<null | string> {
+  const session = currentSession();
+
   await auth.authStateReady();
 
-  const userId = currentUserId();
+  const userId = auth.currentUser?.uid ?? null;
 
   if (userId) {
     await profileSource.load(userId);
   }
 
-  return userId === currentUserId() ? userId : null;
+  return session === currentSession() ? userId : null;
 }
 
 /**
@@ -83,6 +82,7 @@ function loadRealtimeCode(): void {
 export async function loadMatch(matchId: string): Promise<void> {
   loadRealtimeCode();
 
+  const session = currentSession();
   const [userId, { data: snapshot }] = await Promise.all([
     loadSession(),
     matchSource.load(matchId),
@@ -95,7 +95,7 @@ export async function loadMatch(matchId: string): Promise<void> {
   if (
     match?.status === MatchStatus.PLAYERS_JOINING
     && canSeeMatchCode(match, userId)
-    && userId === currentUserId()
+    && session === currentSession()
   ) {
     await matchCodeSource.load(matchId);
   }

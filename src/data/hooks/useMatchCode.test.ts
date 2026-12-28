@@ -55,6 +55,25 @@ describe('useMatchCode', () => {
     expect(data.unsubscribe).toHaveBeenCalled();
   });
 
+  it('hides the code once the database refuses it', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const { result, unmount } = renderHook(() =>
+      useMatchCode('m1', { canSee: true, isOwner: false }),
+    );
+
+    answer('K7M2QX');
+    act(() => data.subscribeMatchCode.mock.lastCall?.[2](new Error('permission-denied')));
+
+    expect(result.current).toBeNull();
+    unmount();
+
+    // Coming back within the few minutes the code is kept changes nothing.
+    expect(
+      renderHook(() => useMatchCode('m1', { canSee: true, isOwner: false })).result.current,
+    ).toBeNull();
+  });
+
   describe('when the match has no code', () => {
     it('gives it one for its owner', () => {
       renderHook(() => useMatchCode('m1', { canSee: true, isOwner: true }));

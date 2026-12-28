@@ -554,6 +554,6 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - Opening a page loads its data first, while the previous page stays on screen, for up to 800 ms. After that the page opens anyway and says it is loading. The first page of the app waits for up to 3 seconds, with only the top bar on screen, and a loader after 1 second.
 - The home page loads the user's three latest open matches in the background, and the code of the other pages comes once the first one is up.
 - What stands for content still loading appears only after a while. The notice of a copy from the device shows after 2 seconds without the server's answer, or at once when offline.
-- Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see.
+- Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see, and stops the loads still waiting for it.
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.

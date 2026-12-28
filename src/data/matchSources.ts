@@ -38,12 +38,12 @@ export const matchesToFollowSource = new LiveSource<Match[]>((...args) =>
 );
 
 /**
- * Drops what only this user may see, once they sign out. The matches and their
- * hands are public to whoever has the link.
+ * Drops what only the signed-in user may see, once they sign out. The matches
+ * and their hands are public to whoever has the link.
  */
-export function forgetUserMatches(userId: string): void {
+export function forgetUserMatches(): void {
   matchCodeSource.forget();
-  myMatchesSource.forget(userId);
-  offeredMatchesSource.forget(userId);
-  matchesToFollowSource.forget(userId);
+  myMatchesSource.forget();
+  offeredMatchesSource.forget();
+  matchesToFollowSource.forget();
 }

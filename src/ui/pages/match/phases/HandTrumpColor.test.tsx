@@ -10,7 +10,7 @@ import { renderWithTheme } from '~/test/render';
 import { type MatchView } from '../types';
 import { PhasePanel } from './PhasePanel';
 
-vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
+vi.mock('~/data/firebase', () => ({ auth: { onAuthStateChanged: vi.fn() }, db: {} }));
 vi.mock('~/data/matches', async (original) => ({
   ...(await original<typeof import('~/data/matches')>()),
   setTrumpColor: vi.fn(() => Promise.resolve()),

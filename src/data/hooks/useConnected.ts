@@ -10,6 +10,10 @@ import { LINGER_MS } from '../live';
 interface StoredEntries {
   entries: null | PresenceEntry[];
   matchId: string;
+  /**
+   * Who the count was read for, `null` for a signed-out visitor.
+   */
+  viewerId: null | string;
 }
 
 /**
@@ -18,8 +22,14 @@ interface StoredEntries {
  */
 let lastSeen: ({ at: number } & StoredEntries) | null = null;
 
-function recentEntries(matchId: string | undefined): null | StoredEntries {
-  return lastSeen && lastSeen.matchId === matchId && Date.now() - lastSeen.at < LINGER_MS
+function recentEntries(
+  matchId: string | undefined,
+  viewerId: null | string | undefined,
+): null | StoredEntries {
+  return lastSeen
+    && lastSeen.matchId === matchId
+    && lastSeen.viewerId === viewerId
+    && Date.now() - lastSeen.at < LINGER_MS
     ? lastSeen
     : null;
 }
@@ -35,14 +45,13 @@ export function useConnected(
   userId: null | string | undefined,
 ): Connected | null {
   const matchId = match?.id;
-  const [stored, setStored] = useState(() => recentEntries(matchId));
+  const [stored, setStored] = useState(() => recentEntries(matchId, userId));
   const me = match ? playerOfUser(match, userId) : null;
   const playerId = me?.active ? me.id : null;
-  // Until the sign-in is known, a player would count as a spectator.
-  const ready = userId !== undefined && hasRealtimeDatabase;
 
   useEffect(() => {
-    if (!matchId || !ready) {
+    // Until the sign-in is known, a player would count as a spectator.
+    if (!matchId || userId === undefined || !hasRealtimeDatabase) {
       return undefined;
     }
 
@@ -61,7 +70,7 @@ export function useConnected(
             playerId,
             (entries) => {
               answered = true;
-              lastSeen = { at: Date.now(), entries, matchId };
+              lastSeen = { at: Date.now(), entries, matchId, viewerId: userId };
               setStored(lastSeen);
             },
             onError,
@@ -79,9 +88,10 @@ export function useConnected(
         lastSeen = { ...lastSeen, at: Date.now() };
       }
     };
-  }, [matchId, playerId, ready]);
+  }, [matchId, playerId, userId]);
 
-  const entries = stored && stored.matchId === matchId ? stored.entries : null;
+  const entries =
+    stored && stored.matchId === matchId && stored.viewerId === userId ? stored.entries : null;
   const players = match?.players;
 
   return useMemo(

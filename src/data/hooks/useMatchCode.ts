@@ -44,5 +44,7 @@ export function useMatchCode(
     }
   }, [error]);
 
-  return code ?? null;
+  // Someone taken off the table while the page was closed may still have the code
+  // from before, but can't read it again.
+  return error ? null : (code ?? null);
 }

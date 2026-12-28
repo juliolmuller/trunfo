@@ -5,8 +5,11 @@ import { type User } from '~/domain/types';
 
 import { toUser } from '../auth';
 import { auth } from '../firebase';
-import { forgetUserMatches } from '../matchSources';
 import { profileSource } from '../profileSource';
+
+// Signing out drops what was read for the user, so signing back in, even as the
+// same user, waits for a fresh read instead of showing the old.
+import '../session';
 import { useLive } from './useLive';
 
 export interface AuthState {
@@ -59,19 +62,6 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
       console.error('[auth] profile subscription failed', profileError);
     }
   }, [profileError]);
-
-  // Signing out drops what was read for the user, so signing back in, even as
-  // the same user, waits for a fresh read instead of showing the old.
-  useEffect(() => {
-    if (!userId) {
-      return undefined;
-    }
-
-    return () => {
-      profileSource.forget(userId);
-      forgetUserMatches(userId);
-    };
-  }, [userId]);
 
   const profileRead = profile !== undefined || profileError !== null;
 

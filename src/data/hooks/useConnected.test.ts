@@ -103,6 +103,21 @@ describe('useConnected', () => {
     expect(result.current).toEqual({ players: 1, spectators: 1 });
   });
 
+  it('starts over for another viewer', async () => {
+    const { rerender, result, unmount } = renderHook(({ userId }) => useConnected(MATCH, userId), {
+      initialProps: { userId: 'ana' as null | string },
+    });
+
+    await waitFor(() => expect(connectToMatch).toHaveBeenCalled());
+    act(() => emit(['ana', null]));
+    rerender({ userId: null });
+
+    expect(result.current).toBeNull();
+    unmount();
+
+    expect(renderHook(() => useConnected(MATCH, 'bia')).result.current).toBeNull();
+  });
+
   it('does not bring an old count back after a visit without an answer', async () => {
     const first = renderHook(() => useConnected(MATCH, 'ana'));
 

@@ -19,7 +19,7 @@ const unsubscribe = vi.fn();
 
 beforeEach(() => {
   // As if no earlier test had left its list behind.
-  ['ana', 'bia', 'u1'].forEach(forgetUserMatches);
+  forgetUserMatches();
   listeners.clear();
   unsubscribe.mockClear();
   vi.mocked(subscribeMyMatches).mockImplementation((userId, onMatches, onError) => {
@@ -127,7 +127,7 @@ describe('useMyMatches', () => {
       act(() => emit('ana').onError(firestoreError('offline')));
       rerender({ userId: null });
       // AuthProvider does it on every sign-out.
-      forgetUserMatches('ana');
+      forgetUserMatches();
       rerender({ userId: 'ana' });
 
       expect(result.current).toEqual({ matches: undefined, error: null });
@@ -142,7 +142,7 @@ describe('useMyMatches', () => {
       act(() => emit('ana').onMatches([buildMatch({ id: 'm1' })]));
       rerender({ userId: null });
       // AuthProvider does it on every sign-out.
-      forgetUserMatches('ana');
+      forgetUserMatches();
       rerender({ userId: 'ana' });
 
       expect(result.current).toEqual({ matches: undefined, error: null });

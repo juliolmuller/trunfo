@@ -6,9 +6,24 @@ import { buildMatch } from '~/test/factories';
 import { auth } from './firebase';
 import * as sources from './matchSources';
 import { loadHome, loadMatch } from './preload';
-import { profileSource } from './profileSource';
 
-const known = vi.hoisted(() => ({ matches: [] as unknown[], subscribed: [] as string[] }));
+const known = vi.hoisted(() => ({
+  authListener: (_user: { uid: string } | null): void => undefined,
+  /**
+   * The answers held back, of the reads named in `slow`.
+   */
+  held: [] as Array<() => void>,
+  matches: [] as unknown[],
+  slow: '',
+  subscribed: [] as string[],
+}));
+
+vi.mock('firebase/auth', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  onAuthStateChanged: (_auth: unknown, listener: typeof known.authListener) => {
+    known.authListener = listener;
+  },
+}));
 
 vi.mock('./firebase', () => ({
   auth: { authStateReady: () => Promise.resolve(), currentUser: null },
@@ -16,7 +31,11 @@ vi.mock('./firebase', () => ({
 }));
 vi.mock('./profile', () => ({
   subscribeProfile: (_id: string, onNext: (profile: null) => void) => {
-    onNext(null);
+    if (known.slow === 'profile') {
+      known.held.push(() => onNext(null));
+    } else {
+      onNext(null);
+    }
 
     return () => undefined;
   },
@@ -26,7 +45,12 @@ vi.mock('./matches', () => {
     (name: string, data: (key: string) => unknown) =>
     (key: string, onNext: (data: unknown) => void) => {
       known.subscribed.push(`${name}:${key}`);
-      onNext(data(key));
+
+      if (known.slow === name) {
+        known.held.push(() => onNext(data(key)));
+      } else {
+        onNext(data(key));
+      }
 
       return () => undefined;
     };
@@ -44,15 +68,28 @@ vi.mock('./matches', () => {
 });
 
 function signIn(uid: null | string): void {
-  Object.assign(auth, { currentUser: uid && { uid } });
+  const user = uid === null ? null : { uid };
+
+  Object.assign(auth, { currentUser: user });
+  known.authListener(user);
+}
+
+/**
+ * Lets the loads go on as far as they can without the answers held back.
+ */
+async function waitForHeld(): Promise<void> {
+  await vi.waitFor(() => expect(known.held).not.toHaveLength(0));
+  await new Promise((resolve) => setTimeout(resolve));
 }
 
 beforeEach(() => {
+  signIn(null);
   signIn('ana');
-  sources.forgetUserMatches('ana');
   sources.matchSource.forget();
   sources.handsSource.forget();
+  known.held = [];
   known.matches = [];
+  known.slow = '';
   known.subscribed = [];
 });
 
@@ -70,13 +107,17 @@ describe('loadHome', () => {
     expect(known.subscribed).toEqual(['mine:ana', 'offered:ana', 'toFollow:ana']);
   });
 
-  it('reads nothing for someone who signs out while their profile loads', async () => {
-    vi.spyOn(profileSource, 'load').mockImplementationOnce(() => {
-      signIn(null);
+  it.each([
+    ['signs out', [null]],
+    ['signs out and back in', [null, 'ana']],
+  ])('reads nothing for someone who %s while their profile loads', async (_, users) => {
+    known.slow = 'profile';
 
-      return Promise.resolve({ data: null, error: null });
-    });
-    await loadHome();
+    const loading = loadHome();
+
+    await waitForHeld();
+    users.forEach(signIn);
+    await loading;
 
     expect(known.subscribed).toEqual([]);
   });
@@ -114,18 +155,27 @@ describe('loadMatch', () => {
     expect(known.subscribed).toEqual(['match:m1', 'hands:m1']);
   });
 
-  it('does not ask for the code once its owner signs out', async () => {
-    const match = buildMatch({ id: 'm1', owner: 'ana', status: MatchStatus.PLAYERS_JOINING });
+  it.each([
+    ['signs out', [null]],
+    ['signs out and back in', [null, 'ana']],
+  ])('does not ask for the code once its owner %s', async (_, users) => {
+    known.matches = [buildMatch({ id: 'm1', owner: 'ana', status: MatchStatus.PLAYERS_JOINING })];
+    known.slow = 'match';
 
-    vi.spyOn(sources.matchSource, 'load').mockImplementationOnce(async () => {
-      // Late enough for the session to have been read.
-      await new Promise((resolve) => setTimeout(resolve));
-      signIn(null);
+    const loading = loadMatch('m1');
 
-      return { data: { data: match, fromCache: false }, error: null };
-    });
-    await loadMatch('m1');
+    await waitForHeld();
+    users.forEach(signIn);
+    known.held.forEach((answer) => answer());
+    await loading;
 
-    expect(known.subscribed).toEqual(['hands:m1']);
+    expect(known.subscribed).toEqual(['match:m1', 'hands:m1']);
+  });
+
+  it('drops what it loaded for a user once their session ends', async () => {
+    await loadHome();
+    signIn(null);
+
+    expect(sources.myMatchesSource.read('ana').data).toBeUndefined();
   });
 });

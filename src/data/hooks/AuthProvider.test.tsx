@@ -9,7 +9,9 @@ import { forgetUserMatches } from '../matchSources';
 import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
 
-let authListener: (user: FirebaseUser | null) => void = () => undefined;
+type AuthListener = (user: FirebaseUser | null) => void;
+
+const authListeners = vi.hoisted(() => new Set<AuthListener>());
 let profileListener: (profile: null | Profile) => void = () => undefined;
 
 vi.mock('../firebase', () => ({ auth: {} }));
@@ -18,10 +20,10 @@ vi.mock('../matchSources', () => ({ forgetUserMatches: vi.fn() }));
 
 vi.mock('firebase/auth', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  onAuthStateChanged: (_auth: unknown, listener: typeof authListener) => {
-    authListener = listener;
+  onAuthStateChanged: (_auth: unknown, listener: AuthListener) => {
+    authListeners.add(listener);
 
-    return () => undefined;
+    return () => authListeners.delete(listener);
   },
 }));
 
@@ -32,6 +34,10 @@ vi.mock('../profile', () => ({
     return () => undefined;
   },
 }));
+
+function authListener(user: FirebaseUser | null): void {
+  authListeners.forEach((listener) => listener(user));
+}
 
 const ana = {
   uid: 'u1',
@@ -52,6 +58,8 @@ function Shown(): ReactNode {
 
 describe('AuthProvider', () => {
   beforeEach(() => {
+    // Whoever an earlier test signed in is gone.
+    authListener(null);
     render(
       <AuthProvider>
         <Shown />
@@ -121,7 +129,7 @@ describe('AuthProvider', () => {
       vi.mocked(forgetUserMatches).mockClear();
       act(() => authListener(null));
 
-      expect(forgetUserMatches).toHaveBeenCalledWith('u1');
+      expect(forgetUserMatches).toHaveBeenCalled();
     });
   });
 });

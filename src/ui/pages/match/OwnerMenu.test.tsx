@@ -12,7 +12,7 @@ import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { OwnerMenu } from './OwnerMenu';
 import { type MatchView } from './types';
 
-vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
+vi.mock('~/data/firebase', () => ({ auth: { onAuthStateChanged: vi.fn() }, db: {} }));
 vi.mock('~/data/matches', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   setStatus: vi.fn(),

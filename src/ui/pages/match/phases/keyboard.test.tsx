@@ -14,7 +14,7 @@ import { theme } from '~/ui/theme/theme';
 import { type MatchView } from '../types';
 import { PhasePanel } from './PhasePanel';
 
-vi.mock('~/data/firebase', () => ({ auth: {}, db: {} }));
+vi.mock('~/data/firebase', () => ({ auth: { onAuthStateChanged: vi.fn() }, db: {} }));
 vi.mock('~/data/matches', async (original) => ({
   ...(await original<typeof import('~/data/matches')>()),
   cancelHand: vi.fn(() => Promise.resolve()),
