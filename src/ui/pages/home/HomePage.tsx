@@ -18,10 +18,16 @@ import Switch from '@mui/material/Switch';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 
-import { useAuth, useMatchesToFollow, useMyMatches, useOfferedMatches } from '~/data/hooks';
+import {
+  type MyMatchesState,
+  useAuth,
+  useMatchesToFollow,
+  useMyMatches,
+  useOfferedMatches,
+} from '~/data/hooks';
 import { findMatchByCode } from '~/data/matches';
 import { isMatchCode, MATCH_CODE_LENGTH, normalizeMatchCode } from '~/domain/matchCode';
 import { activePlayers } from '~/domain/players';
@@ -39,8 +45,10 @@ import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { useKeyHint } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { useSignIn } from '../../layout/AccountMenu';
+import { useEntryState } from '../../layout/useEntryState';
 import { loaderAppear } from '../../theme/motion';
 import { keepMatchPass } from '../match/matchPass';
+import { useScrolledTo } from './useScrolledTo';
 
 const heroCards = [
   { value: 7, suit: 'blue' as const },
@@ -251,12 +259,116 @@ function MatchCard({
 }
 
 /**
+ * How many matches a section shows at first, and how many more each time.
+ */
+const PAGE_SIZE = 6;
+
+interface PagedMatchesProps {
+  /**
+   * Whether more matches may still come, after the ones in `matches`.
+   */
+  loading?: boolean;
+  /**
+   * Whether scrolling to the end loads more too, and not only the button. Just
+   * for the last section of the page: in any other, it would keep pushing the
+   * ones below out of reach.
+   */
+  loadOnScroll: boolean;
+  matches: readonly Match[];
+  /**
+   * Names the section, which keeps its own count of matches shown.
+   */
+  name: string;
+  /**
+   * The ones among `matches` that are offered to the user.
+   */
+  offeredIds?: ReadonlySet<string>;
+  userId: string;
+}
+
+/**
+ * The matches of a section, a few at a time
+ * (docs/decisions.md#d50-the-home-page-shows-matches-six-at-a-time).
+ */
+function PagedMatches({
+  loading = false,
+  loadOnScroll,
+  matches,
+  name,
+  offeredIds,
+  userId,
+}: PagedMatchesProps): ReactNode {
+  const [limit, setLimit] = useEntryState(`home.${name}.limit`, PAGE_SIZE);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const focusRef = useRef<null | number>(null);
+  const hasMore = matches.length > limit;
+  const loadMore = useCallback(() => setLimit(limit + PAGE_SIZE), [limit, setLimit]);
+
+  useScrolledTo(buttonRef, loadOnScroll && hasMore, loadMore);
+
+  // The keyboard goes on from the first match the button loaded, since the
+  // button moves away, or is gone.
+  useEffect(() => {
+    if (focusRef.current !== null) {
+      gridRef.current?.children[focusRef.current]
+        ?.querySelector('a')
+        ?.focus({ preventScroll: true });
+      focusRef.current = null;
+    }
+  }, [limit]);
+
+  return (
+    <>
+      <Grid container spacing={2} ref={gridRef}>
+        {matches.slice(0, limit).map((match) => (
+          <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+            <MatchCard match={match} userId={userId} offered={offeredIds?.has(match.id)} />
+          </Grid>
+        ))}
+        {loading
+          && !hasMore
+          && [0, 1, 2].map((key) => (
+            <Grid
+              key={`loading-${key}`}
+              size={{ xs: 12, sm: 6, lg: 4 }}
+              sx={{ animation: loaderAppear() }}
+            >
+              <Skeleton variant="rounded" height={120} />
+            </Grid>
+          ))}
+      </Grid>
+      {hasMore && (
+        <Button
+          ref={buttonRef}
+          onClick={() => {
+            focusRef.current = limit;
+            loadMore();
+          }}
+          sx={{ alignSelf: 'center', minHeight: 48 }}
+        >
+          {t('home.loadMore')}
+        </Button>
+      )}
+    </>
+  );
+}
+
+/**
  * The user's matches, with the ones offered to them first, marked as pending
  * (docs/decisions.md#d13-answers-to-open-questions). A match offered to a
  * member shows only once, as the offer. Closed matches stay out unless
  * `showClosed`, except the offered ones, which still await an answer.
  */
-function MyMatches({ showClosed, userId }: { showClosed: boolean; userId: string }): ReactNode {
+function MyMatches({
+  loadOnScroll,
+  showClosed,
+  userId,
+}: {
+  loadOnScroll: boolean;
+  showClosed: boolean;
+  userId: string;
+}): ReactNode {
   const own = useMyMatches(userId);
   const offers = useOfferedMatches(userId);
   // Each list shows as soon as it loads, and either one failing doesn't hide
@@ -325,69 +437,36 @@ function MyMatches({ showClosed, userId }: { showClosed: boolean; userId: string
   return (
     <Stack spacing={2}>
       {notices}
-      <Grid container spacing={2}>
-        {offered?.map((match) => (
-          <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
-            <MatchCard match={match} userId={userId} offered />
-          </Grid>
-        ))}
-        {visible?.map((match) => (
-          <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
-            <MatchCard match={match} userId={userId} />
-          </Grid>
-        ))}
-        {loading
-          && [0, 1, 2].map((key) => (
-            <Grid
-              key={`loading-${key}`}
-              size={{ xs: 12, sm: 6, lg: 4 }}
-              sx={{ animation: loaderAppear() }}
-            >
-              <Skeleton variant="rounded" height={120} />
-            </Grid>
-          ))}
-      </Grid>
+      <PagedMatches
+        name="own"
+        matches={[...(offered ?? []), ...(visible ?? [])]}
+        offeredIds={offeredIds}
+        userId={userId}
+        loading={loading}
+        loadOnScroll={loadOnScroll}
+      />
     </Stack>
   );
 }
 
 /**
- * How many matches to follow show at first, so a long list never pushes the
- * user's own matches far down the page.
- */
-const TO_FOLLOW_SHOWN = 6;
-
-/**
  * The matches in progress of other people, for any signed-in user to follow
  * (docs/decisions.md#d38-signed-in-users-can-follow-any-match-in-progress).
- * Hidden while there are none.
  */
-function MatchesToFollow({ userId }: { userId: string }): ReactNode {
-  const { error, matches = [] } = useMatchesToFollow(userId);
-  const [showAll, setShowAll] = useState(false);
-
-  if (matches.length === 0 && !error) {
-    return null;
-  }
-
+function MatchesToFollow({
+  list: { error, matches = [] },
+  userId,
+}: {
+  list: MyMatchesState;
+  userId: string;
+}): ReactNode {
   return (
     <Stack component="section" spacing={2} aria-labelledby="matches-to-follow">
       <Typography id="matches-to-follow" variant="h3" component="h2">
         {t('home.toFollow')}
       </Typography>
       {error && <Alert severity="warning">{t('home.toFollow.error')}</Alert>}
-      <Grid container spacing={2}>
-        {(showAll ? matches : matches.slice(0, TO_FOLLOW_SHOWN)).map((match) => (
-          <Grid key={match.id} size={{ xs: 12, sm: 6, lg: 4 }}>
-            <MatchCard match={match} userId={userId} />
-          </Grid>
-        ))}
-      </Grid>
-      {!showAll && matches.length > TO_FOLLOW_SHOWN && (
-        <Button onClick={() => setShowAll(true)} sx={{ alignSelf: 'flex-start', minHeight: 48 }}>
-          {t('home.toFollow.showAll', { count: matches.length })}
-        </Button>
-      )}
+      <PagedMatches name="toFollow" matches={matches} userId={userId} loadOnScroll />
     </Stack>
   );
 }
@@ -420,6 +499,9 @@ function NewMatchButton(): ReactNode {
 export function HomePage(): ReactNode {
   const { user } = useAuth();
   const signIn = useSignIn();
+  const toFollow = useMatchesToFollow(user?.id);
+  // The section takes no room while there is nothing in it.
+  const showToFollow = !!toFollow.matches?.length || toFollow.error !== null;
   const [showClosed, setShowClosed] = useDevicePreference('trunfo.home.showClosed', false);
 
   if (user === undefined) {
@@ -465,7 +547,6 @@ export function HomePage(): ReactNode {
         </Box>
         <OpenByCode />
       </Hero>
-      <MatchesToFollow userId={user.id} />
       <Stack component="section" spacing={2} aria-labelledby="my-matches">
         <Stack
           direction="row"
@@ -487,8 +568,9 @@ export function HomePage(): ReactNode {
             sx={{ minHeight: 48, mr: 0 }}
           />
         </Stack>
-        <MyMatches showClosed={showClosed} userId={user.id} />
+        <MyMatches showClosed={showClosed} userId={user.id} loadOnScroll={!showToFollow} />
       </Stack>
+      {showToFollow && <MatchesToFollow list={toFollow} userId={user.id} />}
     </Stack>
   );
 }
