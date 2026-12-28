@@ -227,6 +227,41 @@ export async function dealHand(page: Page, cards: number, lead?: string): Promis
 }
 
 /**
+ * The owner deals a hand and records everyone's bid and tricks won, in the
+ * order given, until the hand is closed.
+ */
+export async function playHand(
+  owner: Page,
+  cards: number,
+  entries: Record<string, { bid: number; tricksWon: number }>,
+): Promise<void> {
+  await openTab(owner, 'Mesa');
+  await dealHand(owner, cards);
+
+  for (const [player, { bid }] of Object.entries(entries)) {
+    await recordFor(owner, 'Palpites', player, 'Registrar palpite', bid);
+  }
+
+  await owner.getByRole('button', { name: 'Começar as rodadas' }).click();
+  await owner.getByRole('button', { name: 'Coletar resultados' }).click();
+
+  for (const [player, { tricksWon }] of Object.entries(entries)) {
+    await recordFor(owner, 'Resultados', player, 'Registrar resultado', tricksWon);
+  }
+
+  await owner.getByRole('button', { name: 'Encerrar a partida' }).click();
+  await expectOpenTab(owner, 'Placar');
+}
+
+/**
+ * The owner chooses an action from the menu beside the match's name.
+ */
+export async function chooseOwnerAction(owner: Page, action: string): Promise<void> {
+  await owner.getByRole('button', { name: 'Ações do dono do jogo' }).click();
+  await owner.getByRole('menuitem', { name: action }).click();
+}
+
+/**
  * The total score shown for a player on the scoreboard.
  */
 export function scoreRow(page: Page, player: string) {
