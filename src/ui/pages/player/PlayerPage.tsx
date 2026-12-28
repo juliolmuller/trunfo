@@ -1,57 +1,26 @@
-import ArrowBack from '@mui/icons-material/ArrowBack';
-import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import { type MouseEvent, type ReactNode, useMemo } from 'react';
-import { Link as RouterLink, useLocation, useNavigate, useParams } from 'react-router';
+import { type ReactNode, useMemo } from 'react';
+import { useParams } from 'react-router';
 
-import { useAuth, useConnected, useMatch, useSingleInstance } from '~/data/hooks';
 import { playerStats } from '~/domain/playerStats';
 import { closedHands, scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
 import { type Hand, type Match, type MatchPlayer } from '~/domain/types';
 
 import { EmptyState } from '../../components/EmptyState';
-import { PageLoader } from '../../components/PageLoader';
 import { PlayerAvatar } from '../../components/PlayerAvatar';
+import { OutcomesCard } from '../../components/stats/OutcomesCard';
 import { useIncludeInactive } from '../../components/useIncludeInactive';
 import { formatScore } from '../../i18n/format';
-import { t } from '../../i18n/t';
-import { OtherInstanceDialog } from '../match/OtherInstanceDialog';
+import { t, tp } from '../../i18n/t';
+import { MatchSubpage } from '../match/MatchSubpage';
 import { NotFoundPage } from '../not-found/NotFoundPage';
 import { BidsCard } from './BidsCard';
 import { BreakdownCard } from './BreakdownCard';
 import { EvolutionCard } from './EvolutionCard';
 import { NumbersCard } from './NumbersCard';
-import { OutcomesCard } from './OutcomesCard';
-import { type PlayerPageState } from './playerPageState';
-
-function BackButton({ matchId }: { matchId: string }): ReactNode {
-  const navigate = useNavigate();
-  const { state } = useLocation() as { state: null | PlayerPageState };
-
-  return (
-    <Button
-      component={RouterLink}
-      to={`/matches/${matchId}`}
-      startIcon={<ArrowBack />}
-      onClick={(event: MouseEvent) => {
-        const newTab = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
-
-        // Back through the history, the match opens where the person left it.
-        if (state?.fromMatch && !newTab) {
-          event.preventDefault();
-          navigate(-1);
-        }
-      }}
-      sx={{ alignSelf: 'flex-start', ml: -2 }}
-    >
-      {t('player.back')}
-    </Button>
-  );
-}
 
 function PlayerHeader({
   isMe,
@@ -147,7 +116,17 @@ function PlayerDetails({
           }}
         >
           <Stack spacing={2}>
-            <OutcomesCard settings={match.settings} stats={stats} />
+            <OutcomesCard
+              formatCount={(count) => tp('player.hands', count)}
+              hitRate={stats.hitRate}
+              labels={{
+                hit: t('player.outcomes.hit'),
+                zeroHit: t('player.outcomes.zeroHit'),
+                missed: t('player.outcomes.missed'),
+              }}
+              outcomes={stats.outcomes}
+              settings={match.settings}
+            />
             <EvolutionCard startingScore={player.startingScore} stats={stats} />
             <BidsCard bids={stats.bids} />
             <NumbersCard stats={stats} />
@@ -172,53 +151,25 @@ function PlayerDetails({
  * they bid. Anyone who can see the match can see it, live.
  */
 export function PlayerPage(): ReactNode {
-  const { matchId = '', playerId } = useParams();
-  const { user } = useAuth();
-  const { match, hands, stale, error } = useMatch(matchId);
-
-  // Whoever looks at a player still has the match open.
-  const instance = useSingleInstance(match, user?.id);
-
-  useConnected(match, user === undefined || instance.blocked ? undefined : (user?.id ?? null));
-
-  if (instance.blocked) {
-    return <OtherInstanceDialog onUseHere={instance.takeOver} pending={instance.takingOver} />;
-  }
-
-  if (error && (!match || !hands)) {
-    return <Alert severity="error">{t('match.loadError')}</Alert>;
-  }
-
-  if (match === undefined || (match && !hands)) {
-    return <PageLoader />;
-  }
-
-  if (!match || !hands) {
-    return <NotFoundPage title={t('match.notFound.title')} body={t('match.notFound.body')} />;
-  }
-
-  const player = match.players.find(({ id }) => id === playerId);
+  const { playerId } = useParams();
 
   return (
-    <Stack spacing={2}>
-      <BackButton matchId={matchId} />
-      {error && <Alert severity="error">{t('match.syncError')}</Alert>}
-      {stale && (
-        <Alert severity="info" variant="outlined">
-          {t('app.stale')}
-        </Alert>
-      )}
-      {player ? (
-        <PlayerDetails
-          hands={hands}
-          isMe={player.userId !== null && player.userId === user?.id}
-          match={match}
-          player={player}
-        />
-      ) : (
-        <NotFoundPage title={t('player.notFound.title')} body={t('player.notFound.body')} />
-      )}
-    </Stack>
+    <MatchSubpage>
+      {({ hands, match, user }) => {
+        const player = match.players.find(({ id }) => id === playerId);
+
+        return player ? (
+          <PlayerDetails
+            hands={hands}
+            isMe={player.userId !== null && player.userId === user?.id}
+            match={match}
+            player={player}
+          />
+        ) : (
+          <NotFoundPage title={t('player.notFound.title')} body={t('player.notFound.body')} />
+        );
+      }}
+    </MatchSubpage>
   );
 }
 

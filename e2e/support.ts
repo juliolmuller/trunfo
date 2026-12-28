@@ -288,6 +288,15 @@ export async function expectTotals(page: Page, totals: Record<string, string>): 
 }
 
 /**
+ * Goes back from the page of a hand to the history it was opened from, once the
+ * match is there again.
+ */
+export async function leaveHand(page: Page): Promise<void> {
+  await page.getByRole('link', { name: 'Voltar ao jogo' }).click();
+  await expect(page.getByRole('heading', { name: 'Histórico de partidas' })).toBeVisible();
+}
+
+/**
  * On phones the match page shows one section at a time; on wide screens every
  * section is visible.
  */

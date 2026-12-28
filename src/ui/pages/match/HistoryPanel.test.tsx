@@ -1,48 +1,44 @@
-import { fireEvent, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
 import { HistoryPanel } from './HistoryPanel';
-import { type MatchView } from './types';
-
-vi.mock('~/data/matches', () => ({ correctEntries: vi.fn(), entryEdits: vi.fn() }));
 
 describe('HistoryPanel', () => {
-  it('counts a held Enter as one press, in the correction and on the button that opens it', async () => {
-    const hand = buildHand({ bids: [1, 1, 0], closedAt: new Date(0), tricksWon: [1, 1, 1] });
-    const match = buildMatch({ handsPlayed: 1, status: MatchStatus.AWAITING });
-    const view: MatchView = {
-      canManage: true,
-      currentHand: null,
-      hands: [hand],
-      isOwner: true,
-      match,
-      me: null,
-      playerById: (id) => match.players.find((player) => player.id === id),
-      rows: [],
-      user: null,
-    };
+  it('links to the page of every closed hand, newest first', () => {
+    const match = buildMatch({ handsPlayed: 2 });
 
     renderWithTheme(
       <MemoryRouter>
-        <HistoryPanel view={view} />
+        <HistoryPanel
+          view={{
+            canManage: true,
+            currentHand: null,
+            hands: [
+              buildHand({ cardsPerHand: 1, closedAt: new Date(0) }),
+              buildHand({ closedAt: new Date(0), index: 1, trumpColor: 'blue' }),
+              buildHand({ index: 2 }),
+            ],
+            isOwner: true,
+            match,
+            me: null,
+            playerById: () => undefined,
+            rows: [],
+            user: null,
+          }}
+        />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole('button', { name: /Partida 1/ }));
 
-    const button = await screen.findByRole('button', { name: 'Corrigir' });
+    const links = screen.getAllByRole('link');
 
-    fireEvent.click(button);
-
-    const field = screen.getAllByLabelText('Palpite')[0]!;
-
-    // `fireEvent` returns false when the browser is kept from acting on the key.
-    for (const element of [field, button]) {
-      expect(fireEvent.keyDown(element, { key: 'Enter', repeat: true })).toBe(false);
-    }
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Partida 2 · 3 cartasCor-trunfo: Azul',
+      'Partida 1 · 1 carta',
+    ]);
+    expect(links[0]).toHaveAttribute('href', '/matches/match-1/hands/hand-1');
   });
 });

@@ -8,6 +8,7 @@ import {
   dealHand,
   expectOpenTab,
   expectTabsAtBottom,
+  leaveHand,
   newPerson,
   openTab,
   pick,
@@ -496,7 +497,7 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
 
   // Past hands are corrected by typing too: Caio had bid 3.
   await openTab(page, 'Histórico');
-  await page.getByRole('button', { name: /Partida 1/ }).click();
+  await page.getByRole('link', { name: /Partida 1/ }).click();
   await page.getByRole('button', { name: 'Corrigir' }).click();
   await expect(page.getByRole('textbox', { name: 'Palpite' }).first()).toBeFocused();
   await page.keyboard.press('Tab');
@@ -504,6 +505,7 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await page.keyboard.type('3');
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
+  await leaveHand(page);
   await openTab(page, 'Placar');
   await expect(scoreRow(page, 'Caio')).toContainText('−10');
 
@@ -776,7 +778,7 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
 
   // The table says Vó Lurdes actually made her trick: the owner fixes the record.
   await openTab(page, 'Histórico');
-  await page.getByRole('button', { name: /Partida 1/ }).click();
+  await page.getByRole('link', { name: /Partida 1/ }).click();
   await page.getByRole('button', { name: 'Corrigir' }).click();
 
   const dialog = page.getByRole('dialog');
@@ -789,6 +791,7 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toBeHidden();
 
+  await leaveHand(page);
   await openTab(page, 'Placar');
   await expect(scoreRow(page, 'Vó Lurdes')).toContainText('+10');
   await expect(scoreRow(page, 'Tio Zé')).toContainText('0');
@@ -804,7 +807,8 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
   await expect(page.getByRole('heading', { name: 'Fim de jogo!' })).toBeVisible();
   await expect(page.getByText('Vó Lurdes venceu com +10 pontos')).toBeVisible();
   await openTab(page, 'Histórico');
-  await page.getByRole('button', { name: /Partida 1/ }).click();
+  await page.getByRole('link', { name: /Partida 1/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Partida 1' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
 
   // The closed match leaves the owner's list until they ask for it.
@@ -944,17 +948,23 @@ test('anyone opens the page of a player from the scoreboard or the history, and 
     await visitor.setViewportSize({ width, height });
   }
 
-  // Back from a player of a past hand, the hand is still open.
+  // A past hand has a page too. Its players lead back to it, and it leads back to
+  // the history.
   await openTab(visitor, 'Histórico');
-  await visitor.getByRole('button', { name: /Partida 1/ }).click();
+  await visitor.getByRole('link', { name: /Partida 1/ }).click();
 
-  const past = visitor.getByRole('region').getByRole('link', { name: 'Tio Zé' });
+  const handHeading = visitor.getByRole('heading', { level: 1, name: 'Partida 1' });
 
-  await past.click();
+  await expect(handHeading).toBeVisible();
+  await visitor
+    .getByRole('table', { name: /^Palpite, rodadas feitas e pontos/ })
+    .getByRole('link', { name: 'Tio Zé' })
+    .click();
   await expect(visitor.getByRole('heading', { level: 1, name: 'Tio Zé' })).toBeVisible();
   await expect(visitor.getByText('Taxa de acertos')).toBeVisible();
-  await visitor.goBack();
-  await expect(past).toBeVisible();
+  await visitor.getByRole('link', { name: 'Voltar à partida 1' }).click();
+  await expect(handHeading).toBeVisible();
+  await leaveHand(visitor);
 });
 
 test('the owner offers a match to someone from another match, who takes it', async ({

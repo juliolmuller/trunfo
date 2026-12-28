@@ -80,8 +80,8 @@ export function MatchPage(): ReactNode {
 
   // On phones, the end of a hand takes everyone from the table to the
   // scoreboard, to see how it went. Who doesn't see the table is there already,
-  // and sees the table again with the next bids. Not from the history, where the
-  // owner may be correcting a hand, nor when the next hand has already been
+  // and sees the table again with the next bids. Not from the history, where
+  // someone may be choosing a hand to look at, nor when the next hand has already been
   // dealt.
   const openHandIdRef = useRef<null | string>(null);
 

@@ -557,3 +557,16 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see, and stops the loads still waiting for it.
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
+
+## D55. Each hand has a page inside the match
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the open hands of the history in [D29](#d29-each-player-has-a-page-inside-the-match), and where [D48](#d48-names-dont-leave-the-owners-entry-screens) says the owner opens the players' pages from the history
+
+The history opened each hand in place, as an accordion, with only a table of bids and results. Ju asked for the details of a hand in a page of their own, with statistics, as the players have. So:
+
+- It is `/matches/{matchId}/hands/{handId}`, opened from the history, which is now a plain list of links. The owner's correction moves to it.
+- What the paper at the table can't show comes with it: how the hand changed the scoreboard, and how far the bids were from the tricks there were, which is what makes someone miss.
+- The places are those of the time, among the players of that hand. Later hands don't count, and neither does whoever had left or hadn't come yet, so it can differ from the scoreboard of today.
+- The buttons to the hands before and after replace the page in the history, so going back always leaves the hands, however many were looked at.
+- A player's page opened from a hand leads back to that hand.
+- As in the players' pages, everything is computed from the recorded hands and nothing new is stored, so past matches have it too.
