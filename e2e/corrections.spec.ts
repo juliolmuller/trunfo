@@ -107,7 +107,7 @@ test('the owner gives the turn again to change complete bids, and corrects a pas
 
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toBeHidden();
-  await expect(acacio.getByText(/^\dº lugar · −10 pontos$/)).toBeVisible();
+  await expect(acacio.getByText('3º lugar · −10 pontos', { exact: true })).toBeVisible();
   await openTab(renato, 'Placar');
   await expectTotals(renato, { Renato: '0', Acácio: '−10', Teca: '−10' });
 });
@@ -160,7 +160,7 @@ test('everyone follows the owner back a phase, and a match closed halfway counts
   await chooseOwnerAction(renato, 'Corrigir palpites');
 
   for (const person of [acacio, victor]) {
-    await expect(person.getByRole('list', { name: 'Palpites' })).toBeVisible();
+    await expect(person.getByRole('heading', { name: 'Palpites' })).toBeVisible();
     await expect(person.getByRole('img', { name: 'Palpite de Acácio: 2' })).toBeVisible();
     await expect(person.getByRole('img', { name: 'Palpite de Renato: 1' })).toBeVisible();
   }
@@ -170,6 +170,10 @@ test('everyone follows the owner back a phase, and a match closed halfway counts
   await pick(acacio, 'Quantas rodadas você fez?', 2);
   await acacio.getByRole('button', { name: 'Confirmar resultado' }).click();
   await expect(renato.getByRole('img', { name: 'Acácio: palpitou 2, fez 2' })).toBeVisible();
+
+  // Who only watches has no table to see while the results come in.
+  await expect(victor.getByText('Coletando resultados', { exact: true })).toBeVisible();
+  await expect(victor.getByRole('tab', { name: 'Mesa' })).toHaveCount(0);
 
   // Back to the tricks, and the result Acácio reported is kept.
   await chooseOwnerAction(renato, 'Retomar partida');
