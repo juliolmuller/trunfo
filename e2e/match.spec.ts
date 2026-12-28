@@ -566,6 +566,22 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByText('Aguardando o dono do jogo dar as cartas.')).toHaveCount(0);
   await expect(visitor.getByRole('tab')).toHaveCount(0);
 
+  // Alone on a wide screen, it stays narrow and centered, so each name is near its score.
+  const phone = visitor.viewportSize()!;
+
+  await visitor.setViewportSize({ width: 1440, height: 900 });
+
+  // The page changes its layout a moment after the screen does.
+  await expect(async () => {
+    const board = (await visitor
+      .getByRole('table', { name: 'Placar acumulado do jogo' })
+      .boundingBox({ timeout: 1000 }))!;
+
+    expect(board.width).toBeLessThanOrEqual(720);
+    expect(board.x + board.width / 2).toBeCloseTo(720, 0);
+  }).toPass({ timeout: 10_000 });
+  await visitor.setViewportSize(phone);
+
   // With the bids, the table is back, without saying whose turn it is.
   await dealHand(page, 1);
   await expect(visitor.getByRole('list', { name: 'Palpites' })).toBeVisible();
