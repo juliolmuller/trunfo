@@ -62,7 +62,7 @@ export function ScoreboardPanel({
   embedded = false,
 }: {
   /**
-   * Drawn without its own card, inside a side panel.
+   * Drawn without its own card, inside a side panel or below the podium.
    */
   embedded?: boolean;
   view: MatchView;

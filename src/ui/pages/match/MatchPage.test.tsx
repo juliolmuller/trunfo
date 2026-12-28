@@ -593,6 +593,106 @@ describe('MatchPage', () => {
     });
   });
 
+  describe('when the match is closed', () => {
+    const past = buildHand({ bids: [1, 0, 1], tricksWon: [1, 1, 1], closedAt: new Date(0) });
+    const board = (): HTMLElement | null =>
+      screen.queryByRole('table', { name: 'Placar acumulado do jogo' });
+    const podium = (): HTMLElement | null => screen.queryByRole('list', { name: 'Pódio' });
+
+    const show = (status: MatchStatus, hands = [past]): void => {
+      state.match = {
+        match: buildMatch({
+          handsPlayed: hands.filter((hand) => hand.closedAt !== null).length,
+          owner: USER.id,
+          status,
+        }),
+        hands,
+        stale: false,
+        error: null,
+      };
+    };
+
+    // The page reads the match from a live listener, so it renders again by itself.
+    const close = (page: ReturnType<typeof renderMatch>): void => {
+      show(MatchStatus.CLOSED);
+      page.rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+    };
+
+    it('shows the podium and the scoreboard in the page on wide screens, without a side panel', () => {
+      setScreen('wide');
+      show(MatchStatus.CLOSED);
+      renderMatch();
+
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+      expect(podium()).toBeInTheDocument();
+      expect(board()).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+    });
+
+    it('opens on the scoreboard on phones, with the podium and without the table', () => {
+      setScreen('phone');
+      show(MatchStatus.CLOSED);
+      renderMatch();
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Placar',
+        'Histórico',
+      ]);
+      expect(screen.getByRole('tab', { name: 'Placar' })).toHaveAttribute('aria-selected', 'true');
+      expect(podium()).toBeInTheDocument();
+      expect(board()).toBeInTheDocument();
+      expect(window.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('goes from the table to the top of the podium on phones as it closes', () => {
+      setScreen('phone');
+      show(MatchStatus.AWAITING);
+
+      const page = renderMatch();
+
+      close(page);
+
+      expect(podium()).toBeInTheDocument();
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+    });
+
+    it('stays on the history as it closes', async () => {
+      setScreen('phone');
+      show(MatchStatus.AWAITING);
+
+      const page = renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+      close(page);
+
+      expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+    });
+
+    it.each(['phone', 'wide'] as const)(
+      'shows only that there are no results on a %s screen when no hand was closed',
+      (size) => {
+        setScreen(size);
+        show(MatchStatus.CLOSED, [buildHand()]);
+        renderMatch();
+
+        expect(screen.getByText('Jogo encerrado sem resultados')).toBeInTheDocument();
+        expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+        expect(board()).not.toBeInTheDocument();
+      },
+    );
+  });
+
   describe('when the hand in progress ends', () => {
     const open = buildHand({ index: 1, bids: [1, 0, 1], tricksWon: [1, 1, 1] });
     const past = buildHand({ bids: [1, 0, 1], tricksWon: [1, 1, 1], closedAt: new Date(0) });

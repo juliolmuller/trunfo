@@ -39,7 +39,7 @@ Who only follows a match, signed in or not, sees less of the table than the peop
 | `BIDDING`         | The bids, their sum and whose turn it is | The bids and their sum        |
 | `PLAYING`         | The bids and their sum                   | The same                      |
 | `SCORING`         | The results as they come in              | No table                      |
-| `CLOSED`          | The podium                               | The same                      |
+| `CLOSED`          | No table: the podium and the scoreboard  | The same                      |
 
 Everyone sees the scoreboard from the start of the match, with zeros until the first hand is closed, and the history and the players' pages once a hand was closed.
 
@@ -214,7 +214,8 @@ Each player has a page of their own in the match, with only their data ([D29](./
 - The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results.
 - Closing asks first. With a hand in progress, the confirmation warns that it won't count in the scoreboard.
 - A closed match shows the podium: everyone in the first, second and third places among the players still at the table. Who left before the end is not on it ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)). Tied players share their place, with their avatars stacked and their names joined ([D44](./decisions.md#d44-tied-players-are-stacked-on-the-podium)), so there can be more than three people on it, and a place filled by a tie above it is left out, as in `1, 1, 3` ([D36](./decisions.md#d36-tied-players-share-a-step-of-the-podium)).
-- A match closed with no closed hand has no results, so it shows an empty state instead of the podium. There, its owner can reopen it: it goes back to `PLAYERS_JOINING`, and a hand that was in progress is discarded. The security rules enforce this ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)).
+- The final scoreboard sits below the podium, in the same card, instead of in the side panel of wide screens. On phones both are in the _Placar_ tab, which is the one that opens, and there is no _Mesa_ tab ([D56](./decisions.md#d56-a-closed-match-shows-the-scoreboard-below-the-podium)).
+- A match closed with no closed hand has no results, so it shows an empty state instead of the podium and the scoreboard. There, its owner can reopen it: it goes back to `PLAYERS_JOINING`, and a hand that was in progress is discarded. The security rules enforce this ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)).
 
 ## Installing the app
 

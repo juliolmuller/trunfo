@@ -6,6 +6,7 @@ import {
   closePeople,
   createMatch,
   dealHand,
+  expectOpenTab,
   expectTotals,
   newPerson,
   openTab,
@@ -196,9 +197,8 @@ test('everyone follows the owner back a phase, and a match closed halfway counts
   await renato.getByRole('dialog').getByRole('button', { name: 'Encerrar' }).click();
 
   for (const person of [renato, acacio, victor]) {
-    await openTab(person, 'Mesa');
+    await expectOpenTab(person, 'Placar');
     await expect(person.getByText('Renato venceu com +10 pontos')).toBeVisible();
-    await openTab(person, 'Placar');
     await expectTotals(person, { Renato: '+10', Acácio: '0' });
     await openTab(person, 'Histórico');
     await expect(person.getByRole('button', { name: /^Partida \d/ })).toHaveCount(1);

@@ -55,6 +55,18 @@ function renderPodium(...scores: number[]): HTMLElement[] {
 }
 
 describe('ClosedPanel', () => {
+  it('shows the scoreboard of every player below the podium', () => {
+    renderPodium(40, 30, 20, 10);
+
+    const board = screen.getByRole('table', { name: 'Placar acumulado do jogo' });
+
+    expect(within(board).getByText('Player 4')).toBeInTheDocument();
+    expect(
+      screen.getByRole('list', { name: 'Pódio' }).compareDocumentPosition(board)
+        & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it('shows the first three places, from the winner', () => {
     const places = renderPodium(40, 30, 20, 10);
 
@@ -63,7 +75,9 @@ describe('ClosedPanel', () => {
       expect.stringContaining('Player 2'),
       expect.stringContaining('Player 3'),
     ]);
-    expect(screen.queryByText('Player 4')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list', { name: 'Pódio' })).queryByText('Player 4'),
+    ).not.toBeInTheDocument();
     expect(screen.getByText('Player 1 venceu com +40 pontos')).toBeInTheDocument();
   });
 
@@ -85,7 +99,9 @@ describe('ClosedPanel', () => {
       expect(within(first!).getByText('Player 1 e Player 2')).toBeInTheDocument();
       expect(within(third!).getByLabelText('3º lugar')).toBeInTheDocument();
       expect(within(third!).getByText('Player 3 e Player 4')).toBeInTheDocument();
-      expect(screen.queryByText(/Player 5/)).not.toBeInTheDocument();
+      expect(
+        within(screen.getByRole('list', { name: 'Pódio' })).queryByText(/Player 5/),
+      ).not.toBeInTheDocument();
       expect(screen.getByText('Empate na liderança com +40 pontos')).toBeInTheDocument();
     });
 

@@ -557,3 +557,14 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see, and stops the loads still waiting for it.
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
+
+## D56. A closed match shows the scoreboard below the podium
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** for a closed match, the side panel of [D17](#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens) and "The match still opens on _Mesa_" in [D33](#d33-the-scoreboard-is-the-first-tab-on-phones)
+
+Once a match is over, the podium and the scoreboard tell the same story, but the first sat on the table's place and the second beside it, or in another tab. Ju asked for them together. So:
+
+- The final scoreboard sits below the podium, in the same card, on every screen. It keeps a readable width, so each name is near its score.
+- Wide screens have no side panel then. The history stays below the card.
+- Phones have no _Mesa_ tab then, and the match opens on _Placar_. When the owner closes it, phones go to the top of that tab, except for someone reading _Histórico_, as in [D34](#d34-the-end-of-a-hand-opens-the-scoreboard-on-phones).
+- A match closed without results ([D39](#d39-a-match-closed-without-results-can-be-reopened)) shows only its empty state, without a scoreboard, even if a hand was in progress.

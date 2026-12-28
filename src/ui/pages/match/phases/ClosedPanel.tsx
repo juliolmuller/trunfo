@@ -4,6 +4,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
+import Divider from '@mui/material/Divider';
 import Stack from '@mui/material/Stack';
 import { keyframes } from '@mui/material/styles';
 import Typography from '@mui/material/Typography';
@@ -18,6 +19,7 @@ import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { useAction } from '../../../components/useAction';
 import { formatList, formatScore } from '../../../i18n/format';
 import { t } from '../../../i18n/t';
+import { ScoreboardPanel } from '../ScoreboardPanel';
 import { type MatchView } from '../types';
 
 const rise = keyframes`
@@ -183,10 +185,11 @@ function NoResults({ view: { isOwner, match } }: { view: MatchView }): ReactNode
 }
 
 /**
- * The end of the match: the winner, or the tie for the lead, and a podium of
- * who was still at the table.
+ * The end of the match: the winner, or the tie for the lead, a podium of who
+ * was still at the table and, below it, the final scoreboard.
  */
-function Results({ view: { hands, match } }: { view: MatchView }): ReactNode {
+function Results({ view }: { view: MatchView }): ReactNode {
+  const { hands, match } = view;
   const players = scoreboardPlayers(match.players, hands, { includeInactive: false });
   const places = podium(scoreboard(players, hands, match.settings));
   const leaders = places[0]?.rows ?? [];
@@ -247,6 +250,11 @@ function Results({ view: { hands, match } }: { view: MatchView }): ReactNode {
           )}
         </Stack>
       </CardContent>
+      <Divider />
+      {/* Narrow enough for the eye to go from a name to its score. */}
+      <Box sx={{ maxWidth: 720, mx: 'auto' }}>
+        <ScoreboardPanel view={view} embedded />
+      </Box>
     </Card>
   );
 }
