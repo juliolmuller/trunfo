@@ -117,7 +117,7 @@ export const ptBR = {
   'home.myMatches': 'Seus jogos',
   'home.toFollow': 'Outros jogos em andamento',
   'home.toFollow.error': 'Não deu para carregar os outros jogos em andamento.',
-  'home.toFollow.showAll': 'Ver todos ({count})',
+  'home.loadMore': 'Carregar mais',
   'home.showClosed': 'Exibir jogos encerrados',
   'home.noneOpen.title': 'Nenhum jogo aberto agora',
   'home.noneOpen.body': 'Para rever os antigos, ative “Exibir jogos encerrados”.',

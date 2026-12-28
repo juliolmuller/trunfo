@@ -121,7 +121,7 @@ test('a player finds their matches on the home page, and a new name changes only
       .getByRole('region', { name: 'Outros jogos em andamento' })
       .getByRole('heading', { level: 3 }),
   ).toHaveText(['Ano-novo']);
-  await expect(cards).toHaveText(['Ano-novo', 'Natal', 'Páscoa']);
+  await expect(cards).toHaveText(['Natal', 'Páscoa', 'Ano-novo']);
   await expect(
     acacio.getByRole('link').filter({ hasText: 'Posse oferecida a você' }),
   ).toContainText('Natal');
@@ -139,7 +139,7 @@ test('a player finds their matches on the home page, and a new name changes only
       .getByRole('region', { name: 'Outros jogos em andamento' })
       .getByRole('heading', { level: 3 }),
   ).toHaveText(['Ano-novo']);
-  await expect(cards).toHaveText(['Ano-novo', 'Natal', 'Só na organização', 'Páscoa']);
+  await expect(cards).toHaveText(['Natal', 'Só na organização', 'Páscoa', 'Ano-novo']);
 
   // The new name reaches the open match, live. The closed one stays as played.
   await acacio.getByRole('button', { name: 'Sua conta' }).click();
