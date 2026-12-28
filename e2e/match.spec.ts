@@ -398,11 +398,11 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
 
   const total = (list: string, player: string) =>
     page.getByRole('list', { name: list }).getByRole('listitem').filter({ hasText: player });
-  // Enter waits a moment before moving on, so a double tap doesn't.
+  // Ctrl + Enter waits a moment before moving on, so a double tap doesn't.
   const moveOn = async (button: string, heading: string): Promise<void> => {
     await expect(page.getByRole('button', { name: button })).toBeEnabled();
     await expect(async () => {
-      await page.keyboard.press('Enter');
+      await page.keyboard.press('Control+Enter');
       await expect(page.getByRole('heading', { name: heading })).toBeVisible({ timeout: 1000 });
     }).toPass();
   };
@@ -411,7 +411,7 @@ test('the owner runs a whole hand from the keyboard @desktop', async ({ page }) 
   await moveOn('Dar as cartas', 'Partida 1');
   await page.keyboard.type('12');
   await expect(page.getByRole('dialog').getByRole('img', { name: '12 cartas' })).toBeVisible();
-  await page.keyboard.press('Enter');
+  await page.keyboard.press('Control+Enter');
   await expect(
     page.getByRole('radiogroup', { name: 'Quantas rodadas Bia vai fazer?' }),
   ).toBeVisible();

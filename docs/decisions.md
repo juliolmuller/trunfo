@@ -557,3 +557,15 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see, and stops the loads still waiting for it.
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
+
+## D53. Ctrl + Enter moves the match on
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** "Enter also moves the match to its next phase" in [D24](#d24-the-owner-runs-a-hand-from-the-keyboard)
+
+Enter ran the main action of each phase wherever the focus was. Ju finds it too easy to press by accident for something that changes the state of the match, and Enter already has its own uses in HTML controls, such as clicking. So:
+
+- Ctrl + Enter starts the match, deals, opens the bidding, starts playing, collects the results and closes the hand. Cmd + Enter does the same, for Macs. It is an exception to combinations being left to the browser.
+- That includes the window where the cards are chosen, since confirming it starts the hand. Enter alone does nothing with the number typed there.
+- Enter still records a bid or a result, and saves forms. That is done many times in each hand, changes one value, and can be corrected with Backspace.
+- A button in focus is still pressed by Enter, as anywhere on the web and as [accessibility](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) requires.
+- The one-second wait of D24 stays, so pressing the keys twice doesn't skip a phase.

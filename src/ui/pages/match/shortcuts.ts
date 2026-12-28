@@ -6,6 +6,7 @@ import { MIN_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
 
 import { type MessageKey } from '../../i18n/t';
+import { CTRL_ENTER } from '../../keyboard/KeyCap';
 import { type MatchView } from './types';
 
 export interface Shortcut {
@@ -41,8 +42,8 @@ function entryOf(view: MatchView): Entry {
 }
 
 /**
- * What Enter moves the match on to, for the owner, while the button of the
- * phase is enabled.
+ * What Ctrl + Enter moves the match on to, for the owner, while the button of
+ * the phase is enabled.
  */
 function phaseActionOf(view: MatchView, reordering: boolean): MessageKey | null {
   const { currentHand: hand, match } = view;
@@ -146,11 +147,12 @@ export function shortcutsFor(
   { reordering = false, tableShown = true }: { reordering?: boolean; tableShown?: boolean } = {},
 ): Shortcut[] {
   const entry = tableShown ? entryOf(view) : null;
-  const enter = entry?.confirms ?? (tableShown ? phaseActionOf(view, reordering) : null);
+  const action = tableShown && !entry ? phaseActionOf(view, reordering) : null;
 
   return [
     ...(entry ? [{ does: entry.number, keys: ['0 a 9'] }] : []),
-    ...(enter ? [{ does: enter, keys: ['Enter'] }] : []),
+    ...(entry ? [{ does: entry.confirms, keys: ['Enter'] }] : []),
+    ...(action ? [{ does: action, keys: [CTRL_ENTER] }] : []),
     ...(entry
       ? ([
           { does: 'keyboard.does.step', keys: ['←', '→', '↑', '↓'] },

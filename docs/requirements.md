@@ -180,9 +180,9 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 
 Whoever has a keyboard can enter their numbers and, as the owner, run a whole hand without a mouse ([D24](./decisions.md#d24-the-owner-runs-a-hand-from-the-keyboard)):
 
-- Digits and arrow keys select a bid, a result or the cards per hand, and Enter records it. Selecting never saves anything.
+- Digits and arrow keys select a bid, a result or the cards per hand. Enter records a bid or a result. Selecting never saves anything.
 - Two digits typed one after the other make one number when it exists in the hand: `1` `0` is 10 with 10 cards or more, and 0 with fewer.
-- Enter also runs the main action of the phase: start the match, deal, start playing, collect the results and close the hand.
+- Ctrl + Enter (or Cmd + Enter) runs the main action of the phase: start the match, deal, open the bidding with the chosen cards, start playing, collect the results and close the hand. Enter alone never does, unless the button itself is in focus ([D53](./decisions.md#d53-ctrl--enter-moves-the-match-on)).
 - A number typed for a player who submits it themselves meanwhile is dropped, never recorded for the next player.
 - With no number selected, Backspace opens the last bid or result the owner recorded in the phase, for correction. It needs Enter to save, like any other.
 - While collecting the results, Page Down and Page Up choose whose result comes next, without saving anything.
