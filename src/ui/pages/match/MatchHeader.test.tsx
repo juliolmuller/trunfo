@@ -150,10 +150,10 @@ describe('MatchHeader', () => {
       expect(screen.getByText(text)).toBeInTheDocument();
     });
 
-    it('is left out while unknown', () => {
+    it('leaves only its room while unknown, so the page never jumps', () => {
       renderHeader(OWNER);
 
-      expect(screen.queryByText(/^Conectados/)).not.toBeInTheDocument();
+      expect(screen.getByText(/^Conectados/)).not.toBeVisible();
     });
   });
 });
