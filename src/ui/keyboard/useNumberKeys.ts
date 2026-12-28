@@ -85,10 +85,9 @@ export interface NumberKeys {
 }
 
 /**
- * Enters a number with digits, arrows, Home, End, Backspace and Enter, or Ctrl.
- *
- * - Enter. With the focus inside the group it always works; anywhere else on the
- *   page, while the keyboard shortcuts are on.
+ * Enters a number with digits, arrows, Home, End, Backspace and Enter (with
+ * Ctrl, if `confirmsWithCtrl`). With the focus inside the group it always
+ * works; anywhere else on the page, while the keyboard shortcuts are on.
  */
 export function useNumberKeys({
   confirmsWithCtrl = false,
