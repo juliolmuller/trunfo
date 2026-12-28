@@ -122,6 +122,19 @@ describe('loadHome', () => {
     expect(known.subscribed).toEqual([]);
   });
 
+  it('does not go on to the matches of someone who signs out meanwhile', async () => {
+    known.matches = [buildMatch({ id: 'm1' })];
+    known.slow = 'offered';
+
+    const loading = loadHome();
+
+    await waitForHeld();
+    signIn(null);
+    await loading;
+
+    expect(known.subscribed).toEqual(['mine:ana', 'offered:ana', 'toFollow:ana']);
+  });
+
   it('goes on to the latest open matches, up to three', async () => {
     known.matches = [
       buildMatch({ id: 'closed', status: MatchStatus.CLOSED }),

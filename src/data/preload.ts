@@ -47,6 +47,7 @@ const MATCHES_AHEAD = 3;
  * background, being what they most likely open next.
  */
 export async function loadHome(): Promise<void> {
+  const session = currentSession();
   const userId = await loadSession();
 
   if (!userId) {
@@ -58,6 +59,10 @@ export async function loadHome(): Promise<void> {
     offeredMatchesSource.load(userId),
     matchesToFollowSource.load(userId),
   ]);
+
+  if (session !== currentSession()) {
+    return;
+  }
 
   matches
     .filter(({ status }) => status !== MatchStatus.CLOSED)
