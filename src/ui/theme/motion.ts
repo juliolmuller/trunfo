@@ -1,3 +1,5 @@
+import { keyframes } from '@mui/material/styles';
+
 /**
  * The motion of Material 3 on Android, with the values of its component library
  * (https://github.com/material-components/material-components-android/blob/master/docs/theming/Motion.md).
@@ -35,3 +37,15 @@ export const EMPHASIZED =
  * `motionEasingEmphasizedDecelerate`, for what enters the screen.
  */
 export const EMPHASIZED_DECELERATE = 'cubic-bezier(0.05, 0.7, 0.1, 1)';
+
+const appear = keyframes`
+  from { opacity: 0; }
+`;
+
+/**
+ * The animation of anything that stands for content still loading: it shows up
+ * only after a while, since one shown for an instant reads as a flicker.
+ */
+export function loaderAppear(delayMs = 400): string {
+  return `${appear} 200ms linear ${delayMs}ms backwards`;
+}

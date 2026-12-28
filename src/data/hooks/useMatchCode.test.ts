@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { matchCodeSource } from '../matchSources';
 import { useMatchCode } from './useMatchCode';
 
 const data = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ function answer(code: null | string): void {
 }
 
 beforeEach(() => {
+  matchCodeSource.forget();
   vi.clearAllMocks();
   data.subscribeMatchCode.mockReturnValue(data.unsubscribe);
 });
@@ -51,6 +53,25 @@ describe('useMatchCode', () => {
 
     expect(result.current).toBeNull();
     expect(data.unsubscribe).toHaveBeenCalled();
+  });
+
+  it('hides the code once the database refuses it', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const { result, unmount } = renderHook(() =>
+      useMatchCode('m1', { canSee: true, isOwner: false }),
+    );
+
+    answer('K7M2QX');
+    act(() => data.subscribeMatchCode.mock.lastCall?.[2](new Error('permission-denied')));
+
+    expect(result.current).toBeNull();
+    unmount();
+
+    // Coming back within the few minutes the code is kept changes nothing.
+    expect(
+      renderHook(() => useMatchCode('m1', { canSee: true, isOwner: false })).result.current,
+    ).toBeNull();
   });
 
   describe('when the match has no code', () => {

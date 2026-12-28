@@ -1,14 +1,18 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type PresenceEntry } from '~/domain/presence';
 import { type Match } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 
+import { LINGER_MS } from '../live';
 import { connectToMatch } from '../presence';
 import { useConnected } from './useConnected';
 
+const session = vi.hoisted(() => ({ number: 0 }));
+
 vi.mock('../firebase', () => ({ hasRealtimeDatabase: true }));
+vi.mock('../session', () => ({ currentSession: () => session.number }));
 vi.mock('../presence', () => ({ connectToMatch: vi.fn() }));
 
 const MATCH = buildMatch({
@@ -27,6 +31,10 @@ beforeEach(() => {
 
       return disconnect;
     });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const connectedAs = (): unknown[] =>
@@ -84,6 +92,72 @@ describe('useConnected', () => {
       ]),
     );
     expect(disconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts from the last count when the person comes back to the match', async () => {
+    const { unmount } = renderHook(() => useConnected(MATCH, 'ana'));
+
+    await waitFor(() => expect(connectToMatch).toHaveBeenCalled());
+    act(() => emit(['ana', null]));
+    unmount();
+
+    const { result } = renderHook(() => useConnected(MATCH, 'ana'));
+
+    expect(result.current).toEqual({ players: 1, spectators: 1 });
+  });
+
+  describe('when the session ends', () => {
+    it('starts over, even once the same user is back', async () => {
+      const { rerender, result } = renderHook(({ userId }) => useConnected(MATCH, userId), {
+        initialProps: { userId: 'bia' as null | string },
+      });
+
+      await waitFor(() => expect(connectToMatch).toHaveBeenCalledTimes(1));
+      act(() => emit(['ana', null]));
+
+      session.number += 1;
+      rerender({ userId: null });
+      expect(result.current).toBeNull();
+
+      rerender({ userId: 'bia' });
+      expect(result.current).toBeNull();
+
+      await waitFor(() => expect(connectToMatch).toHaveBeenCalledTimes(2));
+      act(() => emit(['ana', null]));
+      expect(result.current).toEqual({ players: 1, spectators: 1 });
+    });
+
+    it('does not open the match with the count from before', async () => {
+      const { unmount } = renderHook(() => useConnected(MATCH, 'ana'));
+
+      await waitFor(() => expect(connectToMatch).toHaveBeenCalled());
+      act(() => emit(['ana', null]));
+      unmount();
+      session.number += 1;
+
+      expect(renderHook(() => useConnected(MATCH, 'ana')).result.current).toBeNull();
+    });
+  });
+
+  it('does not bring an old count back after a visit without an answer', async () => {
+    const first = renderHook(() => useConnected(MATCH, 'ana'));
+
+    await waitFor(() => expect(connectToMatch).toHaveBeenCalledTimes(1));
+    act(() => emit(['ana', null]));
+    first.unmount();
+
+    const later = Date.now() + LINGER_MS + 1;
+
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+
+    const second = renderHook(() => useConnected(MATCH, 'ana'));
+
+    expect(second.result.current).toBeNull();
+    second.unmount();
+
+    const { result } = renderHook(() => useConnected(MATCH, 'ana'));
+
+    expect(result.current).toBeNull();
   });
 
   it('leaves the match with the page', async () => {

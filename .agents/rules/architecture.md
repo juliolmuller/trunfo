@@ -46,7 +46,8 @@ Rules for every layer:
 
 ## Data and real time
 
-- **Subscribe, don't poll.** Screens that show a match subscribe to it and update live. Unsubscribe when the screen unmounts.
+- **Subscribe, don't poll.** Screens that show a match subscribe to it and update live. They share one subscription for the same data, never a listener of their own, and it ends a few minutes after the last screen that follows it closes.
+- **Pages open with their data** ([D49](../../docs/decisions.md#d49-pages-open-with-their-data)). A page's data loads before the page opens, while the previous one stays on screen, but only for a short, limited time. A slow or failed load, or a change of page the browser animated itself, opens the page without it, so every page also handles data that is missing. Anything that stands for content still loading appears after a short delay, so a quick load never flashes it.
 - **The database is the single source of truth.** Do not keep a second, writable copy of match state. A read-only cache of the last known match snapshot is allowed so the app can show it offline, clearly marked as possibly out of date, and replaced as soon as live data arrives. Other local state is only for UI concerns (an open dialog, an unsent form).
 - **Writes are small and targeted.** Write only the fields that changed (a bid, a result, the status), not the whole match, so concurrent writes from different players don't overwrite each other. When a transition changes several fields together (for example, submitting a bid and passing `playerTurn` to the next player), write them in one atomic multi-path update, so a failure never leaves a half-applied transition. Use transactions where two people can change the same value.
 - **Show connection state.** When the client is offline, say so and disable actions that need the network.

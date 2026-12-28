@@ -50,18 +50,68 @@ export function pageMotion({
 }
 
 let animatedByBrowser = false;
+let openedByBrowser = false;
 
 // Caught before the router's own listener, which navigates right away.
 window.addEventListener(
   'popstate',
   (event) => {
     animatedByBrowser = event.hasUAVisualTransition;
+    // The loaders of the page start within the event.
+    openedByBrowser = animatedByBrowser;
+    setTimeout(() => {
+      openedByBrowser = false;
+    });
   },
   { capture: true },
 );
 
 export function isAnimatedByBrowser(): boolean {
   return animatedByBrowser;
+}
+
+/**
+ * How long a page may keep the previous one on screen while its data loads. Up
+ * to a second, a person feels they are still in control
+ * (https://www.nngroup.com/articles/response-times-3-important-limits/).
+ */
+const HOLD_MS = 800;
+
+/**
+ * The same for the first page, which comes after a loader and not a page: it
+ * may as well wait longer and show up whole.
+ */
+const FIRST_HOLD_MS = 3_000;
+
+let firstOpened = false;
+
+/**
+ * Puts a navigation off until the page has its data, so it opens complete
+ * instead of flashing a loader. A slow load opens the page anyway, with its own
+ * loader. A page the browser already animated is never held up, as the old one
+ * would show again. The load goes on either way.
+ */
+export async function holdPage(load: () => Promise<unknown>): Promise<null> {
+  const loaded = load().catch((error: unknown) => {
+    console.error('[route] could not load ahead', error);
+  });
+
+  if (openedByBrowser) {
+    return null;
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  await Promise.race([
+    loaded,
+    new Promise((resolve) => {
+      timer = setTimeout(resolve, firstOpened ? HOLD_MS : FIRST_HOLD_MS);
+    }),
+  ]);
+  clearTimeout(timer);
+  firstOpened = true;
+
+  return null;
 }
 
 /**

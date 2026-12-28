@@ -39,6 +39,7 @@ import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { useKeyHint } from '../../keyboard/KeyCap';
 import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { useSignIn } from '../../layout/AccountMenu';
+import { loaderAppear } from '../../theme/motion';
 import { keepMatchPass } from '../match/matchPass';
 
 const heroCards = [
@@ -337,7 +338,11 @@ function MyMatches({ showClosed, userId }: { showClosed: boolean; userId: string
         ))}
         {loading
           && [0, 1, 2].map((key) => (
-            <Grid key={`loading-${key}`} size={{ xs: 12, sm: 6, lg: 4 }}>
+            <Grid
+              key={`loading-${key}`}
+              size={{ xs: 12, sm: 6, lg: 4 }}
+              sx={{ animation: loaderAppear() }}
+            >
               <Skeleton variant="rounded" height={120} />
             </Grid>
           ))}
