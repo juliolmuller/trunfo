@@ -6,6 +6,7 @@ import {
   closePeople,
   createMatch,
   dealHand,
+  instanceHolders,
   newPerson,
   pick,
   qrCodeUrl,
@@ -223,10 +224,13 @@ test('a phone back from offline does not take the match from the one used meanwh
   const url = await createMatch(renato, 'Dois celulares');
 
   await addGuest(renato, 'Teca');
+  await expect.poll(() => instanceHolders(url)).toHaveLength(1);
+
+  const [firstPhone] = await instanceHolders(url);
+
   await renato.context().setOffline(true);
   await expect(renato.getByText(/^Você está sem internet/)).toBeVisible();
 
-  // The server may not have noticed yet that the first phone is gone.
   const other = await newPerson(browser, baseURL);
   const elsewhere = { name: 'Este jogo está aberto em outro lugar' };
   const useHere = other.getByRole('button', { name: 'Usar aqui' });
@@ -234,12 +238,16 @@ test('a phone back from offline does not take the match from the one used meanwh
 
   await signIn(other, 'Renato');
   await other.goto(url);
-  await expect(useHere.or(menu)).toBeVisible();
+  // It is asked only if the server hasn't noticed yet that the first phone is
+  // gone. The page shows before the server answers, so only the server can tell
+  // that the match is in use here now.
+  await expect(async () => {
+    if (await useHere.isVisible()) {
+      await useHere.click();
+    }
 
-  if (await useHere.isVisible()) {
-    await useHere.click();
-  }
-
+    expect(await instanceHolders(url)).not.toContain(firstPhone);
+  }).toPass({ timeout: 10_000 });
   await expect(menu).toBeVisible();
 
   await renato.context().setOffline(false);

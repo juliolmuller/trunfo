@@ -26,11 +26,16 @@ export async function resetEmulators(): Promise<void> {
   ]);
 }
 
+interface Place {
+  connections?: Record<string, true>;
+  holder: string;
+}
+
 /**
- * How many connections the server counts in the places where the match is in
- * use (`instances` in the Realtime Database), which only their users can read.
+ * The places where the match is in use, one for each user (`instances` in the
+ * Realtime Database), which only their users can read.
  */
-export async function countInstances(matchUrl: string): Promise<number> {
+async function placesInUse(matchUrl: string): Promise<Place[]> {
   const matchId = new URL(matchUrl).pathname.split('/').pop();
   const response = await fetch(`${DATABASE}/instances/${matchId}.json?ns=${PROJECT}-default-rtdb`, {
     headers: { Authorization: 'Bearer owner' },
@@ -40,13 +45,27 @@ export async function countInstances(matchUrl: string): Promise<number> {
     throw new Error(`Could not read the instances: ${response.status}`);
   }
 
-  const places = (await response.json()) as null | Record<
-    string,
-    { connections?: Record<string, true> }
-  >;
+  return Object.values(((await response.json()) as null | Record<string, Place>) ?? {});
+}
 
-  return Object.values(places ?? {}).flatMap(({ connections }) => Object.keys(connections ?? {}))
-    .length;
+/**
+ * How many connections the server counts in the places where the match is in
+ * use.
+ */
+export async function countInstances(matchUrl: string): Promise<number> {
+  const places = await placesInUse(matchUrl);
+
+  return places.flatMap(({ connections }) => Object.keys(connections ?? {})).length;
+}
+
+/**
+ * Which instance of the app the server has as the one in use, for each user in
+ * the match. It stays after that instance is gone, until another takes over.
+ */
+export async function instanceHolders(matchUrl: string): Promise<string[]> {
+  const places = await placesInUse(matchUrl);
+
+  return places.map(({ holder }) => holder);
 }
 
 declare global {
