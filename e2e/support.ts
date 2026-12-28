@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page } from '@playwright/test';
 
 /**
  * The end-to-end build's own emulator project (`.env.emulator`), apart from
@@ -73,6 +73,8 @@ export async function signIn(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { name: `Oi, ${name}!` })).toBeVisible();
 }
 
+const people: BrowserContext[] = [];
+
 /**
  * A new browser context, as another person on another phone.
  */
@@ -83,7 +85,17 @@ export async function newPerson(browser: Browser, baseURL: string | undefined): 
     locale: 'pt-BR',
   });
 
+  people.push(context);
+
   return context.newPage();
+}
+
+/**
+ * Closes the browsers of everyone `newPerson` brought, which Playwright leaves
+ * open, still listening to the database, for the tests after.
+ */
+export async function closePeople(): Promise<void> {
+  await Promise.all(people.splice(0).map((context) => context.close()));
 }
 
 export interface MatchOptions {

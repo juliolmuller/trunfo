@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import {
   addGuest,
+  closePeople,
   createMatch,
   dealHand,
   expectOpenTab,
@@ -17,6 +18,10 @@ import {
 
 test.beforeEach(async () => {
   await resetEmulators();
+});
+
+test.afterEach(async () => {
+  await closePeople();
 });
 
 /**
@@ -331,9 +336,9 @@ test('a family plays a whole match while others follow it, from the first player
       await openTab(person, 'Mesa');
       await expect(person.getByText('Renato venceu com +15 pontos')).toBeVisible();
       await expect(person.getByRole('list', { name: 'Pódio' }).getByRole('listitem')).toHaveText([
-        /Renato.*\+15/,
-        /Acácio.*0/,
-        /Kevin.*−5/,
+        /Renato1º\+15 pontos/,
+        /Acácio2º0 pontos/,
+        /Kevin3º−5 pontos/,
       ]);
     }
 
