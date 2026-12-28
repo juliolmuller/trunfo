@@ -478,7 +478,7 @@ Ju asked for the match header to show how many players and how many spectators a
 - `presence/{matchId}/{connectionId}` holds one entry for each connection: `true` for a spectator, or the player's user id. Each connection gets a new entry, since the server may notice that an old one dropped only after the new one is up.
 - The security rules (`firebase/database.rules.json`) let anyone, signed in or not, add an entry, as spectators need no account, but nobody can pass for another player. Anyone may also remove an entry, because the server does so for connections whose user has just signed out. Someone could therefore distort the counts on purpose. That is accepted: they are informative, and nothing in the match depends on them.
 - The same rules close everything else in that database. It held the last matches of the first app, which Ju chose to delete.
-- The counts are left out while they aren't known: offline, or without the database's URL or rules. Because of that, a failure to publish these rules is a warning in the Vercel build, and doesn't stop the release as it does for the ones of Firestore ([D20](#d20-vercel-publishes-the-security-rules)).
+- The counts are left out while they aren't known: offline, or without the database's URL or rules. Their room stays empty meanwhile: on a phone they may take a line of their own, and the page jumped when they arrived, enough to lose a tap. Because they may be left out, a failure to publish these rules is a warning in the Vercel build, and doesn't stop the release as it does for the ones of Firestore ([D20](#d20-vercel-publishes-the-security-rules)).
 - The free plan takes 100 connections at a time, plenty for a family.
 
 ## D43. Who only follows a match sees less of the table

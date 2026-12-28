@@ -94,7 +94,7 @@ export function MatchHeader({
             {t('match.youAreOwner')}
           </Typography>
         )}
-        {connected && <ConnectedCount connected={connected} />}
+        <ConnectedCount connected={connected} />
       </Stack>
       <Typography variant="h2" component="h1" sx={{ gridArea: 'title', overflowWrap: 'anywhere' }}>
         {match.name}
