@@ -61,10 +61,14 @@ declare global {
 export async function signIn(page: Page, name: string): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => 'trunfoTest' in window);
+
+  // An address takes no accents, unlike a name.
+  const account = name.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase();
+
   await page.evaluate(
     async ([displayName, email]) =>
       window.trunfoTest.signIn(displayName as string, email as string),
-    [name, `${name.toLowerCase()}@example.com`],
+    [name, `${account}@example.com`],
   );
   await expect(page.getByRole('heading', { name: `Oi, ${name}!` })).toBeVisible();
 }
@@ -218,6 +222,15 @@ export function scoreRow(page: Page, player: string) {
     .getByRole('table', { name: 'Placar acumulado do jogo' })
     .getByRole('row')
     .filter({ hasText: player });
+}
+
+/**
+ * The total of each player on the scoreboard, whatever their order there.
+ */
+export async function expectTotals(page: Page, totals: Record<string, string>): Promise<void> {
+  for (const [player, total] of Object.entries(totals)) {
+    await expect(scoreRow(page, player).getByRole('cell').last()).toHaveText(total);
+  }
 }
 
 /**
