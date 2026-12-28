@@ -22,6 +22,13 @@ import { matchUrl } from './matchUrl';
 import { OwnerMenu } from './OwnerMenu';
 import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
+/**
+ * From how wide the page is, in pixels, the actions fit beside the match's
+ * name. It is the page that counts and not the screen, since the side panel can
+ * leave little room on a wide one.
+ */
+const ROOM_FOR_ACTIONS = '@680';
+
 export function MatchHeader({
   connected,
   onShowTable,
@@ -70,12 +77,19 @@ export function MatchHeader({
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', sm: 'minmax(0, 1fr) auto auto' },
+        gridTemplateColumns: {
+          xs: 'minmax(0, 1fr) auto',
+          sm: 'auto auto minmax(0, 1fr)',
+          [ROOM_FOR_ACTIONS]: 'minmax(0, 1fr) auto auto',
+        },
         // The actions sit at the right: of the title on a phone, where the status
-        // needs the whole width, and of both lines on wider screens.
+        // needs the whole width, and of both lines where there is room. In between,
+        // such as beside the scoreboard on a small laptop, they go below the title,
+        // which would be left with too little room.
         gridTemplateAreas: {
           xs: '"status status" "title actions"',
-          sm: '"status shortcuts actions" "title shortcuts actions"',
+          sm: '"status status status" "title title title" "actions shortcuts ."',
+          [ROOM_FOR_ACTIONS]: '"status shortcuts actions" "title shortcuts actions"',
         },
         columnGap: 1,
         rowGap: 0.75,

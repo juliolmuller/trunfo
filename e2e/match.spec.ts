@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import {
   addGuest,
+  chooseOwnerAction,
   closePeople,
   countInstances,
   createMatch,
@@ -11,6 +12,7 @@ import {
   newPerson,
   openTab,
   pick,
+  playHand,
   qrCodeUrl,
   recordFor,
   resetEmulators,
@@ -263,6 +265,48 @@ test('a player who scans the QR code joins without typing, and the code leaves t
   await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
   await expect(bruno.getByText('Você está no jogo!')).toBeVisible();
   await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
+});
+
+test('the page keeps readable beside the scoreboard on a screen between phone and desktop @desktop', async ({
+  page,
+}) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Domingo em família');
+  await addGuest(page, 'Bia');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await playHand(page, 1, { Ana: { bid: 1, tricksWon: 1 }, Bia: { bid: 0, tricksWon: 0 } });
+  await chooseOwnerAction(page, 'Gerenciar jogadores');
+
+  const title = page.getByRole('heading', { level: 1 });
+  const welcome = page.getByRole('heading', { name: 'Recebendo jogadores' });
+  const players = page.getByRole('list', { name: 'Jogadores na mesa' });
+  const menu = page.getByRole('button', { name: 'Ações do dono do jogo' });
+  const boxes = async () => ({
+    menu: (await menu.boundingBox())!,
+    players: (await players.boundingBox())!,
+    title: (await title.boundingBox())!,
+    welcome: (await welcome.boundingBox())!,
+  });
+
+  // The panel leaves about a phone's width: one thing below the other.
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(async () => {
+    const at = await boxes();
+
+    expect(at.menu.y).toBeGreaterThanOrEqual(at.title.y + at.title.height);
+    expect(at.players.y).toBeGreaterThan(at.welcome.y + at.welcome.height);
+    expect(at.players.x).toBeLessThan(at.welcome.x + at.welcome.width);
+    expect(at.players.width).toBeGreaterThan(350);
+  }).toPass({ timeout: 10_000 });
+
+  // With room for both, they go side by side.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(async () => {
+    const at = await boxes();
+
+    expect(at.menu.x).toBeGreaterThanOrEqual(at.title.x + at.title.width);
+    expect(at.players.x).toBeGreaterThan(at.welcome.x + at.welcome.width);
+  }).toPass({ timeout: 10_000 });
 });
 
 test('a player opens a match by its code, only while it is accepting players', async ({

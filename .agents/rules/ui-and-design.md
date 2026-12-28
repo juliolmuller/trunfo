@@ -35,7 +35,8 @@ Two main contexts:
 Rules:
 
 - Design and build for the smallest screen first, then add layouts at MUI breakpoints.
-- Test every screen at least at 360 px wide (small phone), a tablet width and 1280 px or more.
+- What sits beside the scoreboard panel, or in a column, is laid out by its own width with a container query (`'@720'` in `sx`), not by the screen's: the panel can leave a phone's width on a laptop.
+- Test every screen at least at 360 px wide (small phone), a tablet width, 900 px (where the side panel comes in) and 1280 px or more.
 - Tables with many players (up to 20) must stay readable on a phone: sticky player names, horizontal scroll inside the table only, or a card layout instead of a table.
 
 ## PWA
