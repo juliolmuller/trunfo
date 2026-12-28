@@ -107,8 +107,14 @@ test('the owner offers the match until someone takes it, and goes on as a player
   await chooseOwnerAction(kevin, 'Encerrar o jogo');
   await kevin.getByRole('dialog').getByRole('button', { name: 'Encerrar' }).click();
   await openTab(kevin, 'Mesa');
+  await expect(kevin.getByText('Encerrado', { exact: true })).toBeVisible();
   await offerTo(kevin, 'Acácio');
   await acacio.getByRole('button', { name: 'Aceitar' }).click();
   await isOwner(acacio);
   await isNotOwner(kevin);
+
+  // Taking it doesn't open the match again.
+  for (const person of [acacio, kevin]) {
+    await expect(person.getByText('Encerrado', { exact: true })).toBeVisible();
+  }
 });
