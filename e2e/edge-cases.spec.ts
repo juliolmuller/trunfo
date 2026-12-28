@@ -24,16 +24,18 @@ test.afterEach(async () => {
 
 /**
  * Renato, the owner; Acácio, on his own phone; and Teca, a guest, with a hand
- * dealt and Renato's bid placed, so it is Acácio's turn.
+ * dealt and Renato's bid placed, so it is Acácio's turn. Returns Acácio's
+ * page.
  */
 async function reachAcacioTurn(
   renato: Page,
   browser: Browser,
   baseURL: string | undefined,
-): Promise<{ acacio: Page; url: string }> {
+): Promise<Page> {
   await signIn(renato, 'Renato');
 
-  const url = await createMatch(renato, 'Ao mesmo tempo');
+  await createMatch(renato, 'Ao mesmo tempo');
+
   const acacio = await newPerson(browser, baseURL);
 
   await signIn(acacio, 'Acácio');
@@ -47,7 +49,7 @@ async function reachAcacioTurn(
   await renato.getByRole('button', { name: 'Confirmar palpite' }).click();
   await expect(acacio.getByText('Sua vez de palpitar!').first()).toBeVisible();
 
-  return { acacio, url };
+  return acacio;
 }
 
 test('a bid sent while the owner enters it never goes to the next player', async ({
@@ -55,7 +57,7 @@ test('a bid sent while the owner enters it never goes to the next player', async
   browser,
   baseURL,
 }) => {
-  const { acacio } = await reachAcacioTurn(renato, browser, baseURL);
+  const acacio = await reachAcacioTurn(renato, browser, baseURL);
 
   // Renato has a number ready for Acácio, who is faster.
   await pick(renato, 'Quantas rodadas Acácio vai fazer?', 2);
@@ -98,7 +100,7 @@ test('without internet the match is only for reading, and catches up when it is 
   browser,
   baseURL,
 }) => {
-  const { acacio } = await reachAcacioTurn(renato, browser, baseURL);
+  const acacio = await reachAcacioTurn(renato, browser, baseURL);
   const offline = acacio.getByText(/^Você está sem internet/);
 
   await acacio.context().setOffline(true);
