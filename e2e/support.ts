@@ -56,20 +56,27 @@ declare global {
 }
 
 /**
- * Signs in a fake Google account through the emulator build's test hook.
+ * Signs in a fake Google account through the emulator build's test hook, on the
+ * page that is open.
  */
-export async function signIn(page: Page, name: string): Promise<void> {
-  await page.goto('/');
-  await page.waitForFunction(() => 'trunfoTest' in window);
-
+export async function signInHere(page: Page, name: string): Promise<void> {
   // An address takes no accents, unlike a name.
   const account = name.normalize('NFD').replaceAll(/\p{M}/gu, '').toLowerCase();
 
+  await page.waitForFunction(() => 'trunfoTest' in window);
   await page.evaluate(
     async ([displayName, email]) =>
       window.trunfoTest.signIn(displayName as string, email as string),
     [name, `${account}@example.com`],
   );
+}
+
+/**
+ * Opens the app and signs in from its home page.
+ */
+export async function signIn(page: Page, name: string): Promise<void> {
+  await page.goto('/');
+  await signInHere(page, name);
   await expect(page.getByRole('heading', { name: `Oi, ${name}!` })).toBeVisible();
 }
 
