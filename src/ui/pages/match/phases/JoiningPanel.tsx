@@ -71,80 +71,80 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
       >
         <CardContent sx={{ p: { xs: 2.5, sm: 3 } }}>
           <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={2}
-            useFlexGap
-            sx={{
-              // The QR code makes the card tall: the avatars stay by the title.
-              alignItems: { sm: code ? 'flex-start' : 'center' },
-              // The card is narrow where the columns begin. Beside many avatars the QR
-              // code would be cut there, so it goes below them.
-              flexWrap: { sm: 'wrap' },
-            }}
+            spacing={1.5}
+            sx={{ alignItems: 'center', textAlign: 'center', containerType: 'inline-size' }}
           >
-            {players.length === 0 ? (
-              <CardFan
-                cards={[{ faceDown: true }]}
-                cardWidth={44}
-                dealt
-                sx={{ mx: { xs: 'auto', sm: 0 }, flexShrink: 0 }}
-              />
-            ) : (
-              <AvatarGroup
-                aria-hidden
-                max={6}
-                slotProps={{
-                  surplus: {
-                    sx: {
-                      width: 44,
-                      height: 44,
-                      fontSize: '1rem',
-                      fontWeight: 700,
-                      bgcolor: 'felt.dark',
-                      color: 'felt.contrastText',
-                    },
-                  },
-                }}
-                sx={{
-                  'alignSelf': { xs: 'center', sm: 'auto' },
-                  'flexShrink': 0,
-                  '& .MuiAvatar-root': { borderColor: 'felt.main' },
-                }}
-              >
-                {players.map((player) => (
-                  <PlayerAvatar key={player.id} person={player} size={44} />
-                ))}
-              </AvatarGroup>
-            )}
-            <Stack spacing={1.5} sx={{ flex: 1 }}>
+            {/* The title comes first and the avatars grow away from it, so nothing in
+                the card moves as players arrive. They share a row only when the card
+                fits the title beside the most avatars shown, whatever their number. */}
+            <Stack
+              spacing={2}
+              useFlexGap
+              sx={{
+                'alignItems': 'center',
+                'alignSelf': 'stretch',
+                '@container (min-width: 500px)': {
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                },
+              }}
+            >
               <Typography variant="h3" component="h2">
                 {t('status.players joining')}
               </Typography>
-              {code && <MatchCode code={code} />}
-              {code && <MatchQrCode code={code} matchId={match.id} />}
-              {view.me?.active && (
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <CheckCircleOutline fontSize="small" />
-                  <Typography>{t('players.joined')}</Typography>
-                </Stack>
-              )}
-              {user && canJoin(match, user.id) && !hasRoomForPlayer(match) && (
-                <Typography sx={{ opacity: 0.85 }}>
-                  {t('players.full', { max: MAX_PLAYERS })}
-                </Typography>
-              )}
-              {user && canJoin(match, user.id) && hasRoomForPlayer(match) && (
-                <JoinButton code={code} match={match} returning={view.me !== null} user={user} />
-              )}
-              {user === null && (
-                <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
-                  <Typography sx={{ opacity: 0.85 }}>{t('players.signInToJoin')}</Typography>
-                  <Button variant="contained" color="secondary" onClick={() => signIn()}>
-                    {t('auth.signIn')}
-                  </Button>
-                </Stack>
+              {players.length === 0 ? (
+                <CardFan cards={[{ faceDown: true }]} cardWidth={44} dealt sx={{ flexShrink: 0 }} />
+              ) : (
+                <AvatarGroup
+                  aria-hidden
+                  max={6}
+                  slotProps={{
+                    surplus: {
+                      sx: {
+                        width: 44,
+                        height: 44,
+                        fontSize: '1rem',
+                        fontWeight: 700,
+                        bgcolor: 'felt.dark',
+                        color: 'felt.contrastText',
+                      },
+                    },
+                  }}
+                  sx={{
+                    'flexShrink': 0,
+                    '& .MuiAvatar-root': { borderColor: 'felt.main' },
+                  }}
+                >
+                  {players.map((player) => (
+                    <PlayerAvatar key={player.id} person={player} size={44} />
+                  ))}
+                </AvatarGroup>
               )}
             </Stack>
+            {view.me?.active && (
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <CheckCircleOutline fontSize="small" />
+                <Typography>{t('players.joined')}</Typography>
+              </Stack>
+            )}
+            {code && <MatchQrCode code={code} matchId={match.id} />}
+            {code && <MatchCode code={code} />}
+            {user && canJoin(match, user.id) && !hasRoomForPlayer(match) && (
+              <Typography sx={{ opacity: 0.85 }}>
+                {t('players.full', { max: MAX_PLAYERS })}
+              </Typography>
+            )}
+            {user && canJoin(match, user.id) && hasRoomForPlayer(match) && (
+              <JoinButton code={code} match={match} returning={view.me !== null} user={user} />
+            )}
+            {user === null && (
+              <Stack spacing={1} sx={{ alignItems: 'center' }}>
+                <Typography sx={{ opacity: 0.85 }}>{t('players.signInToJoin')}</Typography>
+                <Button variant="contained" color="secondary" onClick={() => signIn()}>
+                  {t('auth.signIn')}
+                </Button>
+              </Stack>
+            )}
           </Stack>
         </CardContent>
       </Card>

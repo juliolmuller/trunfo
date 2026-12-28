@@ -265,6 +265,28 @@ test('a player who scans the QR code joins without typing, and the code leaves t
   await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
 });
 
+test('the title and the QR code stay in place as players arrive @desktop', async ({ page }) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Domingo');
+
+  const title = page.getByRole('heading', { name: 'Recebendo jogadores' });
+  const qrCode = page.getByRole('img', { name: 'QR Code com o link do jogo' });
+
+  await expect(qrCode).toBeVisible();
+
+  const before = [await title.boundingBox(), await qrCode.boundingBox()];
+
+  for (const name of ['Bia', 'Caio', 'Duda', 'Edu', 'Fábio', 'Gabi']) {
+    await addGuest(page, name);
+  }
+
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+  });
+
+  expect([await title.boundingBox(), await qrCode.boundingBox()]).toEqual(before);
+});
+
 test('a player opens a match by its code, only while it is accepting players', async ({
   page,
   browser,
