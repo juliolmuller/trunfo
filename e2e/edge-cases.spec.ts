@@ -13,6 +13,7 @@ import {
   recordFor,
   resetEmulators,
   signIn,
+  storedEntries,
 } from './support';
 
 test.beforeEach(async () => {
@@ -54,9 +55,18 @@ async function reachAcacioTurn(
 }
 
 /**
+ * How the server answers a write based on a version that is no longer the last
+ * one (`FAILED_PRECONDITION` or `ABORTED`).
+ */
+const CONFLICTS = [400, 409];
+
+/**
  * Everyone presses the button at the same moment: nobody's write reaches the
  * server before all of them are on their way, so they do compete there, and no
- * page is updated by another's before its own button is pressed.
+ * page is updated by another's before its own button is pressed. Returns once
+ * the server has settled everyone's write. The one that comes last is denied,
+ * when that person may no longer change the record, or conflicts with the
+ * other, and then the app sends it again.
  */
 async function pressTogether(people: Page[], button: string): Promise<void> {
   const writes = '**/documents:commit*';
@@ -79,8 +89,17 @@ async function pressTogether(people: Page[], button: string): Promise<void> {
     });
   }
 
-  await Promise.all(people.map((person) => person.getByRole('button', { name: button }).click()));
-  await allSent;
+  const settled = people.map((person) =>
+    person.waitForResponse(
+      (response) =>
+        response.url().includes('/documents:commit') && !CONFLICTS.includes(response.status()),
+    ),
+  );
+
+  await Promise.all([
+    ...settled,
+    ...people.map((person) => person.getByRole('button', { name: button }).click()),
+  ]);
 }
 
 test('a bid sent while the owner enters it never goes to the next player', async ({
@@ -116,6 +135,10 @@ test('a bid sent while the owner enters it never goes to the next player', async
   await pick(acacio, 'Quantas rodadas você fez?', 1);
   await pressTogether([renato, acacio], 'Confirmar resultado');
 
+  const recorded = await storedEntries(renato.url());
+
+  expect(recorded.map(({ tricksWon }) => tricksWon)).toEqual([1, 1, null]);
+
   for (const person of [renato, acacio]) {
     await expect(person.getByRole('img', { name: 'Acácio: palpitou 0, fez 1' })).toBeVisible();
     await expect(person.getByRole('img', { name: /^Teca: palpitou/ })).toHaveCount(0);
@@ -133,23 +156,20 @@ test('two bids sent at once for the same player leave one, and the next player w
   await pick(acacio, 'Quantas rodadas você vai fazer?', 0);
   await pressTogether([renato, acacio], 'Confirmar palpite');
 
-  const bid = /^Palpite de Acácio: [02]$/;
+  const [, acacioEntry, tecaEntry] = await storedEntries(renato.url());
 
-  // Teca is next, and the bid that came last is the same for everyone.
+  expect([0, 2]).toContain(acacioEntry?.bid);
+  expect(tecaEntry?.bid).toBeNull();
+
+  // Teca is next, and everyone sees the bid that the server kept.
   await expect(
     renato.getByRole('radiogroup', { name: 'Quantas rodadas Teca vai fazer?' }),
   ).toBeVisible();
-  await expect(async () => {
-    const seen = await Promise.all(
-      [renato, acacio].map((person) =>
-        person.getByRole('img', { name: bid }).getAttribute('aria-label', { timeout: 1000 }),
-      ),
-    );
-
-    expect(seen[0]).toBe(seen[1]);
-  }).toPass({ timeout: 10_000 });
 
   for (const person of [renato, acacio]) {
+    await expect(
+      person.getByRole('img', { name: `Palpite de Acácio: ${acacioEntry?.bid}` }),
+    ).toBeVisible();
     await expect(person.getByRole('img', { name: 'Teca ainda não palpitou' })).toBeVisible();
   }
 });

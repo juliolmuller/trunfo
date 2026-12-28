@@ -68,6 +68,55 @@ export async function instanceHolders(matchUrl: string): Promise<string[]> {
   return places.map(({ holder }) => holder);
 }
 
+interface StoredHand {
+  fields: {
+    entries: {
+      mapValue: {
+        fields: Record<
+          string,
+          { mapValue: { fields: Record<'bid' | 'tricksWon', { integerValue?: string }> } }
+        >;
+      };
+    };
+    players: { arrayValue: { values: Array<{ stringValue: string }> } };
+  };
+}
+
+/**
+ * What the server has for the match's only hand: one record for each player, in
+ * the order they sit.
+ */
+export async function storedEntries(
+  matchUrl: string,
+): Promise<Array<Record<'bid' | 'tricksWon', null | number>>> {
+  const matchId = new URL(matchUrl).pathname.split('/').pop();
+  const response = await fetch(
+    `${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/matches/${matchId}/hands`,
+    { headers: { Authorization: 'Bearer owner' } },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Could not read the hand: ${response.status}`);
+  }
+
+  const { documents = [] } = (await response.json()) as { documents?: StoredHand[] };
+  const [hand] = documents;
+
+  if (!hand || documents.length > 1) {
+    throw new Error(`Expected one hand, found ${documents.length}`);
+  }
+
+  const { entries, players } = hand.fields;
+  const numberOf = ({ integerValue }: { integerValue?: string }): null | number =>
+    integerValue === undefined ? null : Number(integerValue);
+
+  return players.arrayValue.values.map(({ stringValue: playerId }) => {
+    const { bid, tricksWon } = entries.mapValue.fields[playerId]!.mapValue.fields;
+
+    return { bid: numberOf(bid), tricksWon: numberOf(tricksWon) };
+  });
+}
+
 declare global {
   interface Window {
     trunfoTest: { signIn: (name: string, email: string) => Promise<void> };
