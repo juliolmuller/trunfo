@@ -36,6 +36,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Total de rodadas feitas | `totalTricksWon` | Sum of the tricks a player won over the match. |
 | Código do jogo | `code` | The 6 characters that let people join a match, and open it from the home page, while it is accepting players. |
 | Conectados | `connected` / `presence` | Who has the match open right now, in the app. |
+| Usar aqui | `instance` / `takeOver` | One tab or installed app in which a user has a match open. Only one at a time is in use for the owner and the players. |
 | Observador | `spectator` | Someone who follows a match without playing in it, signed in or not. |
 | Status do jogo | `MatchStatus` | The state the match is in. See [requirements](./requirements.md#match-status). |
 | Coletando palpites | `bidding` | The hand phase in which players bid, one at a time. |

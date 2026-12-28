@@ -47,6 +47,18 @@ export function isAtTable(
 }
 
 /**
+ * Whether the user may have the match open in only one place at a time: whoever
+ * takes part in it, while there is something left to do
+ * (docs/decisions.md#d46-a-user-takes-part-in-a-match-from-one-place-at-a-time).
+ */
+export function needsSingleInstance(
+  match: Pick<Match, 'owner' | 'players' | 'status'>,
+  userId: null | string | undefined,
+): boolean {
+  return isAtTable(match, userId) && !isClosed(match);
+}
+
+/**
  * Whether the user sees what goes on at the table right now. Who only follows
  * the match sees the players joining, the bids and the podium, but neither the
  * wait between hands nor the results as they come in

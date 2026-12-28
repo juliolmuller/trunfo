@@ -40,8 +40,9 @@ export interface PublishedRules {
  * published. Throws when it could not publish the ones of Firestore, so the
  * build fails and the app is not released ahead of its rules. The ones of the
  * Realtime Database don't stop a release: only the count of who is connected
- * needs them, and the app leaves it out without them. They go to the project's
- * default database, which must be the one in `VITE_FIREBASE_DATABASE_URL`.
+ * and the limit of one place at a time need them, and the app does without
+ * both. They go to the project's default database, which must be the one in
+ * `VITE_FIREBASE_DATABASE_URL`.
  */
 export function deployRules(env: Env, runFirebase: RunFirebase): PublishedRules {
   if (env.VERCEL_GIT_COMMIT_REF !== RELEASE_BRANCH) {
@@ -108,7 +109,7 @@ if (import.meta.main) {
     console.info('Realtime Database rules published.');
   } else if (published.database === false) {
     console.warn(
-      'Realtime Database rules NOT published, so the app may not show who is connected. The service account needs the Firebase Realtime Database Admin role. See "Deploying" in README.md.',
+      'Realtime Database rules NOT published, so the app may not show who is connected, nor keep a player to one device at a time. The service account needs the Firebase Realtime Database Admin role. See "Deploying" in README.md.',
     );
   }
 }

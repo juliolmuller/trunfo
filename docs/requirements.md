@@ -45,6 +45,8 @@ Everyone sees the scoreboard from the start of the match, with zeros until the f
 
 Everyone with a match open sees, above its name, how many players and how many spectators are connected to it, live ([D42](./decisions.md#d42-everyone-sees-how-many-people-follow-a-match)). A player counts once, on however many devices; everyone else counts as a spectator, an owner who doesn't play included. The counts are left out while the device is offline.
 
+The owner and the players at the table use a match from one place at a time, one device and one tab, until it is closed ([D46](./decisions.md#d46-a-user-takes-part-in-a-match-from-one-place-at-a-time)). Opening it in a second place asks whether to use it there, which deactivates the first, or to go back to the home page. The deactivated one says so and offers the same choice. Different matches can be open at the same time, and who only follows a match can have it open anywhere.
+
 ## Match owner
 
 - The user who creates a match becomes its **owner** (`owner`).

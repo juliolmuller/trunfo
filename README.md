@@ -9,7 +9,7 @@ The match owner runs the table from the app, players place their own bids and re
 
 ## Stack
 
-React, TypeScript and [MUI](https://mui.com), built by [Vite](https://vite.dev) as a single-page app. [Firebase](https://firebase.google.com) provides Google sign-in, Cloud Firestore and, only to count who is connected to a match, the Realtime Database, with permissions enforced by [security rules](./firebase). See the [architecture](./.agents/rules/architecture.md) and the [decision log](./docs/decisions.md).
+React, TypeScript and [MUI](https://mui.com), built by [Vite](https://vite.dev) as a single-page app. [Firebase](https://firebase.google.com) provides Google sign-in, Cloud Firestore and, only to know who is connected to a match, the Realtime Database, with permissions enforced by [security rules](./firebase). See the [architecture](./.agents/rules/architecture.md) and the [decision log](./docs/decisions.md).
 
 ```text
 src/
@@ -60,7 +60,7 @@ The app is a static build (`bun run build`) served by any static host; Vercel re
 
 Vercel builds with `bun run build:vercel`. On the release branch, `main`, it builds the app and then publishes `firebase/firestore.rules` to the Firebase project in `VITE_FIREBASE_PROJECT_ID`, so the rules are live before the app that needs them ([D20](./docs/decisions.md#d20-vercel-publishes-the-security-rules)). If the rules can't be published, the build fails and the previous app stays up. Pull request previews never publish rules: they share the Firebase project with the released app, so a change that needs new rules only works in its preview after it is merged.
 
-It then does the same with `firebase/database.rules.json`, for the Realtime Database in `VITE_FIREBASE_DATABASE_URL`, when that variable is set. That must be the project's default database, the one the Firebase CLI publishes to: with any other, the build would publish the rules to the wrong place. If those can't be published, the build only warns, and the app leaves out the count of who is connected ([D42](./docs/decisions.md#d42-everyone-sees-how-many-people-follow-a-match)).
+It then does the same with `firebase/database.rules.json`, for the Realtime Database in `VITE_FIREBASE_DATABASE_URL`, when that variable is set. That must be the project's default database, the one the Firebase CLI publishes to: with any other, the build would publish the rules to the wrong place. If those can't be published, the build only warns, and the app leaves out the count of who is connected ([D42](./docs/decisions.md#d42-everyone-sees-how-many-people-follow-a-match)) and lets a user have the same match open in two places ([D46](./docs/decisions.md#d46-a-user-takes-part-in-a-match-from-one-place-at-a-time)).
 
 It needs a service account key, set up once:
 
@@ -84,7 +84,7 @@ bunx firebase deploy --only database --project <your-project-id>
 
 Deploy the rules and indexes first and check them before releasing the app that needs them. The CLI doesn't wait for a new index to finish building, and the match list needs the one in `firebase/firestore.indexes.json`, so release the app only once the Firebase console lists that index as enabled. New rules accept the records older apps write, but older rules may refuse records the new app writes, such as new settings fields. So keep the new rules when rolling the app back, and don't restore older rules once the new app has written to the database. Rolling the app back only works to a build that runs on the current rules and data: the build before this rewrite does not, so a failed release of the rewrite needs a fix forward, or an earlier rewrite build checked against the current rules first.
 
-The matches the first app kept in the Realtime Database were deleted. That database now holds only who is connected to each match ([D42](./docs/decisions.md#d42-everyone-sees-how-many-people-follow-a-match)).
+The matches the first app kept in the Realtime Database were deleted. That database now holds only who is connected to each match ([D42](./docs/decisions.md#d42-everyone-sees-how-many-people-follow-a-match)) and from where ([D46](./docs/decisions.md#d46-a-user-takes-part-in-a-match-from-one-place-at-a-time)).
 
 ## Documentation
 
