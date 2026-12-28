@@ -29,11 +29,11 @@ export interface RouteHandle {
   fullBleed?: boolean;
 }
 
-export function AppLayout(): ReactNode {
+/**
+ * The top bar with a page below it.
+ */
+function AppFrame({ children }: { children: ReactNode }): ReactNode {
   const online = useOnline();
-  const fullBleed = useMatches().some(
-    (match) => (match.handle as RouteHandle | undefined)?.fullBleed,
-  );
 
   return (
     <AppBarActionsProvider>
@@ -103,32 +103,61 @@ export function AppLayout(): ReactNode {
             outline: 'none',
           }}
         >
-          <PageTransition>
-            {/* One box around the whole page, so its parts move together. */}
-            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-              <Suspense
-                fallback={
-                  <PageContainer>
-                    <PageLoader />
-                  </PageContainer>
-                }
-              >
-                {fullBleed ? (
-                  <Outlet />
-                ) : (
-                  <PageContainer>
-                    <Outlet />
-                  </PageContainer>
-                )}
-              </Suspense>
-            </Box>
-          </PageTransition>
+          {children}
         </Box>
-        <AppPrompts />
-        {/* Every page opens at its top. Going back returns to where it was, as far
-          as what the page shows at once reaches. */}
-        <ScrollRestoration />
       </Box>
     </AppBarActionsProvider>
+  );
+}
+
+/**
+ * The app while its first page loads, in the same place where a page that takes
+ * long to load says so.
+ */
+export function FirstPageLoader(): ReactNode {
+  return (
+    <AppFrame>
+      <PageContainer>
+        {/* Opening the app mostly takes less than this. */}
+        <PageLoader delayMs={1_000} />
+      </PageContainer>
+    </AppFrame>
+  );
+}
+
+export function AppLayout(): ReactNode {
+  const fullBleed = useMatches().some(
+    (match) => (match.handle as RouteHandle | undefined)?.fullBleed,
+  );
+
+  return (
+    <>
+      <AppFrame>
+        <PageTransition>
+          {/* One box around the whole page, so its parts move together. */}
+          <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <Suspense
+              fallback={
+                <PageContainer>
+                  <PageLoader />
+                </PageContainer>
+              }
+            >
+              {fullBleed ? (
+                <Outlet />
+              ) : (
+                <PageContainer>
+                  <Outlet />
+                </PageContainer>
+              )}
+            </Suspense>
+          </Box>
+        </PageTransition>
+      </AppFrame>
+      <AppPrompts />
+      {/* Every page opens at its top. Going back returns to where it was, as far
+        as what the page shows at once reaches. */}
+      <ScrollRestoration />
+    </>
   );
 }

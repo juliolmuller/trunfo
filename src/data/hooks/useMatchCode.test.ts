@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { matchCodeSource } from '../matchSources';
 import { useMatchCode } from './useMatchCode';
 
 const data = vi.hoisted(() => ({
@@ -19,6 +20,7 @@ function answer(code: null | string): void {
 }
 
 beforeEach(() => {
+  matchCodeSource.forget();
   vi.clearAllMocks();
   data.subscribeMatchCode.mockReturnValue(data.unsubscribe);
 });

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type Profile } from '~/domain/types';
 
+import { forgetUserMatches } from '../matchSources';
 import { AuthProvider } from './AuthProvider';
 import { useAuth } from './useAuth';
 
@@ -12,6 +13,8 @@ let authListener: (user: FirebaseUser | null) => void = () => undefined;
 let profileListener: (profile: null | Profile) => void = () => undefined;
 
 vi.mock('../firebase', () => ({ auth: {} }));
+
+vi.mock('../matchSources', () => ({ forgetUserMatches: vi.fn() }));
 
 vi.mock('firebase/auth', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -66,6 +69,17 @@ describe('AuthProvider', () => {
     expect(screen.getByText('Aninha')).toBeInTheDocument();
   });
 
+  it('leaves the signed-out app as it is until the profile of who signs in is read', () => {
+    act(() => authListener(null));
+    act(() => authListener(ana));
+
+    expect(screen.getByText('signed out')).toBeInTheDocument();
+
+    act(() => profileListener({ name: 'Aninha', photoURL: null }));
+
+    expect(screen.getByText('Aninha')).toBeInTheDocument();
+  });
+
   it('shows the account name when there is no profile', () => {
     act(() => authListener(ana));
     act(() => profileListener(null));
@@ -83,7 +97,19 @@ describe('AuthProvider', () => {
 
       act(() => authListener(ana));
 
-      expect(screen.getByText('loading')).toBeInTheDocument();
+      expect(screen.getByText('signed out')).toBeInTheDocument();
+
+      act(() => profileListener({ name: 'Nina', photoURL: null }));
+
+      expect(screen.getByText('Nina')).toBeInTheDocument();
+    });
+
+    it("drops what was read of the user's matches", () => {
+      act(() => authListener(ana));
+      vi.mocked(forgetUserMatches).mockClear();
+      act(() => authListener(null));
+
+      expect(forgetUserMatches).toHaveBeenCalledWith('u1');
     });
   });
 });

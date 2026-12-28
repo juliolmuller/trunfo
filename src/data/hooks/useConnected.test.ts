@@ -86,6 +86,18 @@ describe('useConnected', () => {
     expect(disconnect).toHaveBeenCalledTimes(1);
   });
 
+  it('starts from the last count when the person comes back to the match', async () => {
+    const { unmount } = renderHook(() => useConnected(MATCH, 'ana'));
+
+    await waitFor(() => expect(connectToMatch).toHaveBeenCalled());
+    act(() => emit(['ana', null]));
+    unmount();
+
+    const { result } = renderHook(() => useConnected(MATCH, 'ana'));
+
+    expect(result.current).toEqual({ players: 1, spectators: 1 });
+  });
+
   it('leaves the match with the page', async () => {
     const { unmount } = renderHook(() => useConnected(MATCH, 'ana'));
 

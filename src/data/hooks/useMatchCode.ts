@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
-import { assignMatchCode, subscribeMatchCode } from '../matches';
+import { assignMatchCode } from '../matches';
+import { matchCodeSource } from '../matchSources';
+import { useLive } from './useLive';
 
 export interface MatchCodeOptions {
   /**
@@ -20,29 +22,27 @@ export function useMatchCode(
   matchId: string,
   { canSee, isOwner }: MatchCodeOptions,
 ): null | string {
-  const [seen, setSeen] = useState<{ code: null | string; matchId: string } | null>(null);
+  const { data: code, error } = useLive(matchCodeSource, canSee ? matchId : null);
 
   useEffect(() => {
     if (!canSee) {
-      return undefined;
+      matchCodeSource.forget(matchId);
     }
+  }, [canSee, matchId]);
 
-    return subscribeMatchCode(
-      matchId,
-      (code) => {
-        setSeen({ code, matchId });
+  useEffect(() => {
+    if (code === null && isOwner) {
+      assignMatchCode(matchId).catch((assignError: unknown) => {
+        console.error('[match] could not assign a code', assignError);
+      });
+    }
+  }, [code, isOwner, matchId]);
 
-        if (code === null && isOwner) {
-          assignMatchCode(matchId).catch((error: unknown) => {
-            console.error('[match] could not assign a code', error);
-          });
-        }
-      },
-      (error) => {
-        console.error('[match] could not read the code', error);
-      },
-    );
-  }, [canSee, isOwner, matchId]);
+  useEffect(() => {
+    if (error) {
+      console.error('[match] could not read the code', error);
+    }
+  }, [error]);
 
-  return canSee && seen?.matchId === matchId ? seen.code : null;
+  return code ?? null;
 }

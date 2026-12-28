@@ -543,3 +543,17 @@ In the lists of bids and results, the owner presses a player's row to record or 
 - For the owner, the whole row edits, avatar and name included, and only the row's menu has an action of its own.
 - Everyone else records nothing in those lists, so for them the names still open the pages.
 - The owner opens the pages from the scoreboard and the history, which don't change.
+
+## D49. Pages open with their data
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+Almost every change of page showed a loader for a fraction of a second, which looked like a glitch. Each page started its own Firestore listeners from nothing when it opened, even for data the previous page had just shown, and the device's cache takes an instant to answer. The notice that a copy may be out of date flashed the same way. Ju asked for pages that change without an explicit loading. So:
+
+- Listeners belong to sources shared by every page (`LiveSource`), and go on for 5 minutes after the last page that uses them closes. A page opened again has its data from the first render, and it is live, not a copy that may be out of date.
+- Opening a page loads its data first, while the previous page stays on screen, for up to 800 ms. After that the page opens anyway and says it is loading. The first page of the app waits for up to 3 seconds, with only the top bar on screen, and a loader after 1 second.
+- The home page loads the user's three latest open matches in the background, and the code of the other pages comes once the first one is up.
+- What stands for content still loading appears only after a while. The notice of a copy from the device shows after 2 seconds without the server's answer, or at once when offline.
+- Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see.
+- React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
+- The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.

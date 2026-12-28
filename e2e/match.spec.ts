@@ -643,6 +643,9 @@ test('the owner and a player use a match in one tab at a time, and visitors in m
     await expect(tab.getByRole('heading', title)).toHaveCount(0);
   };
 
+  // The page shows before the server knows the match is in use there.
+  await expect.poll(() => countInstances(url)).toBe(1);
+
   // The owner, in a second tab, moves the match there and back.
   const second = await page.context().newPage();
 

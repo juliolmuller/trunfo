@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 
 import { type Hand, type Match } from '~/domain/types';
 
-import { subscribeHands, subscribeMatch } from '../matches';
+import { handsSource, matchSource } from '../matchSources';
+import { useLive } from './useLive';
+import { useOnline } from './useOnline';
 
 export interface MatchState {
   /**
@@ -20,58 +22,45 @@ export interface MatchState {
   match: Match | null | undefined;
   /**
    * True while showing the device's cached copy, not yet confirmed by the
-   * server.
+   * server, for longer than `STALE_GRACE_MS`.
    */
   stale: boolean;
 }
 
-interface Errors {
-  hands: Error | null;
-  match: Error | null;
-}
+/**
+ * How long a cached copy waits for the server before it counts as stale: the
+ * answer mostly comes within an instant, and the notice would only flash.
+ */
+export const STALE_GRACE_MS = 2_000;
 
 /**
- * Subscribes to a match and its hands, live, until the component unmounts.
+ * Follows a match and its hands, live, until the component unmounts.
  */
 export function useMatch(matchId: string | undefined): MatchState {
-  const [match, setMatch] = useState<Match | null | undefined>(undefined);
-  const [hands, setHands] = useState<Hand[] | undefined>(undefined);
-  const [stale, setStale] = useState(false);
-  const [errors, setErrors] = useState<Errors>({ match: null, hands: null });
+  const match = useLive(matchSource, matchId);
+  const hands = useLive(handsSource, matchId);
+  const online = useOnline();
+  const cached = match.data?.fromCache ?? false;
+  const [overdue, setOverdue] = useState(false);
 
   useEffect(() => {
-    if (!matchId) {
+    if (!cached) {
       return undefined;
     }
 
-    setMatch(undefined);
-    setHands(undefined);
-    setStale(false);
-    setErrors({ match: null, hands: null });
-
-    const stopMatch = subscribeMatch(
-      matchId,
-      ({ data, fromCache }) => {
-        setMatch(data);
-        setStale(fromCache);
-        setErrors((current) => ({ ...current, match: null }));
-      },
-      (error) => setErrors((current) => ({ ...current, match: error })),
-    );
-    const stopHands = subscribeHands(
-      matchId,
-      (next) => {
-        setHands(next);
-        setErrors((current) => ({ ...current, hands: null }));
-      },
-      (error) => setErrors((current) => ({ ...current, hands: error })),
-    );
+    const timer = setTimeout(() => setOverdue(true), STALE_GRACE_MS);
 
     return () => {
-      stopMatch();
-      stopHands();
+      clearTimeout(timer);
+      setOverdue(false);
     };
-  }, [matchId]);
+  }, [cached, matchId]);
 
-  return { match, hands, stale, error: errors.match ?? errors.hands };
+  return {
+    match: match.data?.data,
+    hands: hands.data,
+    // Offline, no answer is coming.
+    stale: cached && (overdue || !online),
+    error: match.error ?? hands.error,
+  };
 }

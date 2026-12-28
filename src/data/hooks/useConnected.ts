@@ -5,10 +5,23 @@ import { type Connected, countConnected, type PresenceEntry } from '~/domain/pre
 import { type Match } from '~/domain/types';
 
 import { hasRealtimeDatabase } from '../firebase';
+import { LINGER_MS } from '../live';
 
 interface StoredEntries {
   entries: null | PresenceEntry[];
   matchId: string;
+}
+
+/**
+ * The last count this device saw, for the page to open with it when the person
+ * comes back to the match, or goes to another of its pages.
+ */
+let lastSeen: ({ at: number } & StoredEntries) | null = null;
+
+function recentEntries(matchId: string | undefined): null | StoredEntries {
+  return lastSeen && lastSeen.matchId === matchId && Date.now() - lastSeen.at < LINGER_MS
+    ? lastSeen
+    : null;
 }
 
 /**
@@ -21,8 +34,8 @@ export function useConnected(
   match: Match | null | undefined,
   userId: null | string | undefined,
 ): Connected | null {
-  const [stored, setStored] = useState<null | StoredEntries>(null);
   const matchId = match?.id;
+  const [stored, setStored] = useState(() => recentEntries(matchId));
   const me = match ? playerOfUser(match, userId) : null;
   const playerId = me?.active ? me.id : null;
   // Until the sign-in is known, a player would count as a spectator.
@@ -45,7 +58,10 @@ export function useConnected(
           disconnect = connectToMatch(
             matchId,
             playerId,
-            (entries) => setStored({ entries, matchId }),
+            (entries) => {
+              lastSeen = { at: Date.now(), entries, matchId };
+              setStored(lastSeen);
+            },
             onError,
           );
         }
@@ -55,6 +71,10 @@ export function useConnected(
     return () => {
       left = true;
       disconnect?.();
+
+      if (lastSeen?.matchId === matchId) {
+        lastSeen = { ...lastSeen, at: Date.now() };
+      }
     };
   }, [matchId, playerId, ready]);
 

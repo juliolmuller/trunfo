@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { addGuest, createMatch, resetEmulators, signIn } from './support';
+import { addGuest, createMatch, newPerson, resetEmulators, signIn } from './support';
 
 test.beforeEach(async () => {
   await resetEmulators();
@@ -210,4 +210,67 @@ test('a tap while the page still moves reaches the new page', async ({ page }) =
   await page.waitForTimeout(70);
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(input).toBeFocused();
+});
+
+/**
+ * Records, from now on, every loader and placeholder that gets into the page,
+ * even one too quick to be seen.
+ */
+async function recordLoaders(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const seen: string[] = [];
+
+    Object.assign(window, { seenLoaders: seen });
+    new MutationObserver(() => {
+      if (document.querySelector('[role="progressbar"][aria-label], .MuiSkeleton-root')) {
+        seen.push(window.location.pathname);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+
+  return () => page.evaluate(() => (window as unknown as { seenLoaders: string[] }).seenLoaders);
+}
+
+test('pages open complete, without flashing a loader @desktop', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Noite de cartas');
+
+  const matchHeading = page.getByRole('heading', { level: 1, name: 'Noite de cartas' });
+  const homeHeading = page.getByRole('heading', { name: 'Oi, Ana!' });
+  const matchLink = page.getByRole('link', { name: /Noite de cartas/ });
+  const loaders = await recordLoaders(page);
+
+  await page.getByRole('link', { name: 'Início', exact: true }).click();
+  await expect(homeHeading).toBeVisible();
+  await expect(matchLink).toBeVisible();
+  await matchLink.click();
+  await expect(matchHeading).toBeVisible();
+  await page.goBack();
+  await expect(homeHeading).toBeVisible();
+  await page.goForward();
+  await expect(matchHeading).toBeVisible();
+  expect(await loaders()).toEqual([]);
+
+  // Someone who never opened the match has nothing of it on their device.
+  const bia = await newPerson(browser, baseURL);
+
+  await signIn(bia, 'Bia');
+
+  const biaLoaders = await recordLoaders(bia);
+
+  await bia.evaluate((path) => {
+    window.history.pushState({}, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  }, new URL(page.url()).pathname);
+  await expect(bia.getByRole('heading', { level: 1, name: 'Noite de cartas' })).toBeVisible();
+  expect(await biaLoaders()).toEqual([]);
+
+  // The match is still live after being opened from another page.
+  await addGuest(page, 'Caio');
+  await expect(bia.getByRole('listitem').filter({ hasText: 'Caio' })).toBeVisible();
+  await bia.context().close();
 });
