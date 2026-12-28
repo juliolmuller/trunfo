@@ -6,14 +6,15 @@ import { type Match } from '~/domain/types';
 
 import { hasRealtimeDatabase } from '../firebase';
 import { LINGER_MS } from '../live';
+import { currentSession } from '../session';
 
 interface StoredEntries {
   entries: null | PresenceEntry[];
   matchId: string;
   /**
-   * Who the count was read for, `null` for a signed-out visitor.
+   * The session it was read in, which it doesn't outlive.
    */
-  viewerId: null | string;
+  session: number;
 }
 
 /**
@@ -22,13 +23,10 @@ interface StoredEntries {
  */
 let lastSeen: ({ at: number } & StoredEntries) | null = null;
 
-function recentEntries(
-  matchId: string | undefined,
-  viewerId: null | string | undefined,
-): null | StoredEntries {
+function recentEntries(matchId: string | undefined, session: number): null | StoredEntries {
   return lastSeen
     && lastSeen.matchId === matchId
-    && lastSeen.viewerId === viewerId
+    && lastSeen.session === session
     && Date.now() - lastSeen.at < LINGER_MS
     ? lastSeen
     : null;
@@ -45,13 +43,15 @@ export function useConnected(
   userId: null | string | undefined,
 ): Connected | null {
   const matchId = match?.id;
-  const [stored, setStored] = useState(() => recentEntries(matchId, userId));
+  const session = currentSession();
+  const [stored, setStored] = useState(() => recentEntries(matchId, session));
   const me = match ? playerOfUser(match, userId) : null;
   const playerId = me?.active ? me.id : null;
+  // Until the sign-in is known, a player would count as a spectator.
+  const ready = userId !== undefined && hasRealtimeDatabase;
 
   useEffect(() => {
-    // Until the sign-in is known, a player would count as a spectator.
-    if (!matchId || userId === undefined || !hasRealtimeDatabase) {
+    if (!matchId || !ready) {
       return undefined;
     }
 
@@ -70,7 +70,7 @@ export function useConnected(
             playerId,
             (entries) => {
               answered = true;
-              lastSeen = { at: Date.now(), entries, matchId, viewerId: userId };
+              lastSeen = { at: Date.now(), entries, matchId, session };
               setStored(lastSeen);
             },
             onError,
@@ -88,10 +88,10 @@ export function useConnected(
         lastSeen = { ...lastSeen, at: Date.now() };
       }
     };
-  }, [matchId, playerId, userId]);
+  }, [matchId, playerId, ready, session]);
 
   const entries =
-    stored && stored.matchId === matchId && stored.viewerId === userId ? stored.entries : null;
+    stored && stored.matchId === matchId && stored.session === session ? stored.entries : null;
   const players = match?.players;
 
   return useMemo(

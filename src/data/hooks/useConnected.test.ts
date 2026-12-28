@@ -9,7 +9,10 @@ import { LINGER_MS } from '../live';
 import { connectToMatch } from '../presence';
 import { useConnected } from './useConnected';
 
+const session = vi.hoisted(() => ({ number: 0 }));
+
 vi.mock('../firebase', () => ({ hasRealtimeDatabase: true }));
+vi.mock('../session', () => ({ currentSession: () => session.number }));
 vi.mock('../presence', () => ({ connectToMatch: vi.fn() }));
 
 const MATCH = buildMatch({
@@ -103,19 +106,37 @@ describe('useConnected', () => {
     expect(result.current).toEqual({ players: 1, spectators: 1 });
   });
 
-  it('starts over for another viewer', async () => {
-    const { rerender, result, unmount } = renderHook(({ userId }) => useConnected(MATCH, userId), {
-      initialProps: { userId: 'ana' as null | string },
+  describe('when the session ends', () => {
+    it('starts over, even once the same user is back', async () => {
+      const { rerender, result } = renderHook(({ userId }) => useConnected(MATCH, userId), {
+        initialProps: { userId: 'bia' as null | string },
+      });
+
+      await waitFor(() => expect(connectToMatch).toHaveBeenCalledTimes(1));
+      act(() => emit(['ana', null]));
+
+      session.number += 1;
+      rerender({ userId: null });
+      expect(result.current).toBeNull();
+
+      rerender({ userId: 'bia' });
+      expect(result.current).toBeNull();
+
+      await waitFor(() => expect(connectToMatch).toHaveBeenCalledTimes(2));
+      act(() => emit(['ana', null]));
+      expect(result.current).toEqual({ players: 1, spectators: 1 });
     });
 
-    await waitFor(() => expect(connectToMatch).toHaveBeenCalled());
-    act(() => emit(['ana', null]));
-    rerender({ userId: null });
+    it('does not open the match with the count from before', async () => {
+      const { unmount } = renderHook(() => useConnected(MATCH, 'ana'));
 
-    expect(result.current).toBeNull();
-    unmount();
+      await waitFor(() => expect(connectToMatch).toHaveBeenCalled());
+      act(() => emit(['ana', null]));
+      unmount();
+      session.number += 1;
 
-    expect(renderHook(() => useConnected(MATCH, 'bia')).result.current).toBeNull();
+      expect(renderHook(() => useConnected(MATCH, 'ana')).result.current).toBeNull();
+    });
   });
 
   it('does not bring an old count back after a visit without an answer', async () => {
