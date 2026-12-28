@@ -52,6 +52,36 @@ async function reachAcacioTurn(
   return acacio;
 }
 
+/**
+ * Everyone presses the button at the same moment: nobody's write reaches the
+ * server before all of them are on their way, so they do compete there, and no
+ * page is updated by another's before its own button is pressed.
+ */
+async function pressTogether(people: Page[], button: string): Promise<void> {
+  const writes = '**/documents:commit*';
+  const onTheirWay = new Set<Page>();
+  let release = (): void => undefined;
+  const allSent = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  for (const person of people) {
+    await person.route(writes, async (route) => {
+      onTheirWay.add(person);
+
+      if (onTheirWay.size === people.length) {
+        release();
+      }
+
+      await allSent;
+      await route.continue();
+    });
+  }
+
+  await Promise.all(people.map((person) => person.getByRole('button', { name: button }).click()));
+  await allSent;
+}
+
 test('a bid sent while the owner enters it never goes to the next player', async ({
   page: renato,
   browser,
@@ -83,16 +113,73 @@ test('a bid sent while the owner enters it never goes to the next player', async
   await renato.getByRole('button', { name: 'Confirmar resultado' }).click();
   await pick(renato, 'Quantas rodadas Acácio fez?', 1);
   await pick(acacio, 'Quantas rodadas você fez?', 1);
-  await Promise.all(
-    [renato, acacio].map((person) =>
-      person.getByRole('button', { name: 'Confirmar resultado' }).click(),
-    ),
-  );
+  await pressTogether([renato, acacio], 'Confirmar resultado');
 
   for (const person of [renato, acacio]) {
     await expect(person.getByRole('img', { name: 'Acácio: palpitou 0, fez 1' })).toBeVisible();
     await expect(person.getByRole('img', { name: /^Teca: palpitou/ })).toHaveCount(0);
   }
+});
+
+test('two bids sent at once for the same player leave one, and the next player without any', async ({
+  page: renato,
+  browser,
+  baseURL,
+}) => {
+  const acacio = await reachAcacioTurn(renato, browser, baseURL);
+
+  await pick(renato, 'Quantas rodadas Acácio vai fazer?', 2);
+  await pick(acacio, 'Quantas rodadas você vai fazer?', 0);
+  await pressTogether([renato, acacio], 'Confirmar palpite');
+
+  const bid = /^Palpite de Acácio: [02]$/;
+
+  // Teca is next, and the bid that came last is the same for everyone.
+  await expect(
+    renato.getByRole('radiogroup', { name: 'Quantas rodadas Teca vai fazer?' }),
+  ).toBeVisible();
+  await expect(async () => {
+    const seen = await Promise.all(
+      [renato, acacio].map((person) =>
+        person.getByRole('img', { name: bid }).getAttribute('aria-label', { timeout: 1000 }),
+      ),
+    );
+
+    expect(seen[0]).toBe(seen[1]);
+  }).toPass({ timeout: 10_000 });
+
+  for (const person of [renato, acacio]) {
+    await expect(person.getByRole('img', { name: 'Teca ainda não palpitou' })).toBeVisible();
+  }
+});
+
+test('a bid confirmed without internet is not sent when it is back', async ({
+  page: renato,
+  browser,
+  baseURL,
+}) => {
+  const acacio = await reachAcacioTurn(renato, browser, baseURL);
+  const confirm = acacio.getByRole('button', { name: 'Confirmar palpite' });
+
+  await acacio.context().setOffline(true);
+  await expect(acacio.getByText(/^Você está sem internet/)).toBeVisible();
+  await pick(acacio, 'Quantas rodadas você vai fazer?', 3);
+  await confirm.click();
+  await expect(acacio.getByText(/^Sem internet, o jogo fica só para consulta/)).toBeVisible();
+
+  // Teca's bid, out of turn, tells when his phone is up to date again.
+  await recordFor(renato, 'Palpites', 'Teca', 'Registrar palpite', 1);
+  await acacio.context().setOffline(false);
+  await expect(acacio.getByRole('img', { name: 'Palpite de Teca: 1' })).toBeVisible();
+
+  for (const person of [renato, acacio]) {
+    await expect(person.getByRole('img', { name: 'Acácio ainda não palpitou' })).toBeVisible();
+  }
+
+  // It is still his turn, and now his bid goes through.
+  await pick(acacio, 'Quantas rodadas você vai fazer?', 2);
+  await confirm.click();
+  await expect(renato.getByRole('img', { name: 'Palpite de Acácio: 2' })).toBeVisible();
 });
 
 test('without internet the match is only for reading, and catches up when it is back', async ({
@@ -107,7 +194,7 @@ test('without internet the match is only for reading, and catches up when it is 
   await expect(offline).toBeVisible();
   await expect(acacio.getByRole('img', { name: 'Palpite de Renato: 1' })).toBeVisible();
 
-  // His bid isn't saved, not even for later.
+  // His bid isn't saved.
   await pick(acacio, 'Quantas rodadas você vai fazer?', 3);
   await acacio.getByRole('button', { name: 'Confirmar palpite' }).click();
   await expect(acacio.getByText(/^Sem internet, o jogo fica só para consulta/)).toBeVisible();

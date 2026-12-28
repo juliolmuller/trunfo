@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import {
+  addGuest,
   chooseOwnerAction,
   closePeople,
   createMatch,
@@ -125,8 +126,13 @@ test('a player finds their matches on the home page, and a new name changes only
     acacio.getByRole('link').filter({ hasText: 'Posse oferecida a você' }),
   ).toContainText('Natal');
 
-  // A match he only runs is his too, though he isn't among its players.
+  // A match he only runs is his too, though he isn't among its players. It has
+  // started, or it couldn't be among the others in progress anyway.
   await createMatch(acacio, 'Só na organização', { ownerPlays: false });
+  await addGuest(acacio, 'Teca');
+  await addGuest(acacio, 'Victor');
+  await acacio.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(acacio.getByRole('button', { name: 'Dar as cartas' })).toBeVisible();
   await acacio.goto('/');
   await expect(
     acacio
