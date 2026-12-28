@@ -125,6 +125,16 @@ test('a player finds their matches on the home page, and a new name changes only
     acacio.getByRole('link').filter({ hasText: 'Posse oferecida a você' }),
   ).toContainText('Natal');
 
+  // A match he only runs is his too, though he isn't among its players.
+  await createMatch(acacio, 'Só na organização', { ownerPlays: false });
+  await acacio.goto('/');
+  await expect(
+    acacio
+      .getByRole('region', { name: 'Outros jogos em andamento' })
+      .getByRole('heading', { level: 3 }),
+  ).toHaveText(['Ano-novo']);
+  await expect(cards).toHaveText(['Ano-novo', 'Natal', 'Só na organização', 'Páscoa']);
+
   // The new name reaches the open match, live. The closed one stays as played.
   await acacio.getByRole('button', { name: 'Sua conta' }).click();
   await acacio.getByRole('menuitem', { name: 'Editar perfil' }).click();
