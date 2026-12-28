@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 
 import {
   addGuest,
+  closePeople,
   countInstances,
   createMatch,
   dealHand,
@@ -19,6 +20,10 @@ import {
 
 test.beforeEach(async () => {
   await resetEmulators();
+});
+
+test.afterEach(async () => {
+  await closePeople();
 });
 
 test('the owner creates a match with its settings and adds guest players', async ({ page }) => {
