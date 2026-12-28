@@ -114,9 +114,9 @@ describe('holdPage', () => {
   const never = (): Promise<never> => new Promise(() => undefined);
   let opened: boolean;
 
-  const open = (load: () => Promise<unknown>): void => {
+  const open = (load: () => Promise<unknown>, hold = holdPage): void => {
     opened = false;
-    holdPage(load).then(() => {
+    hold(load).then(() => {
       opened = true;
     });
   };
@@ -151,8 +151,23 @@ describe('holdPage', () => {
 
   it('opens the page without its data when it takes long', async () => {
     open(never);
-    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.advanceTimersByTimeAsync(799);
+    expect(opened).toBe(false);
 
+    await vi.advanceTimersByTimeAsync(1);
+    expect(opened).toBe(true);
+  });
+
+  it('holds the first page of the app for longer', async () => {
+    vi.resetModules();
+
+    const fresh = await import('./pageMotion');
+
+    open(never, fresh.holdPage);
+    await vi.advanceTimersByTimeAsync(2_999);
+    expect(opened).toBe(false);
+
+    await vi.advanceTimersByTimeAsync(1);
     expect(opened).toBe(true);
   });
 

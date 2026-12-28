@@ -1,10 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type PresenceEntry } from '~/domain/presence';
 import { type Match } from '~/domain/types';
 import { buildMatch, buildPlayer } from '~/test/factories';
 
+import { LINGER_MS } from '../live';
 import { connectToMatch } from '../presence';
 import { useConnected } from './useConnected';
 
@@ -27,6 +28,10 @@ beforeEach(() => {
 
       return disconnect;
     });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 const connectedAs = (): unknown[] =>
@@ -96,6 +101,27 @@ describe('useConnected', () => {
     const { result } = renderHook(() => useConnected(MATCH, 'ana'));
 
     expect(result.current).toEqual({ players: 1, spectators: 1 });
+  });
+
+  it('does not bring an old count back after a visit without an answer', async () => {
+    const first = renderHook(() => useConnected(MATCH, 'ana'));
+
+    await waitFor(() => expect(connectToMatch).toHaveBeenCalledTimes(1));
+    act(() => emit(['ana', null]));
+    first.unmount();
+
+    const later = Date.now() + LINGER_MS + 1;
+
+    vi.spyOn(Date, 'now').mockReturnValue(later);
+
+    const second = renderHook(() => useConnected(MATCH, 'ana'));
+
+    expect(second.result.current).toBeNull();
+    second.unmount();
+
+    const { result } = renderHook(() => useConnected(MATCH, 'ana'));
+
+    expect(result.current).toBeNull();
   });
 
   it('leaves the match with the page', async () => {

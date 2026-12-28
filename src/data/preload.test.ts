@@ -6,6 +6,7 @@ import { buildMatch } from '~/test/factories';
 import { auth } from './firebase';
 import * as sources from './matchSources';
 import { loadHome, loadMatch } from './preload';
+import { profileSource } from './profileSource';
 
 const known = vi.hoisted(() => ({ matches: [] as unknown[], subscribed: [] as string[] }));
 
@@ -69,6 +70,17 @@ describe('loadHome', () => {
     expect(known.subscribed).toEqual(['mine:ana', 'offered:ana', 'toFollow:ana']);
   });
 
+  it('reads nothing for someone who signs out while their profile loads', async () => {
+    vi.spyOn(profileSource, 'load').mockImplementationOnce(() => {
+      signIn(null);
+
+      return Promise.resolve({ data: null, error: null });
+    });
+    await loadHome();
+
+    expect(known.subscribed).toEqual([]);
+  });
+
   it('goes on to the latest open matches, up to three', async () => {
     known.matches = [
       buildMatch({ id: 'closed', status: MatchStatus.CLOSED }),
@@ -100,5 +112,20 @@ describe('loadMatch', () => {
     await loadMatch('m1');
 
     expect(known.subscribed).toEqual(['match:m1', 'hands:m1']);
+  });
+
+  it('does not ask for the code once its owner signs out', async () => {
+    const match = buildMatch({ id: 'm1', owner: 'ana', status: MatchStatus.PLAYERS_JOINING });
+
+    vi.spyOn(sources.matchSource, 'load').mockImplementationOnce(async () => {
+      // Late enough for the session to have been read.
+      await new Promise((resolve) => setTimeout(resolve));
+      signIn(null);
+
+      return { data: { data: match, fromCache: false }, error: null };
+    });
+    await loadMatch('m1');
+
+    expect(known.subscribed).toEqual(['hands:m1']);
   });
 });

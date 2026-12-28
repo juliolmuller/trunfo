@@ -80,6 +80,18 @@ describe('AuthProvider', () => {
     expect(screen.getByText('Aninha')).toBeInTheDocument();
   });
 
+  it('stays signed out when another account is chosen before the first profile is read', () => {
+    act(() => authListener(null));
+    act(() => authListener(ana));
+    act(() => authListener({ ...ana, uid: 'u2', displayName: 'Bia' }));
+
+    expect(screen.getByText('signed out')).toBeInTheDocument();
+
+    act(() => profileListener(null));
+
+    expect(screen.getByText('Bia')).toBeInTheDocument();
+  });
+
   it('shows the account name when there is no profile', () => {
     act(() => authListener(ana));
     act(() => profileListener(null));

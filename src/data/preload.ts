@@ -17,19 +17,25 @@ import { profileSource } from './profileSource';
  * the page starts with is there, failures included, which the page shows.
  */
 
+function currentUserId(): null | string {
+  return auth.currentUser?.uid ?? null;
+}
+
 /**
- * The signed-in user, with their profile. Resolves to their id.
+ * The signed-in user, with their profile. Resolves to their id, or to `null` if
+ * they signed out meanwhile, so nothing dropped with their session is read
+ * again.
  */
 export async function loadSession(): Promise<null | string> {
   await auth.authStateReady();
 
-  const userId = auth.currentUser?.uid ?? null;
+  const userId = currentUserId();
 
   if (userId) {
     await profileSource.load(userId);
   }
 
-  return userId;
+  return userId === currentUserId() ? userId : null;
 }
 
 /**
@@ -84,8 +90,13 @@ export async function loadMatch(matchId: string): Promise<void> {
   ]);
   const match = snapshot?.data;
 
-  // The code only shows while the match is accepting players.
-  if (match?.status === MatchStatus.PLAYERS_JOINING && canSeeMatchCode(match, userId)) {
+  // The code only shows while the match is accepting players. Whoever could see
+  // it may have signed out while the match loaded.
+  if (
+    match?.status === MatchStatus.PLAYERS_JOINING
+    && canSeeMatchCode(match, userId)
+    && userId === currentUserId()
+  ) {
     await matchCodeSource.load(matchId);
   }
 }

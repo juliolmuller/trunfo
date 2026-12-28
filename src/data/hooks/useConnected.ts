@@ -47,6 +47,7 @@ export function useConnected(
     }
 
     let left = false;
+    let answered = false;
     let disconnect: (() => void) | undefined;
     const onError = (error: unknown): void => {
       console.warn('[presence] could not follow who is connected', error);
@@ -59,6 +60,7 @@ export function useConnected(
             matchId,
             playerId,
             (entries) => {
+              answered = true;
               lastSeen = { at: Date.now(), entries, matchId };
               setStored(lastSeen);
             },
@@ -72,7 +74,8 @@ export function useConnected(
       left = true;
       disconnect?.();
 
-      if (lastSeen?.matchId === matchId) {
+      // The count was live until now, unless it only came from an earlier visit.
+      if (answered && lastSeen?.matchId === matchId) {
         lastSeen = { ...lastSeen, at: Date.now() };
       }
     };

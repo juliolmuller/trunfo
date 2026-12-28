@@ -40,7 +40,8 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactNode {
       onAuthStateChanged(auth, (next) =>
         setSession((current) => ({
           firebaseUser: next,
-          signingIn: current.firebaseUser === null,
+          // Another account may be chosen before the first one is known.
+          signingIn: current.signingIn || current.firebaseUser === null,
         })),
       ),
     [],

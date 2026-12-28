@@ -550,7 +550,7 @@ In the lists of bids and results, the owner presses a player's row to record or 
 
 Almost every change of page showed a loader for a fraction of a second, which looked like a glitch. Each page started its own Firestore listeners from nothing when it opened, even for data the previous page had just shown, and the device's cache takes an instant to answer. The notice that a copy may be out of date flashed the same way. Ju asked for pages that change without an explicit loading. So:
 
-- Listeners belong to sources shared by every page (`LiveSource`), and go on for 5 minutes after the last page that uses them closes. A page opened again has its data from the first render, and it is live, not a copy that may be out of date.
+- Listeners belong to sources shared by every page (`LiveSource`), and go on for 5 minutes after the last page that uses them closes. A page opened again has its data from the first render, and it is normally up to date. If a listener failed in the meantime, the page shows the last data it had until a retry works.
 - Opening a page loads its data first, while the previous page stays on screen, for up to 800 ms. After that the page opens anyway and says it is loading. The first page of the app waits for up to 3 seconds, with only the top bar on screen, and a loader after 1 second.
 - The home page loads the user's three latest open matches in the background, and the code of the other pages comes once the first one is up.
 - What stands for content still loading appears only after a while. The notice of a copy from the device shows after 2 seconds without the server's answer, or at once when offline.
