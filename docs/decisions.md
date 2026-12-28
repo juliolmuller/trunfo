@@ -558,6 +558,18 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
 
+## D50. The home page shows matches six at a time
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the place of the section, "right above" the user's own matches, and "the six newest at first and the rest on request" in [D38](#d38-signed-in-users-can-follow-any-match-in-progress)
+
+Ju asked for the user's own matches to come first on the home page, above the other matches in progress, and for infinite scrolling in both sections, six matches at a time, with a button to load more and each section paged on its own. So:
+
+- Each section shows six matches at first and has a _Carregar mais_ button that adds six more. A match offered to the user counts among them, and comes first.
+- Scrolling to the end loads more by itself only in the last section of the page. In the first, the list would grow under whoever is trying to reach the second, which would never arrive. When there is nothing to follow, the user's own matches are the last section, and scroll too.
+- Loading by scrolling takes an actual scroll, so on a wide screen, where the end of the list may show from the start, the page still opens with six.
+- Going back to the home page through the history brings back as many matches as were shown, so the person returns to the same place.
+- Both lists were already loaded whole, up to the user's 50 latest matches, and stay live. The pages are a matter of what shows, so loading more is immediate and works offline. Paging the queries would save few reads at this scale. It would also complicate leaving out closed matches, which the app does and not the query.
+
 ## D54. The deck's yellow is warmer, with an outline of its own tone
 
 **Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the shade of yellow and the dark outline in [D45](#d45-the-owner-may-set-the-trump-color-of-a-hand)
