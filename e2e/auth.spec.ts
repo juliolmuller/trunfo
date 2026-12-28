@@ -22,6 +22,9 @@ test('a person signs in and signs out @desktop', async ({ page }) => {
 test('on a phone, the sign-in icon in the header is large enough for a thumb', async ({ page }) => {
   await page.goto('/');
 
+  // The top bar shows while the page loads, and again, drawn anew, with it.
+  await expect(page.getByRole('heading', { name: 'Chega de placar no papel.' })).toBeVisible();
+
   const button = page.getByRole('banner').getByRole('button', { name: 'Entrar com Google' });
 
   await expect(button).toBeVisible();
