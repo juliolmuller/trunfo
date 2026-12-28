@@ -1,0 +1,119 @@
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useLayoutEffect,
+  useRef,
+} from 'react';
+
+import { FAST_OUT_SLOW_IN, RANKING_MOTION_MS, TAB_MOTION_MS } from '../../theme/motion';
+
+/**
+ * Player ids, from the first place to the last.
+ */
+type Ranking = readonly string[];
+
+const SeenRankingContext = createContext<null | RefObject<null | Ranking>>(null);
+
+/**
+ * Remembers the ranking the person last saw on the page, since on phones the
+ * scoreboard isn't there while the hand that changes it is played. Until they
+ * open it, that is the one the page opened with.
+ */
+export function RankingMotionProvider({
+  children,
+  ranking,
+}: {
+  children: ReactNode;
+  ranking: Ranking | undefined;
+}): ReactNode {
+  const seenRef = useRef<null | Ranking>(null);
+
+  // A scoreboard already on the page has set it, as its effects run first.
+  useLayoutEffect(() => {
+    seenRef.current ??= ranking ?? null;
+  }, [ranking]);
+
+  return <SeenRankingContext value={seenRef}>{children}</SeenRankingContext>;
+}
+
+/**
+ * Slides each row of a scoreboard to its new place when the ranking changes,
+ * instead of having it jump there. The rows must be in the order of `ranking`,
+ * and all as tall. Returns the ref of the element that holds them.
+ *
+ * The rows are already in their new places when this runs, so each one starts
+ * moved back to where it was, and the browser takes it from there.
+ */
+export function useRankingMotion(ranking: Ranking): RefObject<HTMLTableSectionElement | null> {
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const ownSeenRef = useRef<null | Ranking>(null);
+  const seenRef = useContext(SeenRankingContext) ?? ownSeenRef;
+  const openedRef = useRef(false);
+  const motionsRef = useRef(new Map<string, Animation>());
+
+  useLayoutEffect(() => {
+    const seen = seenRef.current;
+    const opening = !openedRef.current;
+
+    openedRef.current = true;
+    seenRef.current = ranking;
+
+    if (!seen || !bodyRef.current) {
+      return;
+    }
+
+    // Someone who joins, leaves or is only now listed has no place to come from,
+    // and doesn't make the others move by themselves.
+    const before = seen.filter((id) => ranking.includes(id));
+    const after = ranking.filter((id) => seen.includes(id));
+
+    if (
+      after.every((id, index) => id === before[index])
+      || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+
+    const rows = [...bodyRef.current.rows];
+    // Not affected by the motions of the rows and of the tab, unlike the boxes
+    // on screen.
+    const places = rows.map((row) => row.offsetTop);
+
+    rows.forEach((row, index) => {
+      const id = ranking[index]!;
+      const from = before.indexOf(id);
+
+      if (from === -1) {
+        return;
+      }
+
+      const running = motionsRef.current.get(id);
+      // How far a row still on the move is from the place it was going to.
+      const left =
+        running?.playState === 'running'
+          ? new DOMMatrixReadOnly(getComputedStyle(row).transform).m42
+          : 0;
+      const distance = places[from]! - places[index]! + left;
+
+      running?.cancel();
+      motionsRef.current.delete(id);
+
+      if (distance !== 0) {
+        motionsRef.current.set(
+          id,
+          row.animate([{ transform: `translateY(${distance}px)` }, { transform: 'none' }], {
+            // On phones the tab fades in first, with the ranking as it was.
+            delay: opening ? TAB_MOTION_MS : 0,
+            duration: RANKING_MOTION_MS,
+            easing: FAST_OUT_SLOW_IN,
+            fill: 'backwards',
+          }),
+        );
+      }
+    });
+  }, [ranking, seenRef]);
+
+  return bodyRef;
+}

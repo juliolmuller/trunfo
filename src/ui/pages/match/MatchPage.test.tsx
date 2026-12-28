@@ -1,6 +1,7 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +9,7 @@ import { type MatchState } from '~/data/hooks';
 import { MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
+import { ROW_HEIGHT, stubRowMotion } from '~/test/rowMotion';
 import { theme } from '~/ui/theme/theme';
 
 import { MatchPage } from './MatchPage';
@@ -353,6 +355,47 @@ describe('MatchPage', () => {
         expect(screen.queryByRole('textbox', { name: 'Nome do jogador' })).not.toBeInTheDocument();
       },
     );
+  });
+
+  describe('when a hand ends on a phone', () => {
+    it('opens the scoreboard with the players on the way to their new places', () => {
+      setScreen('phone');
+
+      const motion = stubRowMotion();
+      const match = buildMatch({ status: MatchStatus.SCORING, currentHandId: 'hand-0' });
+      const hand = { bids: [0, 0, 3], tricksWon: [0, 0, 3] };
+      const page = (): ReactElement => (
+        <ThemeProvider theme={theme}>
+          <MemoryRouter initialEntries={[{ key: 'hand-end', pathname: '/matches/match-1' }]}>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>
+      );
+
+      // The owner is at the table.
+      state.user = { id: match.owner, name: 'Ana' };
+      state.match = { match, hands: [buildHand(hand)], stale: false, error: null };
+
+      const visit = render(page());
+
+      expect(screen.getByRole('tab', { name: 'Mesa' })).toHaveAttribute('aria-selected', 'true');
+
+      state.match = {
+        ...state.match,
+        match: { ...match, status: MatchStatus.AWAITING, currentHandId: null },
+        hands: [buildHand({ ...hand, closedAt: new Date(0) })],
+      };
+      visit.rerender(page());
+
+      expect(screen.getByRole('tab', { name: 'Placar' })).toHaveAttribute('aria-selected', 'true');
+      expect(motion.moves()).toEqual({
+        'Player 1': -ROW_HEIGHT,
+        'Player 2': -ROW_HEIGHT,
+        'Player 3': 2 * ROW_HEIGHT,
+      });
+    });
   });
 
   describe('once a hand has been closed', () => {

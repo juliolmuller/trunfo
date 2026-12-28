@@ -199,6 +199,7 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 
 - Players are ranked by total score, then by the [tiebreakers](./rules.md#tiebreakers). Those still tied show the same place.
 - A note below the scoreboard lists the tiebreakers in order, for everyone following the match ([D35](./decisions.md#d35-four-tiebreakers-before-a-shared-place)).
+- When the ranking changes, each player slides from the place they had to the new one ([D58](./decisions.md#d58-players-slide-to-their-new-place-in-the-ranking)).
 
 ### Player page
 

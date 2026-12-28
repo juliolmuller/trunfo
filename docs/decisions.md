@@ -557,3 +557,14 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see, and stops the loads still waiting for it.
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
+
+## D58. Players slide to their new place in the ranking
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+When a hand ended, the players jumped to their new places on the scoreboard, and nobody could tell who had passed whom. Ju asked for the rows to slide there, like the [move transitions of Vue](https://vuejs.org/guide/built-ins/transition-group.html#move-transitions) and the app before the rewrite. So:
+
+- Every row whose place changes slides to it, in the time the scores take to count up. It happens whenever the ranking changes, corrections of a past hand included.
+- On phones the scoreboard isn't on screen while a hand is played ([D34](#d34-the-end-of-a-hand-opens-the-scoreboard-on-phones)). It opens with the ranking the person last saw there, and the players move once the tab is in.
+- Nobody moves when the scoreboard only lists more or fewer players, as with _incluir inativos_, nor with reduced motion.
+- It is built on the browser's own `Element.animate`, so no library was added.
