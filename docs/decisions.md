@@ -557,3 +557,12 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see, and stops the loads still waiting for it.
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
+
+## D54. The deck's yellow is warmer, with an outline of its own tone
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the shade of yellow and the dark outline in [D45](#d45-the-owner-may-set-the-trump-color-of-a-hand)
+
+Ju didn't like the dark outline on the yellow cards, and found that an outline of the very same yellow doesn't work either. A warmer yellow, that doesn't turn orange, needs less help to be read. So:
+
+- The yellow of the deck is `#e3a81f`, on the cards and in the trump color. It is still called yellow (_amarelo_).
+- The numerals of the yellow cards have an outline in a deeper tone of the same color, `#bd7d06`. Next to the numeral it barely shows, and against the ivory card it has the 3:1 contrast the numerals need.
