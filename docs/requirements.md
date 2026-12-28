@@ -45,6 +45,8 @@ Everyone sees the scoreboard from the start of the match, with zeros until the f
 
 Everyone with a match open sees, above its name, how many players and how many spectators are connected to it, live ([D42](./decisions.md#d42-everyone-sees-how-many-people-follow-a-match)). A player counts once, on however many devices; everyone else counts as a spectator, an owner who doesn't play included. The counts are left out while the device is offline.
 
+The owner and the players at the table use a match from one place at a time, one device and one tab, until it is closed ([D46](./decisions.md#d46-a-user-takes-part-in-a-match-from-one-place-at-a-time)). Opening it in a second place asks whether to use it there, which deactivates the first, or to go back to the home page. The deactivated one says so and offers the same choice. Different matches can be open at the same time, and who only follows a match can have it open anywhere.
+
 ## Match owner
 
 - The user who creates a match becomes its **owner** (`owner`).
@@ -66,6 +68,7 @@ The owner can:
 - set the players' order at the table;
 - set the number of cards (`cardsPerHand`) of each hand, starting from the app's suggestion ([rules](./rules.md#cards-per-hand));
 - set the player who opens the bidding (`leadPlayer`) of each hand;
+- set, change or clear the trump color (`trumpColor`) of the hand in progress ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand));
 - start and end hands;
 - set whose turn it is (`playerTurn`);
 - open and close the bidding phase;
@@ -133,6 +136,12 @@ On the development server only, the owner can also set any status by hand ([D40]
 
 From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its `leadPlayer`. The match then moves to `BIDDING`.
 
+### Trump color
+
+- A hand can have a trump color (`trumpColor`): red, green, yellow or blue, the colors of the deck. It is optional, and only information: nothing in the match depends on it ([D45](./decisions.md#d45-the-owner-may-set-the-trump-color-of-a-hand)).
+- Only the owner sets it, once the hand is dealt and until it is closed. Dealing never asks for it. They can also change it, clear it, or let the app draw one. The security rules enforce that no one else does.
+- Everyone who sees the hand sees its color at the top, and the history keeps it.
+
 ### Bidding
 
 - Players bid one at a time, in table order, starting with the `leadPlayer`.
@@ -155,7 +164,7 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 - There is no turn order. Every player reports their tricks won at the same time.
 - `playerTurn` is not used.
 - The owner's screen collects one result at a time, in bidding order from the `leadPlayer`: it shows the control in the row of the first player, user or guest, who has not reported yet. Results reported meanwhile by the players themselves are skipped.
-- The owner can also record or correct the result of any player, in any order, by pressing their row. Here and in bidding, the player's avatar and name still open their page once they are a link ([D29](./decisions.md#d29-each-player-has-a-page-inside-the-match)).
+- The owner can also record or correct the result of any player, in any order, by pressing their row. Here and in bidding, the whole row does it for the owner, so the player's avatar and name don't open their page ([D48](./decisions.md#d48-names-dont-leave-the-owners-entry-screens)).
 - The owner can close the hand only when every player has reported and the reported tricks add up to the number of tricks in the hand: `Σg = r`.
 - If they don't add up, the app blocks closing the hand. The table sorts out offline who reported the wrong number, and the owner corrects it.
 - Closing the hand asks first ([D47](./decisions.md#d47-closing-a-hand-asks-first)).
@@ -196,7 +205,7 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 
 Each player has a page of their own in the match, with only their data ([D29](./decisions.md#d29-each-player-has-a-page-inside-the-match)). It is public and live, like the scoreboard.
 
-- It opens from the player's name in any list of players of the match (scoreboard, history, bids, results and the players at the table), once a hand was closed. Going back returns to the match as it was: the same tab, open hands and scroll.
+- It opens from the player's name in any list of players of the match (scoreboard, history, bids, results and the players at the table), once a hand was closed. For the owner, the bids and results are the exception ([D48](./decisions.md#d48-names-dont-leave-the-owners-entry-screens)). Going back returns to the match as it was: the same tab, open hands and scroll.
 - It lists every closed hand with the player's bid, tricks won, hand score and running total, and marks the hands they were not dealt into. For a late joiner, it ends with their starting score.
 - The hit rate counts every hit bid, a hit zero bid included even when it scores nothing. Hit zero bids are also counted apart. The miss rate is the rest.
 - It also shows the running total as a chart, how often each bid was hit, the points won and lost, the best and worst hands, the average hand score, the longest run of hits, and how many times the player won more or fewer tricks than they bid.

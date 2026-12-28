@@ -209,6 +209,10 @@ export const ptBR = {
   'match.code.copyError':
     'O navegador não deixou copiar. Selecione o código na tela para copiá-lo.',
   'match.ownerBadge': 'Dono do jogo',
+  'instance.title': 'Este jogo está aberto em outro lugar',
+  'instance.body':
+    'Sua conta já está neste jogo em outro aparelho ou em outra aba. Se você usar aqui, ele será desativado lá.',
+  'instance.useHere': 'Usar aqui',
   'match.connected': 'Conectados: {players} · {spectators}',
   'match.connected.players_one': '{count} jogador',
   'match.connected.players_other': '{count} jogadores',
@@ -344,6 +348,20 @@ export const ptBR = {
   'players.startHint_one': 'Falta {count} jogador para começar.',
   'players.startHint_other': 'Faltam {count} jogadores para começar.',
   'players.waitingOwner': 'Aguardando o dono do jogo começar.',
+
+  // Trump color
+  'trumpColor.title': 'Cor-trunfo',
+  'trumpColor.current': 'Cor-trunfo: {color}',
+  'trumpColor.set': 'Definir cor-trunfo',
+  'trumpColor.change': 'Mudar cor-trunfo: {color}',
+  'trumpColor.hint': 'Todos que acompanham a partida veem a cor.',
+  'trumpColor.draw': 'Sortear',
+  'trumpColor.drawn': 'Cor sorteada: {color}',
+  'trumpColor.clear': 'Tirar a cor',
+  'trumpColor.red': 'Vermelho',
+  'trumpColor.green': 'Verde',
+  'trumpColor.yellow': 'Amarelo',
+  'trumpColor.blue': 'Azul',
 
   // Awaiting
   'awaiting.title': 'Próxima partida',

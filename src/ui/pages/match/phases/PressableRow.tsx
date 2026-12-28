@@ -1,13 +1,15 @@
+import Box from '@mui/material/Box';
 import ButtonBase from '@mui/material/ButtonBase';
 import Stack from '@mui/material/Stack';
 import { type ReactNode } from 'react';
 
 import { ignoreHeldEnter } from '../../../keyboard/ignoreHeldEnter';
+import { PlayerLinks } from '../PlayerLink';
 
 /**
  * The line of a player in a list of the hand. With `onPress`, pressing it
- * anywhere acts on that player, except on what has an action of its own: the
- * link to their page and `actions`.
+ * anywhere but on `actions` acts on that player, so their name is not a link to
+ * their page then (docs/decisions.md, D48).
  */
 export function PressableRow({
   actions,
@@ -30,23 +32,13 @@ export function PressableRow({
 }): ReactNode {
   return (
     <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', position: 'relative' }}>
-      <Stack
-        sx={{
-          flex: 1,
-          minWidth: 0,
-          // The link, with the avatar and the name, stays above the button. It is
-          // only as wide as they are, so the space after it belongs to the line.
-          ...(onPress && {
-            '& > a': { alignSelf: 'flex-start', maxWidth: '100%', position: 'relative', zIndex: 2 },
-          }),
-        }}
-      >
-        {badge}
-      </Stack>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        {onPress ? <PlayerLinks matchId={undefined}>{badge}</PlayerLinks> : badge}
+      </Box>
       {children}
       {onPress && (
-        // Beside the content instead of around it: a button can't hold a link,
-        // and would hide the cards from screen readers.
+        // Beside the content instead of around it, which would hide the cards from
+        // screen readers.
         <ButtonBase
           aria-label={label}
           onClick={onPress}

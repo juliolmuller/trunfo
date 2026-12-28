@@ -6,21 +6,25 @@ import { type Hand } from '~/domain/types';
 
 import { CardFan } from '../../../cards/CardFan';
 import { t, tp } from '../../../i18n/t';
+import { type MatchView } from '../types';
+import { HandTrumpColor } from './HandTrumpColor';
 
 const MAX_FAN = 10;
 
 /**
  * "Partida 3 · 3 cartas", with the hand's cards dealt face down, or whatever
- * the phase shows in their place.
+ * the phase shows in their place, and the hand's trump color.
  */
 export function HandHeader({
   aside,
   hand,
   title,
+  view,
 }: {
   aside?: ReactNode;
   hand: Hand;
   title: string;
+  view: MatchView;
 }): ReactNode {
   const shown = Math.min(hand.cardsPerHand, MAX_FAN);
 
@@ -38,6 +42,7 @@ export function HandHeader({
         <Typography variant="h3" component="h2">
           {title}
         </Typography>
+        <HandTrumpColor key={hand.id} view={view} hand={hand} />
       </Stack>
       {aside ?? (
         <CardFan

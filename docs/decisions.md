@@ -503,6 +503,37 @@ With an avatar and a name for each tied player, a shared step broke into uneven 
 - The avatars of tied players overlap in one line, and their names are one sentence below: _João, Maria e José_.
 - When there are more avatars than fit on a phone, the last one counts the others, as in _+2_. The names are always all there.
 
+## D45. The owner may set the trump color of a hand
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+When every card is dealt, none is left to turn over and tell the trump color. Ju asked for the owner to be able to set it in the app, and to draw it there. So:
+
+- The color belongs to the hand (_partida_), not to the match (_jogo_), since each deal has its own. It is stored in the hand as `trumpColor`: `red`, `green`, `yellow`, `blue` or `null`, the four colors of the cards the app draws.
+- The fourth color of the deck is yellow (_amarelo_, `#e5bf45`), as Ju calls it, here and on every card. It was orange until now, as [D12](#d12-use-the-elfer-raus-card-as-the-visual-identity) and [D21](#d21-players-are-identified-by-their-avatar-and-name) say. That yellow is too light to read on an ivory card, so its numerals have a dark outline, and the bid cards, once orange, follow it.
+- It is optional and only informs the table. Nobody is asked for it, no phase waits for it, and it never changes a bid or a score.
+- The owner picks it from the top of a hand already dealt, while it is `BIDDING`, `PLAYING` or `SCORING`. Dealing doesn't ask for it, and the security rules refuse a new hand that comes with one. They can change or clear it until the hand is closed.
+- _Sortear_ picks one of the four with the same chance. It only selects the color: the others see it once the owner saves, so a draw made by mistake reaches no one.
+- Everyone who sees the hand sees the color, always by name and never by the color alone. The history shows it too.
+- The security rules accept only those values, and only from the owner of a match that isn't closed. A player's own bid or result can't carry it.
+
+## D46. A user takes part in a match from one place at a time
+
+**Date:** 2026-12-27 · **Status:** accepted
+
+The owner could run a match from two devices or tabs at once, and a player could bid from two. Ju asked for that to be prevented, the way WhatsApp Web does. So:
+
+- It applies to who takes part in the match: the owner, playing or not, and the players at the table. Who only follows it can have it open in any number of places. It covers the match and the pages of its players.
+- Whoever opens a match that is already in use elsewhere is asked whether to use it there or go back to the home page. Using it there deactivates the other place, which shows the same question. The question takes the place of the page, so nothing in it can be used.
+- A place that lost the match never takes it back by itself, not even when the other one closes or after being offline: the user chooses. That lasts while the match is open there, reloads included. Who goes back to the home page gives the match up in that place, and opening it again later is a new choice, as in a new tab: it asks only if the match is in use elsewhere at that moment.
+- It is one place for each match. The same user can have different matches open at once.
+- It ends when the match is closed, since then there is only the result to look at. If the match is reopened, it applies again.
+- It also starts when who was following a match in two tabs joins it or becomes its owner: one of the tabs keeps the match and the other asks.
+- Using it there takes effect once the server confirms it, so the match is never usable in both places. Offline, when nothing can confirm it, it takes effect at once. If the connection drops before the answer, the choice counts only if it reached the server and nobody took over since. Otherwise the user is asked again.
+- `instances/{matchId}/{userId}` in the Realtime Database holds the instance in use, apart from the public `presence` of [D42](#d42-everyone-sees-how-many-people-follow-a-match): only the user can read theirs. The server removes each of its `connections` when it drops, which may take about a minute if the device just lost its network; until then, the user is asked. The `holder`, the id of the last instance in use, stays. That is how one that comes back knows that another was there meanwhile, even if it is already gone.
+- Each tab has an id of its own, which it keeps through a reload, so a page doesn't conflict with the connection it had before. The tab also remembers that it already had an answer about the match, so reloading a deactivated one asks again.
+- It is a guard against mistakes, not a permission. The security rules of Firestore can't read the Realtime Database, so they don't refuse a write from a second place, which would be the same user anyway. While it can't be known, offline or without the database's URL or rules, nothing is blocked.
+
 ## D47. Closing a hand asks first
 
 **Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** "Closing a hand, the routine step, still asks nothing" in [D39](#d39-a-match-closed-without-results-can-be-reopened)
@@ -512,3 +543,13 @@ Ju asked for a confirmation before closing a hand while the results are collecte
 - _Encerrar a partida_ opens a confirmation. It says that the scores enter the scoreboard, and that the bids and results can then be corrected only in the history.
 - Closing a hand loses no data, so the confirmation is not styled as destructive. The focus starts on confirming, and the owner still closes a hand from the keyboard with Enter twice ([D24](#d24-the-owner-runs-a-hand-from-the-keyboard)). Holding Enter counts once.
 - What does discard a hand, _Cancelar esta partida_ and _Encerrar o jogo_ during one, already asked first, and there the focus starts on canceling.
+
+## D48. Names don't leave the owner's entry screens
+
+**Date:** 2026-12-27 · **Status:** accepted · **Supersedes:** for the owner while bidding and scoring, "opened from any list of players" in [D29](#d29-each-player-has-a-page-inside-the-match)
+
+In the lists of bids and results, the owner presses a player's row to record or correct their value, but the avatar and the name, a good part of the row on a phone, opened the player's page. Ju finds that an unwanted distraction on a screen where the owner must focus on recording what each player says. So:
+
+- For the owner, the whole row edits, avatar and name included, and only the row's menu has an action of its own.
+- Everyone else records nothing in those lists, so for them the names still open the pages.
+- The owner opens the pages from the scoreboard and the history, which don't change.

@@ -14,6 +14,7 @@ import {
   isAtTable,
   isInProgress,
   isOwner,
+  needsSingleInstance,
 } from './permissions';
 
 const players = [
@@ -70,6 +71,24 @@ describe('isAtTable', () => {
   it('is false for anyone else, and when signed out', () => {
     expect(isAtTable(buildMatch({ players }), 'new-user')).toBe(false);
     expect(isAtTable(buildMatch({ players }), null)).toBe(false);
+  });
+});
+
+describe('needsSingleInstance', () => {
+  it('is true for the owner and the players at the table', () => {
+    expect(needsSingleInstance(buildMatch({ players }), 'owner-uid')).toBe(true);
+    expect(needsSingleInstance(buildMatch({ players }), 'u1')).toBe(true);
+  });
+
+  it('is false for who only follows the match', () => {
+    expect(needsSingleInstance(buildMatch({ players }), 'new-user')).toBe(false);
+    expect(needsSingleInstance(buildMatch({ players }), null)).toBe(false);
+  });
+
+  describe('when the match is closed', () => {
+    it('is false for everyone', () => {
+      expect(needsSingleInstance(buildMatch({ players, status: 'closed' }), 'u1')).toBe(false);
+    });
   });
 });
 

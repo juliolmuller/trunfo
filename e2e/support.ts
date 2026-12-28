@@ -26,6 +26,29 @@ export async function resetEmulators(): Promise<void> {
   ]);
 }
 
+/**
+ * How many connections the server counts in the places where the match is in
+ * use (`instances` in the Realtime Database), which only their users can read.
+ */
+export async function countInstances(matchUrl: string): Promise<number> {
+  const matchId = new URL(matchUrl).pathname.split('/').pop();
+  const response = await fetch(`${DATABASE}/instances/${matchId}.json?ns=${PROJECT}-default-rtdb`, {
+    headers: { Authorization: 'Bearer owner' },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Could not read the instances: ${response.status}`);
+  }
+
+  const places = (await response.json()) as null | Record<
+    string,
+    { connections?: Record<string, true> }
+  >;
+
+  return Object.values(places ?? {}).flatMap(({ connections }) => Object.keys(connections ?? {}))
+    .length;
+}
+
 declare global {
   interface Window {
     trunfoTest: { signIn: (name: string, email: string) => Promise<void> };

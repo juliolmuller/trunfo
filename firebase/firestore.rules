@@ -788,8 +788,15 @@ service cloud.firestore {
           return uid() in players && players[uid()].kind == 'user' && uid() in parentMatch().activePlayerIds;
         }
 
+        // The trump color the owner may set (D45), or null. Players write only
+        // their own bid or result (isOwnBid, isOwnReport), so never this. Kept
+        // in step with DECK_COLORS in src/domain/types.ts.
+        function validTrumpColor(color) {
+          return color == null || color in ['red', 'green', 'yellow', 'blue'];
+        }
+
         function validHandShape(data) {
-          return data.keys().hasOnly(['index', 'cardsPerHand', 'leadPlayer', 'playerTurn', 'players', 'entries', 'bidSum', 'createdAt', 'closedAt'])
+          return data.keys().hasOnly(['index', 'cardsPerHand', 'leadPlayer', 'playerTurn', 'players', 'entries', 'bidSum', 'trumpColor', 'createdAt', 'closedAt'])
             && data.index is int && data.index >= 0
             && data.cardsPerHand is int && data.cardsPerHand >= 1
             && data.cardsPerHand * data.players.size() <= 80
@@ -800,7 +807,8 @@ service cloud.firestore {
             && data.players.size() <= 20
             && data.entries is map
             && data.bidSum is int
-            && data.bidSum >= 0;
+            && data.bidSum >= 0
+            && validTrumpColor(data.get('trumpColor', null));
         }
 
         // The position of `id` among the `n` players of a hand, or -1. Unrolled:
@@ -952,13 +960,17 @@ service cloud.firestore {
           && validHandShape(request.resource.data)
           && request.resource.data.closedAt == null
           && request.resource.data.bidSum == 0
+          // The trump color is set only on a hand already dealt (D45).
+          && request.resource.data.get('trumpColor', null) == null
           && request.resource.data.createdAt == request.time;
 
         // The owner corrects any hand of an open match. Only the current hand is
         // closed, clearing the match's `currentHandId` and counting the hand in
-        // `handsPlayed` in the same write, and a closed hand stays closed.
+        // `handsPlayed` in the same write, and a closed hand stays closed and
+        // keeps its trump color (D45).
         allow update: if isMatchOwner() && matchOpen() && validHandShape(request.resource.data)
           && !changedKeys().hasAny(['createdAt', 'index'])
+          && (resource.data.closedAt == null || !changedKeys().hasAny(['trumpColor']))
           && (request.resource.data.closedAt == resource.data.closedAt
             || (resource.data.closedAt == null
               && request.resource.data.closedAt == request.time

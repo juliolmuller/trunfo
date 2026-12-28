@@ -1,8 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 
 import {
   addGuest,
   closeHand,
+  countInstances,
   createMatch,
   dealHand,
   expectOpenTab,
@@ -569,6 +570,14 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByRole('list', { name: 'Palpites' })).toBeVisible();
   await expect(visitor.getByText(/^(Vez de|Na vez)/)).toHaveCount(0);
 
+  // The owner sets the trump color, and only they can.
+  await page.getByRole('button', { name: 'Definir cor-trunfo' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Azul' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
+  await expect(page.getByRole('button', { name: 'Mudar cor-trunfo: Azul' })).toBeVisible();
+  await expect(visitor.getByText('Cor-trunfo: Azul').last()).toBeVisible();
+  await expect(visitor.getByRole('button', { name: /cor-trunfo/i })).toHaveCount(0);
+
   for (const name of ['Ana', 'Vó Lurdes', 'Tio Zé']) {
     await recordFor(page, 'Palpites', name, 'Registrar palpite', 0);
   }
@@ -618,6 +627,88 @@ test('everyone sees how many players and spectators are connected to the match',
   await expect(page.getByText('Conectados: 1 jogador · 1 observador')).toBeVisible();
   await visitor.context().close();
   await expect(page.getByText('Conectados: 1 jogador · nenhum observador')).toBeVisible();
+});
+
+test('the owner and a player use a match in one tab at a time, and visitors in many @desktop', async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  await signIn(page, 'Ana');
+
+  const url = await createMatch(page, 'Um lugar só');
+  const scanned = await qrCodeUrl(page);
+  const title = { level: 1, name: 'Um lugar só' } as const;
+  const isUsed = (tab: Page) => expect(tab.getByRole('heading', title)).toBeVisible();
+  const isBlocked = async (tab: Page): Promise<void> => {
+    await expect(
+      tab.getByRole('dialog', { name: 'Este jogo está aberto em outro lugar' }),
+    ).toBeVisible();
+    await expect(tab.getByRole('heading', title)).toHaveCount(0);
+  };
+
+  // The owner, in a second tab, moves the match there and back.
+  const second = await page.context().newPage();
+
+  await second.goto(url);
+  await isBlocked(second);
+  await isUsed(page);
+  await second.getByRole('button', { name: 'Usar aqui' }).click();
+  await isUsed(second);
+  await isBlocked(page);
+  await page.getByRole('button', { name: 'Usar aqui' }).click();
+  await isUsed(page);
+  await isBlocked(second);
+
+  // The one that lost the match asks again after a reload, even with the other gone.
+  const third = await page.context().newPage();
+
+  await third.goto(url);
+  await isBlocked(third);
+  await third.getByRole('button', { name: 'Usar aqui' }).click();
+  await isUsed(third);
+  await isBlocked(page);
+  await expect.poll(() => countInstances(url)).toBe(1);
+  await third.close();
+  await expect.poll(() => countInstances(url)).toBe(0);
+  await page.reload();
+  await isBlocked(page);
+  await page.getByRole('button', { name: 'Usar aqui' }).click();
+  await isUsed(page);
+
+  // Giving up goes home, where another match is free to open.
+  await second.getByRole('link', { name: 'Voltar ao início' }).click();
+  await createMatch(second, 'Outro jogo');
+
+  // A reload doesn't make the tab conflict with the connection it had before.
+  await page.reload();
+  await isUsed(page);
+  await expect(page.getByText('Conectados: 1 jogador · nenhum observador')).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Bruno follows it in two tabs, until he joins in one of them.
+  const bruno = await newPerson(browser, baseURL);
+
+  await signIn(bruno, 'Bruno');
+
+  const brunoToo = await bruno.context().newPage();
+
+  await brunoToo.goto(url);
+  await bruno.goto(scanned);
+  await isUsed(bruno);
+  await isUsed(brunoToo);
+  await expect(page.getByText('Conectados: 1 jogador · 2 observadores')).toBeVisible();
+  await bruno.getByRole('button', { name: 'Entrar no jogo' }).click();
+  await expect
+    .poll(async () => {
+      const open = await Promise.all(
+        [bruno, brunoToo].map((tab) => tab.getByRole('button', { name: 'Usar aqui' }).count()),
+      );
+
+      return open.toSorted();
+    })
+    .toEqual([0, 1]);
+  await expect(page.getByText('Conectados: 2 jogadores · nenhum observador')).toBeVisible();
 });
 
 test('a signed-in user finds a match in progress and follows it, until it is closed', async ({

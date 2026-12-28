@@ -20,6 +20,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Palpite (`a`) | `bid` | How many tricks a player says they will win in a hand. |
 | Rodadas feitas (`g`) | `tricksWon` | How many tricks a player actually won in a hand. |
 | Cartas por partida (`r`) | `cardsPerHand` | Cards dealt to each player in a hand. Always equals the number of tricks in that hand. |
+| Cor-trunfo | `trumpColor` | The color of the deck that is trump in a hand: `red` (vermelho), `green` (verde), `yellow` (amarelo) or `blue` (azul). Optional, set by the owner. |
 | Quem abre os palpites | `leadPlayer` | The player who bids first in a hand. Rotates clockwise. |
 | Vez (de palpitar) | `playerTurn` | The player whose turn it is to bid. Not used in scoring, when every player reports tricks won at the same time. |
 | Pontuação da partida | `handScore` | Points a player earned or lost in one hand. |
@@ -35,6 +36,7 @@ See the [game rules](./rules.md) for how each concept works, the [requirements](
 | Total de rodadas feitas | `totalTricksWon` | Sum of the tricks a player won over the match. |
 | Código do jogo | `code` | The 6 characters that let people join a match, and open it from the home page, while it is accepting players. |
 | Conectados | `connected` / `presence` | Who has the match open right now, in the app. |
+| Usar aqui | `instance` / `takeOver` | One tab or installed app in which a user has a match open. Only one at a time is in use for the owner and the players. |
 | Observador | `spectator` | Someone who follows a match without playing in it, signed in or not. |
 | Status do jogo | `MatchStatus` | The state the match is in. See [requirements](./requirements.md#match-status). |
 | Coletando palpites | `bidding` | The hand phase in which players bid, one at a time. |

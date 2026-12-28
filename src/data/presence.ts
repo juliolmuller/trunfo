@@ -1,8 +1,5 @@
 import {
-  connectDatabaseEmulator,
-  type Database,
   type DatabaseReference,
-  getDatabase,
   onDisconnect,
   onValue,
   push,
@@ -13,28 +10,12 @@ import {
 
 import { type PresenceEntry } from '~/domain/presence';
 
-import { app, EMULATOR_HOST, usesEmulators } from './firebase';
+import { realtimeDatabase } from './realtimeDatabase';
 
 /**
- * Who has a match open right now, in the Realtime Database, the only Firebase
- * database that notices when a connection drops
- * (docs/decisions.md#d42-everyone-sees-how-many-people-follow-a-match). Loaded
- * on demand, so the first screen doesn't wait for its SDK.
+ * Who has a match open right now, in the Realtime Database
+ * (docs/decisions.md#d42-everyone-sees-how-many-people-follow-a-match).
  */
-
-let database: Database | undefined;
-
-function realtimeDatabase(): Database {
-  if (!database) {
-    database = getDatabase(app);
-
-    if (usesEmulators) {
-      connectDatabaseEmulator(database, EMULATOR_HOST, 9000);
-    }
-  }
-
-  return database;
-}
 
 function toEntry(value: unknown): PresenceEntry {
   return typeof value === 'string' ? value : null;

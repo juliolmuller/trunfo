@@ -52,6 +52,7 @@ import {
   MIN_PLAYERS,
 } from '~/domain/settings';
 import {
+  type DeckColor,
   type Hand,
   type HandEntry,
   type Match,
@@ -1651,6 +1652,22 @@ export async function correctEntries(
 
     changes.bidSum = bidSum(corrected);
     transaction.update(handRef(matchId, handId), changes);
+  });
+}
+
+/**
+ * Sets the trump color of the hand in progress, in any of its phases, or clears
+ * it with `null`. Bound to the hand the owner saw, so a late choice can't reach
+ * the next one.
+ */
+export async function setTrumpColor(
+  matchId: string,
+  handId: string,
+  trumpColor: DeckColor | null,
+): Promise<void> {
+  await runTransaction(db, async (transaction) => {
+    await currentHandIn(transaction, matchId, handId);
+    transaction.update(handRef(matchId, handId), { trumpColor });
   });
 }
 

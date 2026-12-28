@@ -29,6 +29,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { NumberField, type NumberFieldProps } from '../../components/NumberField';
 import { PlayerBadge } from '../../components/PlayerBadge';
 import { ScoreValue } from '../../components/ScoreValue';
+import { TrumpColorLabel } from '../../components/TrumpColorLabel';
 import { useAction } from '../../components/useAction';
 import { useDialog } from '../../components/useDialog';
 import { t, tp } from '../../i18n/t';
@@ -321,13 +322,23 @@ export function HistoryPanel({ view }: { view: MatchView }): ReactNode {
               }
               sx={{ '&:not(:last-of-type)': { borderBottom: 0 } }}
             >
-              <AccordionSummary expandIcon={<ExpandMore />}>
+              <AccordionSummary
+                expandIcon={<ExpandMore />}
+                sx={{
+                  '& .MuiAccordionSummary-content': {
+                    alignItems: 'center',
+                    columnGap: 1.5,
+                    flexWrap: 'wrap',
+                  },
+                }}
+              >
                 <Typography sx={{ fontWeight: 600 }}>
                   {t('match.handLabel', { number: hand.index + 1 })}{' '}
                   <Typography component="span" sx={{ color: 'text.secondary' }}>
                     · {tp('match.cardsPerHand', hand.cardsPerHand)}
                   </Typography>
                 </Typography>
+                {hand.trumpColor && <TrumpColorLabel color={hand.trumpColor} />}
               </AccordionSummary>
               <AccordionDetails>
                 <HandDetails view={view} hand={hand} />

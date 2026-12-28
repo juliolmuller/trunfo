@@ -1,6 +1,8 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { act, fireEvent, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MatchStatus } from '~/domain/types';
@@ -8,6 +10,7 @@ import { buildHand, buildMatch, buildPlayers } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 import { theme } from '~/ui/theme/theme';
 
+import { PlayerLinks } from '../PlayerLink';
 import { type MatchView } from '../types';
 import { BiddingPanel } from './BiddingPanel';
 
@@ -77,6 +80,26 @@ describe('BiddingPanel', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('links to the page of the player only for who does not manage the match', () => {
+      const rowsOf = (canManage: boolean): ReactElement => (
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <PlayerLinks matchId="match-1">
+              <BiddingPanel view={{ ...view, canManage }} hand={hand} />
+            </PlayerLinks>
+          </MemoryRouter>
+        </ThemeProvider>
+      );
+      const { rerender } = render(rowsOf(false));
+
+      expect(screen.getByRole('link', { name: /Player 2/ })).toBeInTheDocument();
+
+      rerender(rowsOf(true));
+
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+      expect(screen.getByText('Player 2')).toBeInTheDocument();
+    });
+
     it('can only be pressed by who manages the match', () => {
       renderWithTheme(<BiddingPanel view={{ ...view, canManage: false }} hand={hand} />);
 
@@ -133,7 +156,13 @@ describe('BiddingPanel', () => {
       showSpectator([1, null, null], 'p2');
 
       expect(screen.getByRole('img', { name: 'Palpite de Player 1: 1' })).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent(/^Soma dos palpites: 1 de 3$/);
+      // The other region tells the trump color, which this hand has none.
+      expect(
+        screen
+          .getAllByRole('status')
+          .map((region) => region.textContent)
+          .join(''),
+      ).toBe('Soma dos palpites: 1 de 3');
     });
 
     it('says when everyone has bid', () => {
