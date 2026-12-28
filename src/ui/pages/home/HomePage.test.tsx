@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type MyMatchesState } from '~/data/hooks';
@@ -18,8 +18,12 @@ const lists = vi.hoisted(() => ({
   toFollow: { matches: undefined, error: null } as MyMatchesState,
 }));
 
+const auth = vi.hoisted(() => ({
+  user: null as { id: string; name: string } | null,
+}));
+
 vi.mock('~/data/hooks', () => ({
-  useAuth: () => ({ user: { id: 'u1', name: 'Ana Souza' } }),
+  useAuth: () => auth,
   useMatchesToFollow: () => lists.toFollow,
   useMyMatches: () => lists.own,
   useOfferedMatches: () => lists.offers,
@@ -36,6 +40,7 @@ vi.mock('~/data/matches', () => ({
 
 vi.mock('../../layout/AccountMenu', () => ({ useSignIn: () => vi.fn() }));
 
+const ANA = { id: 'u1', name: 'Ana Souza' };
 const OWN = buildMatch({ id: 'own', name: 'Sábado', memberIds: ['u1'] });
 const CLOSED = buildMatch({
   id: 'closed',
@@ -65,6 +70,7 @@ function renderHome(): void {
   opened += 1;
   renderWithTheme(
     <MemoryRouter initialEntries={[{ pathname: '/', key: `home-${opened}` }]}>
+      <Link to="/">Trunfo</Link>
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/matches/m1" element="A mesa" />
@@ -80,6 +86,10 @@ function closedSwitch(): HTMLElement {
 }
 
 describe('HomePage', () => {
+  beforeEach(() => {
+    auth.user = ANA;
+  });
+
   beforeEach(() => {
     localStorage.clear();
     lists.own = { matches: undefined, error: null };
@@ -420,6 +430,37 @@ describe('HomePage', () => {
 
         expect(own().getAllByRole('link')).toHaveLength(12);
         expect(toFollow().getAllByRole('link')).toHaveLength(6);
+      });
+    });
+
+    describe('when the page is opened anew from itself', () => {
+      it('starts again from six', async () => {
+        renderHome();
+        await userEvent.click(own().getByRole('button', more));
+        await userEvent.click(toFollow().getByRole('button', more));
+        await userEvent.click(screen.getByRole('link', { name: 'Trunfo' }));
+
+        expect(own().getAllByRole('link')).toHaveLength(6);
+        expect(toFollow().getAllByRole('link')).toHaveLength(6);
+      });
+    });
+
+    describe('when someone else signs in on the same page', () => {
+      it('starts from six for them, and keeps what the first person had', async () => {
+        const signInAs = (user: typeof auth.user): void => {
+          auth.user = user;
+          // The switch is only what makes the page render again.
+          fireEvent.click(closedSwitch());
+        };
+
+        renderHome();
+        await userEvent.click(own().getByRole('button', more));
+
+        signInAs({ id: 'u2', name: 'Bia Lima' });
+        expect(own().getAllByRole('link')).toHaveLength(6);
+
+        signInAs(ANA);
+        expect(own().getAllByRole('link')).toHaveLength(12);
       });
     });
   });

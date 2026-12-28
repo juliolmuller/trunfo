@@ -19,7 +19,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router';
 
 import {
   type MyMatchesState,
@@ -288,9 +288,17 @@ interface PagedMatchesProps {
 
 /**
  * The matches of a section, a few at a time
- * (docs/decisions.md#d50-the-home-page-shows-matches-six-at-a-time).
+ * (docs/decisions.md#d50-the-home-page-shows-matches-six-at-a-time). Opening
+ * the home page from itself, or signing in as someone else, starts again from
+ * the first ones.
  */
-function PagedMatches({
+function PagedMatches(props: PagedMatchesProps): ReactNode {
+  const { key } = useLocation();
+
+  return <PagedGrid key={`${key}:${props.userId}`} {...props} />;
+}
+
+function PagedGrid({
   loading = false,
   loadOnScroll,
   matches,
@@ -298,7 +306,7 @@ function PagedMatches({
   offeredIds,
   userId,
 }: PagedMatchesProps): ReactNode {
-  const [limit, setLimit] = useEntryState(`home.${name}.limit`, PAGE_SIZE);
+  const [limit, setLimit] = useEntryState(`home.${userId}.${name}.limit`, PAGE_SIZE);
   const gridRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const focusRef = useRef<null | number>(null);
