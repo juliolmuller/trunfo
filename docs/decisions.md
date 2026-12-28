@@ -568,3 +568,14 @@ Once a match is over, the podium and the scoreboard tell the same story, but the
 - Wide screens have no side panel then. The history stays below the card.
 - Phones have no _Mesa_ tab then, and the match opens on _Placar_. When the owner closes it, phones go to the top of that tab, except for someone reading _Histórico_, as in [D34](#d34-the-end-of-a-hand-opens-the-scoreboard-on-phones).
 - A match closed without results ([D39](#d39-a-match-closed-without-results-can-be-reopened)) shows only its empty state, without a scoreboard, even if a hand was in progress.
+
+## D57. The podium always has its three steps
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** "After two winners comes the third place, with no second step" in [D36](#d36-tied-players-share-a-step-of-the-podium), and in how many avatars show, [D44](#d44-tied-players-are-stacked-on-the-podium)
+
+With two players tied in second, the podium ended there, though someone came right after them. Ju asked to see the third step even with three players already on the podium. So:
+
+- A tie no longer takes up the places after it: after two players in second comes the third, as in `1, 2, 2, 3`.
+- That is how the scoreboard and the players' pages rank everyone too, in matches in progress and closed ones. The podium is right above the scoreboard ([D56](#d56-a-closed-match-shows-the-scoreboard-below-the-podium)), so the two can't give the same person different places.
+- A step nobody reached, as in a match of two players, shows dimmed and empty.
+- A shared step is one and a half times as wide as the others, and shows at most three avatars, so that three steps fit on a phone. The names are still all there.

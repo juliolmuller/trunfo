@@ -15,7 +15,8 @@ export interface ScoreboardRow {
   handsWithoutLoss: number;
   player: MatchPlayer;
   /**
-   * 1 for the leader. Players still tied after every tiebreaker share a rank.
+   * 1 for the leader. Players still tied after every tiebreaker share a rank,
+   * and the next player has the rank right after it.
    */
   rank: number;
   /**
@@ -143,7 +144,11 @@ export function scoreboard(
   rows.forEach((row, index) => {
     const previous = rows[index - 1];
 
-    row.rank = previous && compareRows(previous, row) === 0 ? previous.rank : index + 1;
+    if (!previous) {
+      row.rank = 1;
+    } else {
+      row.rank = compareRows(previous, row) === 0 ? previous.rank : previous.rank + 1;
+    }
   });
 
   return rows;
@@ -151,8 +156,8 @@ export function scoreboard(
 
 /**
  * The first three places of a scoreboard, from the first. Tied players share
- * one, so a place can have several players, a place filled by a tie above it is
- * left out, and more than three players can be on the podium.
+ * one, so more than three players can be on the podium. A place nobody reached
+ * is left out.
  */
 export function podium(rows: readonly ScoreboardRow[]): PodiumPlace[] {
   return [1, 2, 3]
