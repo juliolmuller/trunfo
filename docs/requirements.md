@@ -77,7 +77,8 @@ The owner can:
 - record bids and tricks won on behalf of any player;
 - browse the match history, and correct any record while the match is not closed;
 - transfer ownership;
-- close the match.
+- close the match;
+- delete the match, once it is closed ([D51](./decisions.md#d51-the-owner-can-delete-a-closed-match)).
 
 ## Players
 
@@ -211,10 +212,16 @@ Each player has a page of their own in the match, with only their data ([D29](./
 
 ### Closing
 
-- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results.
+- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results and deleting it.
 - Closing asks first. With a hand in progress, the confirmation warns that it won't count in the scoreboard.
 - A closed match shows the podium: everyone in the first, second and third places among the players still at the table. Who left before the end is not on it ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)). Tied players share their place, with their avatars stacked and their names joined ([D44](./decisions.md#d44-tied-players-are-stacked-on-the-podium)), so there can be more than three people on it, and a place filled by a tie above it is left out, as in `1, 1, 3` ([D36](./decisions.md#d36-tied-players-share-a-step-of-the-podium)).
 - A match closed with no closed hand has no results, so it shows an empty state instead of the podium. There, its owner can reopen it: it goes back to `PLAYERS_JOINING`, and a hand that was in progress is discarded. The security rules enforce this ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)).
+
+### Deleting
+
+- The owner can delete a closed match, with or without results, from its menu. One under way has to be closed first ([D51](./decisions.md#d51-the-owner-can-delete-a-closed-match)).
+- Deleting asks first, and can't be undone. The match goes for everyone, with its hands, its scoreboard and its players' pages: it leaves the lists of who took part in it, and its link opens _Jogo não encontrado_.
+- The security rules enforce who deletes a match and when.
 
 ## Installing the app
 

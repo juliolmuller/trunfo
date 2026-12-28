@@ -1,8 +1,10 @@
 import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactElement } from 'react';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setStatus, StaleHandError } from '~/data/matches';
+import { deleteMatch, setStatus, StaleHandError } from '~/data/matches';
 import { MAX_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
@@ -15,8 +17,23 @@ import { type MatchView } from './types';
 vi.mock('~/data/firebase', () => ({ auth: { onAuthStateChanged: vi.fn() }, db: {} }));
 vi.mock('~/data/matches', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  deleteMatch: vi.fn(),
   setStatus: vi.fn(),
 }));
+
+/**
+ * Shows `element` on the page of a match, with a home page to go to.
+ */
+function renderInMatch(element: ReactElement): void {
+  renderWithTheme(
+    <MemoryRouter initialEntries={['/matches/m1']}>
+      <Routes>
+        <Route path="/" element={<h1>Início</h1>} />
+        <Route path="/matches/:matchId" element={element} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
 
 describe('OwnerMenu', () => {
   const view: MatchView = {
@@ -37,7 +54,7 @@ describe('OwnerMenu', () => {
   });
 
   it('opens below the button, aligned to its right edge', () => {
-    renderWithTheme(<OwnerMenu view={view} onShowTable={vi.fn()} />);
+    renderInMatch(<OwnerMenu view={view} onShowTable={vi.fn()} />);
 
     const button = screen.getByRole('button', { name: 'Ações do dono do jogo' });
 
@@ -52,7 +69,7 @@ describe('OwnerMenu', () => {
 
   describe('changing the status by hand', () => {
     const openMenu = async (): Promise<void> => {
-      renderWithTheme(
+      renderInMatch(
         <KeyboardProvider>
           <OwnerMenu view={view} onShowTable={vi.fn()} />
         </KeyboardProvider>,
@@ -89,7 +106,7 @@ describe('OwnerMenu', () => {
     const warning = /A partida 3 ainda não terminou e não vai contar no placar/;
 
     const askToClose = async (hand: MatchView['currentHand']): Promise<void> => {
-      renderWithTheme(<OwnerMenu view={{ ...view, currentHand: hand }} onShowTable={vi.fn()} />);
+      renderInMatch(<OwnerMenu view={{ ...view, currentHand: hand }} onShowTable={vi.fn()} />);
       await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
       await userEvent.click(screen.getByRole('menuitem', { name: 'Encerrar o jogo' }));
     };
@@ -108,6 +125,52 @@ describe('OwnerMenu', () => {
     });
   });
 
+  describe('deleting the match', () => {
+    const closed = buildMatch({ name: 'Natal', status: MatchStatus.CLOSED, handsPlayed: 2 });
+
+    const askToDelete = async (): Promise<void> => {
+      renderInMatch(<OwnerMenu view={{ ...view, match: closed }} onShowTable={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Excluir o jogo' }));
+    };
+
+    beforeEach(() => {
+      vi.mocked(deleteMatch).mockReset().mockResolvedValue();
+    });
+
+    it('is not in the menu before the match is closed', async () => {
+      renderInMatch(<OwnerMenu view={view} onShowTable={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
+
+      expect(screen.queryByRole('menuitem', { name: 'Excluir o jogo' })).not.toBeInTheDocument();
+    });
+
+    it('asks first, naming the match, with the way out in focus', async () => {
+      await askToDelete();
+
+      expect(screen.getByRole('dialog')).toHaveTextContent('Natal some para todo mundo');
+      expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+      expect(deleteMatch).not.toHaveBeenCalled();
+    });
+
+    it('goes to the home page once it is deleted', async () => {
+      await askToDelete();
+      await userEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+
+      expect(deleteMatch).toHaveBeenCalledWith(closed.id);
+      expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
+    });
+
+    it('stays on the match when it could not be deleted', async () => {
+      vi.spyOn(console, 'error').mockReturnValue();
+      vi.mocked(deleteMatch).mockRejectedValue(new Error('offline'));
+      await askToDelete();
+      await userEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+
+      expect(screen.getByRole('dialog', { name: 'Excluir o jogo?' })).toBeInTheDocument();
+    });
+  });
+
   describe('going back a phase', () => {
     const onShowTable = vi.fn();
     const labels = ['Corrigir palpites', 'Retomar partida'];
@@ -115,7 +178,7 @@ describe('OwnerMenu', () => {
     const openMenu = async (status: MatchStatus): Promise<void> => {
       const match = buildMatch({ status, currentHandId: 'h0' });
 
-      renderWithTheme(<OwnerMenu view={{ ...view, match }} onShowTable={onShowTable} />);
+      renderInMatch(<OwnerMenu view={{ ...view, match }} onShowTable={onShowTable} />);
       await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
     };
 
@@ -162,7 +225,7 @@ describe('OwnerMenu', () => {
     const openMenu = async (status: MatchStatus): Promise<void> => {
       const match = buildMatch({ status, handsPlayed: 2 });
 
-      renderWithTheme(<OwnerMenu view={{ ...view, match }} onShowTable={onShowTable} />);
+      renderInMatch(<OwnerMenu view={{ ...view, match }} onShowTable={onShowTable} />);
       await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
     };
 
@@ -213,7 +276,7 @@ describe('OwnerMenu', () => {
     const awaiting = { ...view, match: buildMatch({ status: MatchStatus.AWAITING }) };
 
     const show = (shown = view): void => {
-      renderWithTheme(
+      renderInMatch(
         <KeyboardProvider>
           <OwnerMenu view={shown} onShowTable={onShowTable} />
         </KeyboardProvider>,

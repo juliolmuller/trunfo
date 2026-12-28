@@ -557,3 +557,15 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - Someone who signs in sees the signed-out page until their profile is read, instead of a blank one. Signing out drops everything only that user may see, and stops the loads still waiting for it.
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
+
+## D51. The owner can delete a closed match
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+Ju asked for a way to delete a match that was already closed. Until now nothing deleted one, so test matches and ones created by mistake stayed in the lists for good. So:
+
+- Only the owner deletes a match, as only they close it, and only once it is closed. Whoever wants to be rid of a match under way closes it first, so nobody loses a table in the middle of a hand.
+- It is deleted for good, not hidden: there is no bin and nothing to restore. The confirmation says so, names the match and starts with _Cancelar_ in focus, and the action has no letter on the keyboard.
+- It goes for everyone who took part in it, not only from the owner's list. The statistics of a player belong to one match ([D29](#d29-each-player-has-a-page-inside-the-match)), so no other match changes. Who played with the owner only in that match is no longer offered as a new owner of another ([D13](#d13-answers-to-open-questions)).
+- The match, its hands and its codes go in a single write, so a failure leaves all of it in place. The security rules refuse the match without its code, and the hands and the code without the match. Its code can be given to another match later.
+- The app deletes the join records of the users with a player record. One of a user removed before the first hand closed may stay behind: it holds a code that opens nothing, and nobody can read it.

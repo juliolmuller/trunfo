@@ -121,6 +121,10 @@ service cloud.firestore {
         && get(matchPath(resource.data.matchId)).data.owner == uid()
         && get(matchPath(resource.data.matchId)).data.get('code', null) == code
         && !('code' in getAfter(matchPath(resource.data.matchId)).data);
+      // The code of a match goes along with it as its owner deletes it (D51).
+      allow delete: if signedIn()
+        && get(matchPath(resource.data.matchId)).data.owner == uid()
+        && !existsAfter(matchPath(resource.data.matchId));
       allow update: if false;
     }
 
@@ -723,7 +727,12 @@ service cloud.firestore {
         return request.resource.data.players.diff(resource.data.players).affectedKeys().size() <= 2;
       }
 
-      allow delete: if false;
+      // The owner deletes a match once it is closed, never one under way (D51).
+      // Its private code goes in the same write, which takes the record in
+      // `matchCodes` with it (below).
+      allow delete: if isOwner()
+        && resource.data.status == 'closed'
+        && !existsAfter(privateCodePath());
 
       // The code people join with, apart from the match, which anyone can read
       // (D41). Only the owner and the user players at the table see it. The
@@ -738,7 +747,12 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/matches/$(matchId)).data.owner == uid()
           && !('code' in getAfter(/databases/$(database)/documents/matches/$(matchId)).data)
           && getAfter(/databases/$(database)/documents/matchCodes/$(request.resource.data.code)).data.matchId == matchId;
-        allow list, update, delete: if false;
+        // Only along with its match and its record in `matchCodes` (D51).
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/matches/$(matchId)).data.owner == uid()
+          && !existsAfter(/databases/$(database)/documents/matches/$(matchId))
+          && !existsAfter(/databases/$(database)/documents/matchCodes/$(resource.data.code));
+        allow list, update: if false;
 
         function isAtTable(data) {
           return data.owner == uid()
@@ -749,7 +763,11 @@ service cloud.firestore {
       // The code a user joins with, for the rules alone to check
       // (givesMatchCode). No one reads it, so it gives the code away to no one.
       match /joins/{userId} {
-        allow read, delete: if false;
+        allow read: if false;
+        // Only along with its match (D51).
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/matches/$(matchId)).data.owner == uid()
+          && !existsAfter(/databases/$(database)/documents/matches/$(matchId));
         allow create, update: if signedIn()
           && uid() == userId
           && request.resource.data.keys().hasOnly(['code', 'joinedAt'])
@@ -979,6 +997,10 @@ service cloud.firestore {
               && matchAfter().handsPlayed == parentMatch().handsPlayed + 1));
 
         allow update: if isOwnBid() || isOwnReport();
+
+        // Every hand goes in the write that deletes its match (D51).
+        allow delete: if isMatchOwner()
+          && !existsAfter(/databases/$(database)/documents/matches/$(matchId));
 
         // An open hand dealt by mistake is discarded; when it is the current one,
         // the match stops pointing at it in the same write. In a closed match,

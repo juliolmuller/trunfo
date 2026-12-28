@@ -1,3 +1,4 @@
+import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import DeveloperModeOutlined from '@mui/icons-material/DeveloperModeOutlined';
 import FlagOutlined from '@mui/icons-material/FlagOutlined';
 import GroupOutlined from '@mui/icons-material/GroupOutlined';
@@ -23,8 +24,10 @@ import { useTheme } from '@mui/material/styles';
 import TextField from '@mui/material/TextField';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { type ReactNode, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 
 import {
+  deleteMatch,
   InvalidRecordError,
   type SeenState,
   setStatus,
@@ -47,7 +50,7 @@ import { useLetterKeys } from '../../keyboard/useLetterKeys';
 import { TransferDialog } from './TransferDialog';
 import { type MatchView, type OwnerDialogProps } from './types';
 
-type DialogKey = 'close' | 'settings' | 'status' | 'transfer';
+type DialogKey = 'close' | 'delete' | 'settings' | 'status' | 'transfer';
 
 /**
  * The message for a failed status change: the match moved on, the change isn't
@@ -191,8 +194,8 @@ function SettingsDialog({ view, onClose, closer }: OwnerDialogProps): ReactNode 
 
 /**
  * The owner's less frequent actions: settings, the players between hands, going
- * back a phase, ownership and closing. The development server also sets the
- * status by hand
+ * back a phase, ownership, closing and, once closed, deleting. The development
+ * server also sets the status by hand
  * (docs/decisions.md#d40-setting-the-status-by-hand-is-a-development-tool).
  * `onShowTable` runs once the owner's next step is at the table: the players to
  * manage, or the phase they went back to.
@@ -211,6 +214,8 @@ export function OwnerMenu({
   const { pending, run } = useAction();
   const reopening = useAction();
   const goingBack = useAction();
+  const deleting = useAction();
+  const navigate = useNavigate();
   const previous = previousPhase(view.match);
   const betweenHands = view.match.status === MatchStatus.AWAITING;
   const closed = view.match.status === MatchStatus.CLOSED;
@@ -330,6 +335,15 @@ export function OwnerMenu({
             <MenuKey>E</MenuKey>
           </MenuItem>
         )}
+        {/* Without a letter of its own: it can't be undone. */}
+        {closed && (
+          <MenuItem onClick={() => open('delete')} sx={{ color: 'error.main' }}>
+            <ListItemIcon sx={{ color: 'inherit' }}>
+              <DeleteOutlined fontSize="small" />
+            </ListItemIcon>
+            {t('owner.delete')}
+          </MenuItem>
+        )}
       </Menu>
 
       {import.meta.env.DEV && dialog === 'status' && (
@@ -364,6 +378,25 @@ export function OwnerMenu({
           run(() => setStatus(view.match.id, MatchStatus.CLOSED, closingSeen), {
             error: statusError,
           }).then((ok) => ok && closeThis());
+        }}
+      />
+      <ConfirmDialog
+        open={dialog === 'delete'}
+        title={t('owner.delete.title')}
+        body={t('owner.delete.body', { name: view.match.name })}
+        confirmLabel={t('owner.delete.submit')}
+        destructive
+        pending={deleting.pending}
+        onClose={dialogs.close}
+        onConfirm={() => {
+          deleting
+            .run(() => deleteMatch(view.match.id), {
+              success: t('owner.delete.done'),
+              error: (error) =>
+                error instanceof StaleHandError ? t('owner.delete.stale') : t('match.actionError'),
+            })
+            // Going back must not lead to a match that is gone.
+            .then((ok) => ok && navigate('/', { replace: true }));
         }}
       />
     </>
