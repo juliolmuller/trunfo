@@ -93,7 +93,7 @@ function Hero({ children, hideArtWhenStacked = false }: HeroProps): ReactNode {
             spread={10}
             floating
             dealt
-            sx={{ height: { xs: 170, md: 260 } }}
+            sx={{ height: largeCards ? 260 : 170 }}
           />
         </Box>
       </Grid>
