@@ -157,7 +157,11 @@ describe('OwnerMenu', () => {
       await askToDelete();
       await userEvent.click(screen.getByRole('button', { name: 'Excluir' }));
 
-      expect(deleteMatch).toHaveBeenCalledWith(closed.id);
+      expect(deleteMatch).toHaveBeenCalledWith(closed.id, {
+        status: MatchStatus.CLOSED,
+        currentHandId: closed.currentHandId,
+        handsPlayed: 2,
+      });
       expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
     });
 

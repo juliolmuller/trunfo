@@ -273,7 +273,6 @@ export const ptBR = {
     '{name} some para todo mundo, com o placar, o histórico e as estatísticas dos jogadores. Não dá para desfazer.',
   'owner.delete.submit': 'Excluir',
   'owner.delete.done': 'Jogo excluído.',
-  'owner.delete.stale': 'Este jogo não está mais encerrado, então não dá para excluir.',
   'owner.cancelHand': 'Cancelar esta partida',
   'owner.cancelHand.title': 'Cancelar a partida?',
   'owner.cancelHand.body':

@@ -1135,20 +1135,26 @@ export async function reopenMatch(
 /**
  * Deletes a closed match for good, with its hands and its code, in one
  * transaction, so a failure leaves it whole. Throws `StaleHandError` when it is
- * no longer closed.
+ * no longer closed, or its hands changed since the owner saw it.
  */
-export async function deleteMatch(matchId: string): Promise<void> {
-  // A transaction can't run a query, and a closed match gets no more hands.
-  // From the server, since the device's copy may lack some of them.
+export async function deleteMatch(matchId: string, seen: SeenState): Promise<void> {
+  // A transaction can't run a query. From the server, since the device's copy
+  // may lack some of the hands.
   const hands = await getDocsFromServer(handsRef(matchId));
 
   await runTransaction(db, async (transaction) => {
     const { data, match } = await currentMatchStateIn(transaction, matchId);
     const privateCode = await transaction.get(privateCodeRef(matchId));
 
-    // The security rules check that the user is the owner.
-    if (!canDelete(match, match.owner)) {
-      throw new StaleHandError('The match is no longer closed.');
+    // The security rules check that the user is the owner. A match reopened and
+    // closed again since then may have a hand the query didn't find: one dealt
+    // changes the current hand, and one finished, how many were played.
+    if (
+      !canDelete(match, match.owner)
+      || match.currentHandId !== seen.currentHandId
+      || match.handsPlayed !== seen.handsPlayed
+    ) {
+      throw new StaleHandError('The match can no longer be deleted as it was seen.');
     }
 
     // One created by an earlier version of the app may still have its code in

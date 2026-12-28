@@ -1765,10 +1765,29 @@ describe('matches', () => {
       return paths;
     };
 
+    /**
+     * Stores the join records of `users` in `m1`, and returns their paths.
+     */
+    const storeJoins = async (users: string[]): Promise<string[]> => {
+      const paths = users.map((user) => `matches/m1/joins/${user}`);
+
+      await env.withSecurityRulesDisabled(async (context) => {
+        const batch = writeBatch(context.firestore());
+
+        paths.forEach((path) =>
+          batch.set(doc(context.firestore(), path), { code: CODE, joinedAt }),
+        );
+        await batch.commit();
+      });
+
+      return paths;
+    };
+
     beforeEach(async () => {
       await seed('closed', { closedAt: joinedAt });
       await updateMatch({ currentHandId: null, handsPlayed: 1 });
       await storeCode();
+      await storeJoins([ALICE]);
     });
 
     it('lets the owner delete a closed match with everything in it', async () => {
@@ -1778,17 +1797,34 @@ describe('matches', () => {
     });
 
     it('deletes a long match in one write', async () => {
-      const joins = Array.from({ length: 21 }, (_, index) => `matches/m1/joins/u${index}`);
+      const joins = await storeJoins(Array.from({ length: 21 }, (_, index) => `u${index}`));
 
       await assertSucceeds(deleteMatch(OWNER, [...joins, ...(await seedHands(200))]));
     });
 
-    it('lets the owner delete a closed match that never had a private code', async () => {
+    it('lets the owner delete a closed match that never had a code', async () => {
       await env.withSecurityRulesDisabled(async (context) => {
         await deleteDoc(doc(context.firestore(), 'matches/m1/private/code'));
+        await deleteDoc(doc(context.firestore(), `matchCodes/${CODE}`));
       });
 
       await assertSucceeds(deleteDoc(doc(db(OWNER), 'matches/m1')));
+    });
+
+    it('takes the code a match still keeps in public along with it', async () => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        await deleteDoc(doc(context.firestore(), 'matches/m1/private/code'));
+      });
+      await updateMatch({ code: CODE });
+
+      await assertFails(deleteDoc(doc(db(OWNER), 'matches/m1')));
+
+      const userDb = db(OWNER);
+      const batch = writeBatch(userDb);
+
+      batch.delete(doc(userDb, 'matches/m1'));
+      batch.delete(doc(userDb, `matchCodes/${CODE}`));
+      await assertSucceeds(batch.commit());
     });
 
     it('stops anyone else, a player included', async () => {

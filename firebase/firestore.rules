@@ -729,10 +729,13 @@ service cloud.firestore {
 
       // The owner deletes a match once it is closed, never one under way (D51).
       // Its private code goes in the same write, which takes the record in
-      // `matchCodes` with it (below).
+      // `matchCodes` with it (below). So does the record of a code that the
+      // previous app version left in the match.
       allow delete: if isOwner()
         && resource.data.status == 'closed'
-        && !existsAfter(privateCodePath());
+        && !existsAfter(privateCodePath())
+        && (resource.data.get('code', null) == null
+          || !existsAfter(/databases/$(database)/documents/matchCodes/$(resource.data.code)));
 
       // The code people join with, apart from the match, which anyone can read
       // (D41). Only the owner and the user players at the table see it. The

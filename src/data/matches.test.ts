@@ -1728,11 +1728,14 @@ describe('reopenMatch', () => {
 });
 
 describe('deleteMatch', () => {
+  const seen = { status: MatchStatus.CLOSED, currentHandId: null, handsPlayed: 2 };
+
   beforeEach(() => {
     seatThreeWhileJoining();
     store.set('matches/match-1', {
       ...storedMatch(),
       status: 'closed',
+      currentHandId: null,
       handsPlayed: 2,
       players: { ...storedMatch().players, u9: { ...playerDoc(9), kind: 'user', userId: 'u9' } },
     });
@@ -1746,7 +1749,7 @@ describe('deleteMatch', () => {
   });
 
   it('deletes the match with everything in it, and no other', async () => {
-    await deleteMatch('match-1');
+    await deleteMatch('match-1', seen);
 
     expect([...store.keys()].sort()).toEqual(['matches/match-2', 'matches/match-2/hands/h0']);
   });
@@ -1755,7 +1758,7 @@ describe('deleteMatch', () => {
     store.delete('matches/match-1/private/code');
     store.set('matches/match-1', { ...storedMatch(), code: 'K7M2QX' });
 
-    await deleteMatch('match-1');
+    await deleteMatch('match-1', seen);
 
     expect(store.has('matchCodes/K7M2QX')).toBe(false);
   });
@@ -1763,14 +1766,24 @@ describe('deleteMatch', () => {
   it('refuses when the match is no longer closed', async () => {
     store.set('matches/match-1', { ...storedMatch(), status: 'players joining' });
 
-    await expect(deleteMatch('match-1')).rejects.toThrow(StaleHandError);
+    await expect(deleteMatch('match-1', seen)).rejects.toThrow(StaleHandError);
     expect(store.has('matches/match-1/hands/h0')).toBe(true);
   });
 
   it('keeps everything when the hands can not be read', async () => {
     failures.push(OFFLINE);
 
-    await expect(deleteMatch('match-1')).rejects.toThrow(OFFLINE);
+    await expect(deleteMatch('match-1', seen)).rejects.toThrow(OFFLINE);
+    expect(store.has('matches/match-1')).toBe(true);
+  });
+
+  it.each([
+    ['dealt', { currentHandId: 'h2' }],
+    ['finished', { handsPlayed: 3 }],
+  ])('refuses when a hand was %s since the owner saw the match', async (_, changes) => {
+    store.set('matches/match-1', { ...storedMatch(), ...changes });
+
+    await expect(deleteMatch('match-1', seen)).rejects.toThrow(StaleHandError);
     expect(store.has('matches/match-1')).toBe(true);
   });
 });

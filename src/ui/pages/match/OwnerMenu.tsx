@@ -219,14 +219,15 @@ export function OwnerMenu({
   const previous = previousPhase(view.match);
   const betweenHands = view.match.status === MatchStatus.AWAITING;
   const closed = view.match.status === MatchStatus.CLOSED;
-  // The state the owner saw on asking to close, which closing is bound to.
-  const [closingSeen, setClosingSeen] = useState(() => seenState(view));
+  // The state the owner saw on asking to close or to delete, which either is
+  // bound to.
+  const [askedSeen, setAskedSeen] = useState(() => seenState(view));
 
   const open = (key: DialogKey): void => {
     setAnchor(null);
 
-    if (key === 'close') {
-      setClosingSeen(seenState(view));
+    if (key === 'close' || key === 'delete') {
+      setAskedSeen(seenState(view));
     }
 
     dialogs.open(key);
@@ -375,7 +376,7 @@ export function OwnerMenu({
         onConfirm={() => {
           const closeThis = dialogs.closer();
 
-          run(() => setStatus(view.match.id, MatchStatus.CLOSED, closingSeen), {
+          run(() => setStatus(view.match.id, MatchStatus.CLOSED, askedSeen), {
             error: statusError,
           }).then((ok) => ok && closeThis());
         }}
@@ -390,10 +391,9 @@ export function OwnerMenu({
         onClose={dialogs.close}
         onConfirm={() => {
           deleting
-            .run(() => deleteMatch(view.match.id), {
+            .run(() => deleteMatch(view.match.id, askedSeen), {
               success: t('owner.delete.done'),
-              error: (error) =>
-                error instanceof StaleHandError ? t('owner.delete.stale') : t('match.actionError'),
+              error: statusError,
             })
             // Going back must not lead to a match that is gone.
             .then((ok) => ok && navigate('/', { replace: true }));
