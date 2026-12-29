@@ -73,9 +73,10 @@ function isWholeNumber(value: string): boolean {
 }
 
 /**
- * From how wide the form is, in pixels, its button fits beside the name.
+ * From how wide the form is, in pixels, its button goes beside the name. On a
+ * phone, even a large one, the form is narrower than that.
  */
-const BUTTON_BESIDE = '@360';
+const BUTTON_BESIDE = '@400';
 
 function AddGuestForm({
   inputRef,

@@ -685,6 +685,15 @@ test('the page keeps readable beside the scoreboard on a screen between phone an
     expect(at.menu.x).toBeGreaterThanOrEqual(at.title.x + at.title.width);
     expect(at.players.x).toBeGreaterThan(at.welcome.x + at.welcome.width);
   }).toPass({ timeout: 10_000 });
+
+  // On a large phone, the button to add a player still goes under the name.
+  await page.setViewportSize({ width: 430, height: 900 });
+  await expect(async () => {
+    const name = (await page.getByRole('textbox', { name: 'Nome do jogador' }).boundingBox())!;
+    const add = (await page.getByRole('button', { name: 'Adicionar', exact: true }).boundingBox())!;
+
+    expect(add.y).toBeGreaterThanOrEqual(name.y + name.height);
+  }).toPass({ timeout: 10_000 });
 });
 
 test('everyone sees how many players and spectators are connected to the match', async ({
