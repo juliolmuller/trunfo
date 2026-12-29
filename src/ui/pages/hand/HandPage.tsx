@@ -165,7 +165,11 @@ function HandDetails({
               </Button>
             )}
           </ResultsCard>
-          <StandingsCard hand={hand} results={stats.results} />
+          <StandingsCard
+            first={neighborHands(hand, hands).previous === null}
+            hand={hand}
+            results={stats.results}
+          />
         </Stack>
         <Stack spacing={2}>
           <OutcomesCard

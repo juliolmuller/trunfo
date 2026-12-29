@@ -46,9 +46,7 @@ export function ResultsCard({
             <tr key={result.player.id}>
               <Box component="th" scope="row" sx={PLAYER_CELL}>
                 <LinkedPlayerBadge
-                  caption={
-                    result.player.id === hand.leadPlayer ? t('hand.results.lead') : undefined
-                  }
+                  note={result.player.id === hand.leadPlayer ? t('hand.results.lead') : undefined}
                   player={result.player}
                   size="small"
                 />

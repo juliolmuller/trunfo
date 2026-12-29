@@ -64,16 +64,20 @@ function RankChange({ result }: { result: HandResult }): ReactNode {
  * made each of them gain or lose.
  */
 export function StandingsCard({
+  first,
   hand,
   results,
 }: {
+  /**
+   * Whether it is the first hand of the match, where nobody had a place to
+   * leave.
+   */
+  first: boolean;
   hand: Hand;
   results: readonly HandResult[];
 }): ReactNode {
-  // In the first hand nobody had a place to leave.
-  const hasChanges = results.some(({ previousRank }) => previousRank !== null);
   // Sorting keeps the seat order of whoever shares a place.
-  const sorted = [...results].sort((first, second) => first.rank - second.rank);
+  const sorted = [...results].sort((one, other) => one.rank - other.rank);
 
   return (
     <StatsCard title={t('hand.standings.title')}>
@@ -87,7 +91,7 @@ export function StandingsCard({
             <Box component="th" scope="col" sx={{ textAlign: 'left !important' }}>
               {t('scoreboard.player')}
             </Box>
-            {hasChanges && <th scope="col">{t('hand.standings.change')}</th>}
+            {!first && <th scope="col">{t('hand.standings.change')}</th>}
             <th scope="col">{t('player.breakdown.total')}</th>
           </tr>
         </thead>
@@ -100,7 +104,7 @@ export function StandingsCard({
               <Box component="th" scope="row" sx={{ ...PLAYER_CELL, pl: '8px !important' }}>
                 <LinkedPlayerBadge player={result.player} size="small" />
               </Box>
-              {hasChanges && (
+              {!first && (
                 <td>
                   <RankChange result={result} />
                 </td>

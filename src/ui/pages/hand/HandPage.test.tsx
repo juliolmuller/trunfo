@@ -117,6 +117,49 @@ describe('HandPage', () => {
     expect(screen.queryByRole('columnheader', { name: 'Mudou' })).not.toBeInTheDocument();
   });
 
+  it('marks everyone as new when the whole table changed after the first hand', () => {
+    state.match = {
+      ...state.match,
+      hands: [
+        HANDS[0]!,
+        buildHand({
+          bids: [1, 0],
+          cardsPerHand: 2,
+          closedAt: CLOSED,
+          index: 1,
+          leadPlayer: 'p4',
+          players: ['p4', 'p5'],
+          tricksWon: [1, 1],
+        }),
+      ],
+      match: buildMatch({
+        players: [
+          ...PLAYERS.map((player) => ({ ...player, active: false })),
+          buildPlayer({ name: 'Duda', seat: 4 }),
+          buildPlayer({ name: 'Edu', seat: 5 }),
+        ],
+        status: MatchStatus.AWAITING,
+      }),
+    };
+    renderHand('hand-1');
+
+    expect(screen.getByRole('columnheader', { name: 'Mudou' })).toBeInTheDocument();
+    expect(screen.getAllByText('Estreou')).toHaveLength(2);
+  });
+
+  it('still marks who bid first after they leave the match', () => {
+    state.match = {
+      ...state.match,
+      match: buildMatch({
+        players: PLAYERS.map((player) => ({ ...player, active: player.id !== 'p2' })),
+        status: MatchStatus.AWAITING,
+      }),
+    };
+    renderHand('hand-1');
+
+    expect(rowsOf(/^Palpite, rodadas feitas e pontos/)[1]).toMatch(/BiaSaiu do jogo1º a palpitar/);
+  });
+
   it('compares the hits of the table with the whole match', () => {
     renderHand('hand-1');
 
