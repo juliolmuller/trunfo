@@ -115,8 +115,10 @@ describe('shortcutsFor', () => {
     },
   );
 
-  it('lists only the general keys for who is just watching', () => {
-    expect(texts(buildView(MatchStatus.BIDDING, false, { playerTurn: 'p1' }))).toEqual([
+  it('lists only the general keys for a player with nothing to enter now', () => {
+    const view = buildView(MatchStatus.BIDDING, false, { playerTurn: 'p1' });
+
+    expect(texts({ ...view, me: view.match.players[1] ?? null })).toEqual([
       'keyboard.does.share',
       'keyboard.does.close',
       'keyboard.does.help',
