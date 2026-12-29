@@ -14,7 +14,7 @@ import { matchJoinUrl } from './matchUrl';
  */
 export function MatchQrCode({ code, matchId }: { code: string; matchId: string }): ReactNode {
   return (
-    <Box sx={{ textAlign: { xs: 'center', sm: 'start' } }}>
+    <Box sx={{ textAlign: 'center' }}>
       <Typography variant="body2" sx={{ opacity: 0.85, mb: 1 }}>
         {t('match.qrCode.hint')}
       </Typography>
@@ -22,7 +22,7 @@ export function MatchQrCode({ code, matchId }: { code: string; matchId: string }
         sx={{
           'width': 192,
           'maxWidth': '100%',
-          'mx': { xs: 'auto', sm: 0 },
+          'mx': 'auto',
           'borderRadius': 1,
           'overflow': 'hidden',
           '& svg': { display: 'block', width: '100%', height: 'auto' },

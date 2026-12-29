@@ -45,6 +45,12 @@ interface KeyboardApi {
   setEnabled: (enabled: boolean) => void;
 }
 
+/**
+ * Whether a key or the switch was used since the app opened. Kept between
+ * pages, each with its own provider, so the next one has the hints too.
+ */
+let usedBefore = false;
+
 const KeyboardContext = createContext<KeyboardApi>({
   available: false,
   enabled: false,
@@ -89,6 +95,18 @@ export function isCombination(event: {
 }
 
 /**
+ * Whether these are the keys that move the match on: Enter with Ctrl, or with
+ * Cmd on a Mac (docs/decisions.md, D53).
+ */
+export function isCtrlEnter(
+  event: Pick<KeyboardEvent, 'altKey' | 'ctrlKey' | 'key' | 'metaKey' | 'shiftKey'>,
+): boolean {
+  return (
+    event.key === 'Enter' && event.ctrlKey !== event.metaKey && !event.altKey && !event.shiftKey
+  );
+}
+
+/**
  * Whether the element can be used now. MUI hides everything behind an open
  * dialog or menu from assistive technology, and so from the keyboard.
  */
@@ -102,17 +120,22 @@ function isReachable(element: HTMLElement | null): boolean {
  */
 export function KeyboardProvider({ children }: { children: ReactNode }): ReactNode {
   const [enabled, storeEnabled] = useDevicePreference('trunfo.keyboard.shortcuts', true);
-  const [used, setUsed] = useState(false);
+  const [used, setUsed] = useState(usedBefore);
   const pointer = useMediaQuery('(hover: hover) and (pointer: fine)', { noSsr: true });
   const targets = useRef(new Set<KeyTarget>());
+
+  const markUsed = useCallback(() => {
+    usedBefore = true;
+    setUsed(true);
+  }, []);
 
   // Whoever changes this has a keyboard, so they keep the hints.
   const setEnabled = useCallback(
     (next: boolean) => {
       storeEnabled(next);
-      setUsed(true);
+      markUsed();
     },
-    [storeEnabled],
+    [markUsed, storeEnabled],
   );
 
   const register = useCallback((target: KeyTarget) => {
@@ -128,10 +151,10 @@ export function KeyboardProvider({ children }: { children: ReactNode }): ReactNo
       !enabled
       || event.defaultPrevented
       || event.isComposing
-      || isCombination(event)
+      || (isCombination(event) && !isCtrlEnter(event))
       || within(event.target, TYPED_IN)
       || (/^(?:Arrow|Home$|End$)/.test(event.key) && within(event.target, MOVED_WITH_ARROWS))
-      || (event.key === 'Enter' && isPressedWithEnter(event.target))
+      || (event.key === 'Enter' && !isCtrlEnter(event) && isPressedWithEnter(event.target))
     ) {
       return;
     }
@@ -143,7 +166,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }): ReactNo
 
     if (heard) {
       event.preventDefault();
-      setUsed(true);
+      markUsed();
     }
   });
 

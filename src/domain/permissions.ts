@@ -172,6 +172,17 @@ export function canReopen(
 }
 
 /**
+ * Whether the user may delete the match, with everything in it: the owner, once
+ * it is closed (docs/decisions.md#d51-the-owner-can-delete-a-closed-match).
+ */
+export function canDelete(
+  match: Pick<Match, 'owner' | 'status'>,
+  userId: null | string | undefined,
+): boolean {
+  return isOwner(match, userId) && isClosed(match);
+}
+
+/**
  * Whether the user may change records, players and status: the owner, while the
  * match is not closed.
  */

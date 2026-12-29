@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import {
+  addGuest,
   chooseOwnerAction,
   closePeople,
   createMatch,
@@ -120,10 +121,25 @@ test('a player finds their matches on the home page, and a new name changes only
       .getByRole('region', { name: 'Outros jogos em andamento' })
       .getByRole('heading', { level: 3 }),
   ).toHaveText(['Ano-novo']);
-  await expect(cards).toHaveText(['Ano-novo', 'Natal', 'Páscoa']);
+  await expect(cards).toHaveText(['Natal', 'Páscoa', 'Ano-novo']);
   await expect(
     acacio.getByRole('link').filter({ hasText: 'Posse oferecida a você' }),
   ).toContainText('Natal');
+
+  // A match he only runs is his too, though he isn't among its players. It has
+  // started, or it couldn't be among the others in progress anyway.
+  await createMatch(acacio, 'Só na organização', { ownerPlays: false });
+  await addGuest(acacio, 'Teca');
+  await addGuest(acacio, 'Victor');
+  await acacio.getByRole('button', { name: 'Começar o jogo' }).click();
+  await expect(acacio.getByRole('button', { name: 'Dar as cartas' })).toBeVisible();
+  await acacio.goto('/');
+  await expect(
+    acacio
+      .getByRole('region', { name: 'Outros jogos em andamento' })
+      .getByRole('heading', { level: 3 }),
+  ).toHaveText(['Ano-novo']);
+  await expect(cards).toHaveText(['Natal', 'Só na organização', 'Páscoa', 'Ano-novo']);
 
   // The new name reaches the open match, live. The closed one stays as played.
   await acacio.getByRole('button', { name: 'Sua conta' }).click();

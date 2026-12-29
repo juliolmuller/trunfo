@@ -55,6 +55,13 @@ const fadeThrough = keyframes`
   from { opacity: 0; transform: scale(0.92); }
 `;
 
+/**
+ * What is inside is laid out by the width it has, which the side panel changes,
+ * and not by the screen's. Not around the bar at the bottom, which some
+ * browsers would then fix to this box and not to the screen.
+ */
+const PAGE_WIDTH = { containerType: 'inline-size' } as const;
+
 export function MatchPage(): ReactNode {
   const { matchId } = useParams();
   const { user } = useAuth();
@@ -90,8 +97,8 @@ export function MatchPage(): ReactNode {
 
   // On phones, the end of a hand takes everyone from the table to the
   // scoreboard, to see how it went. Who doesn't see the table is there already,
-  // and sees the table again with the next bids. Not from the history, where the
-  // owner may be correcting a hand, nor when the next hand has already been
+  // and sees the table again with the next bids. Not from the history, where
+  // someone may be choosing a hand to look at, nor when the next hand has already been
   // dealt.
   const openHandIdRef = useRef<null | string>(null);
 
@@ -218,7 +225,11 @@ export function MatchPage(): ReactNode {
     );
   }
 
-  const table = <PhasePanel view={view} />;
+  const table = (
+    <Box sx={PAGE_WIDTH}>
+      <PhasePanel view={view} />
+    </Box>
+  );
   const history = <HistoryPanel view={view} />;
   const scoreboardSection = finished ? (
     <ClosedPanel view={view} />
@@ -249,12 +260,14 @@ export function MatchPage(): ReactNode {
       <TableOrderProvider>
         <Stack spacing={2}>
           {view.isOwner && isInProgress(view.match) && <BatteryWarning view={view} />}
-          <MatchHeader
-            connected={connected}
-            tableShown={hasTable && (wide || shownTab === 'table')}
-            view={view}
-            onShowTable={() => openTab('table')}
-          />
+          <Box sx={PAGE_WIDTH}>
+            <MatchHeader
+              connected={connected}
+              tableShown={hasTable && (wide || shownTab === 'table')}
+              view={view}
+              onShowTable={() => openTab('table')}
+            />
+          </Box>
           {error && <Alert severity="error">{t('match.syncError')}</Alert>}
           {stale && (
             <Alert severity="info" variant="outlined">
@@ -328,7 +341,16 @@ export function MatchPage(): ReactNode {
           {wide && (
             <Stack ref={sectionsRef} spacing={2}>
               {hasTable && table}
-              {hasScoreboard && !scoreboardAside && scoreboardSection}
+              {hasScoreboard
+                && !scoreboardAside
+                && (finished ? (
+                  scoreboardSection
+                ) : (
+                  // Narrow enough for the eye to go from a name to its score.
+                  <Box sx={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+                    {scoreboardSection}
+                  </Box>
+                ))}
               {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
             </Stack>
           )}

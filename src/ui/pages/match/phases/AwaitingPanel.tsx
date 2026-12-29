@@ -25,7 +25,7 @@ import { LiveAnnouncer } from '../../../components/LiveAnnouncer';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
 import { EnterButton } from '../../../keyboard/EnterButton';
-import { useEnterHint } from '../../../keyboard/KeyCap';
+import { useCtrlEnterHint } from '../../../keyboard/KeyCap';
 import { NumberKeysHint, TypedNumber } from '../../../keyboard/NumberKeysHint';
 import { useNumberKeys } from '../../../keyboard/useNumberKeys';
 import { useTableOrder } from '../TableOrder';
@@ -93,6 +93,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
   };
 
   const keys = useNumberKeys({
+    confirmsWithCtrl: true,
     onChange: (value) => value !== null && setPickedCards(value),
     onConfirm: deal,
     range: { max: next.max, min: 1 },
@@ -100,7 +101,7 @@ function DealDialog({ view, onClose }: { onClose: () => void; view: MatchView })
     value: cards,
   });
   const ready = valid && keys.canConfirm;
-  const enterHint = useEnterHint(ready);
+  const enterHint = useCtrlEnterHint(ready);
 
   return (
     <Dialog open onClose={onClose} fullWidth maxWidth="xs">

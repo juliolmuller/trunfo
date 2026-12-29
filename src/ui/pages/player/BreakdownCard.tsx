@@ -1,5 +1,3 @@
-import CancelOutlined from '@mui/icons-material/CancelOutlined';
-import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import { type ReactNode } from 'react';
@@ -10,23 +8,10 @@ import { type Hand, type MatchPlayer } from '~/domain/types';
 
 import { visuallyHidden } from '../../components/LiveAnnouncer';
 import { ScoreValue } from '../../components/ScoreValue';
+import { OutcomeIcon } from '../../components/stats/OutcomeIcon';
+import { StatsCard } from '../../components/stats/StatsCard';
+import { STATS_TABLE } from '../../components/stats/statsTable';
 import { t, tp } from '../../i18n/t';
-import { StatsCard } from './StatsCard';
-
-function OutcomeIcon({ played }: { played: PlayerHand }): ReactNode {
-  const Icon = played.outcome === 'missed' ? CancelOutlined : CheckCircleOutlined;
-  const label =
-    played.outcome === 'missed'
-      ? t('scoring.missed', { diff: Math.abs(played.bid - played.tricksWon) })
-      : t('scoring.hit');
-
-  return (
-    <Icon
-      titleAccess={label}
-      sx={{ fontSize: 18, verticalAlign: 'text-bottom', color: `outcome.${played.outcome}` }}
-    />
-  );
-}
 
 /**
  * What the player bid, won and scored in each closed hand, newest first, down
@@ -45,23 +30,7 @@ export function BreakdownCard({
 
   return (
     <StatsCard title={t('player.breakdown.title')}>
-      <Box
-        component="table"
-        sx={{
-          'width': '100%',
-          'borderCollapse': 'collapse',
-          'fontVariantNumeric': 'tabular-nums',
-          '& th, & td': { textAlign: 'right', pl: 1 },
-          '& th:first-of-type': { textAlign: 'left', pl: 0 },
-          '& thead th': {
-            typography: 'caption',
-            color: 'text.secondary',
-            fontWeight: 600,
-            pb: 1,
-          },
-          '& tbody tr': { height: 48, borderTop: 1, borderColor: 'divider' },
-        }}
-      >
+      <Box component="table" sx={STATS_TABLE}>
         <Box component="caption" sx={visuallyHidden}>
           {t('player.breakdown.caption', { name: player.name })}
         </Box>

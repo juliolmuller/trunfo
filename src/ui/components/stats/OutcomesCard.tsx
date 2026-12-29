@@ -3,11 +3,11 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { type ReactNode } from 'react';
 
-import { type BidOutcome, type PlayerStats } from '~/domain/playerStats';
+import { type BidOutcome } from '~/domain/playerStats';
 import { type MatchSettings } from '~/domain/types';
 
 import { formatPercent, formatScore } from '../../i18n/format';
-import { t, tp } from '../../i18n/t';
+import { t } from '../../i18n/t';
 import { StatsCard } from './StatsCard';
 
 const OUTCOMES: readonly BidOutcome[] = ['hit', 'zeroHit', 'missed'];
@@ -29,27 +29,41 @@ function Rate({ label, value }: { label: string; value: string }): ReactNode {
 }
 
 /**
- * How often the player hit their bids. A hit zero bid counts as a hit, and is
- * shown apart because it may score nothing.
+ * How many bids were hit, of one player or of a whole table. A hit zero bid
+ * counts as a hit, and is shown apart because it may score nothing.
  */
 export function OutcomesCard({
+  children,
+  formatCount,
+  hitRate,
+  labels,
+  outcomes,
   settings,
-  stats,
 }: {
+  /**
+   * What goes below the counts, such as a comparison.
+   */
+  children?: ReactNode;
+  /**
+   * What is counted, in words: `4 partidas`.
+   */
+  formatCount: (count: number) => string;
+  hitRate: null | number;
+  labels: Record<BidOutcome, string>;
+  outcomes: Record<BidOutcome, number>;
   settings: MatchSettings;
-  stats: PlayerStats;
 }): ReactNode {
   // Rounded once, so the two rates always add up to 100%.
-  const hitRate = Math.round((stats.hitRate ?? 0) * 100) / 100;
+  const rounded = Math.round((hitRate ?? 0) * 100) / 100;
   const zeroHitHint = settings.zeroBidScores
-    ? t('player.outcomes.zeroHit.points', { score: formatScore(settings.zeroBidPoints) })
-    : t('player.outcomes.zeroHit.noPoints');
+    ? t('outcomes.zeroHit.points', { score: formatScore(settings.zeroBidPoints) })
+    : t('outcomes.zeroHit.noPoints');
 
   return (
-    <StatsCard title={t('player.outcomes.title')}>
+    <StatsCard title={t('outcomes.title')}>
       <Stack component="dl" direction="row" spacing={2} sx={{ m: 0 }}>
-        <Rate label={t('player.outcomes.hitRate')} value={formatPercent(hitRate)} />
-        <Rate label={t('player.outcomes.missRate')} value={formatPercent(1 - hitRate)} />
+        <Rate label={t('outcomes.hitRate')} value={formatPercent(rounded)} />
+        <Rate label={t('outcomes.missRate')} value={formatPercent(1 - rounded)} />
       </Stack>
       <Stack
         direction="row"
@@ -57,11 +71,8 @@ export function OutcomesCard({
         aria-hidden
         sx={{ height: 12, borderRadius: 999, overflow: 'hidden', my: 2 }}
       >
-        {OUTCOMES.filter((outcome) => stats.outcomes[outcome] > 0).map((outcome) => (
-          <Box
-            key={outcome}
-            sx={{ flex: stats.outcomes[outcome], bgcolor: `outcome.${outcome}` }}
-          />
+        {OUTCOMES.filter((outcome) => outcomes[outcome] > 0).map((outcome) => (
+          <Box key={outcome} sx={{ flex: outcomes[outcome], bgcolor: `outcome.${outcome}` }} />
         ))}
       </Stack>
       <Stack component="ul" spacing={1} sx={{ m: 0, p: 0, listStyle: 'none' }}>
@@ -83,7 +94,7 @@ export function OutcomesCard({
               }}
             />
             <Box sx={{ flex: 1 }}>
-              <Typography variant="body2">{t(`player.outcomes.${outcome}`)}</Typography>
+              <Typography variant="body2">{labels[outcome]}</Typography>
               {outcome === 'zeroHit' && (
                 <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
                   {zeroHitHint}
@@ -91,11 +102,12 @@ export function OutcomesCard({
               )}
             </Box>
             <Typography variant="body2" sx={{ fontWeight: 600 }}>
-              {tp('player.hands', stats.outcomes[outcome])}
+              {formatCount(outcomes[outcome])}
             </Typography>
           </Stack>
         ))}
       </Stack>
+      {children}
     </StatsCard>
   );
 }

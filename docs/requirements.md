@@ -24,7 +24,9 @@ The scoreboard is public so that anyone at the table can audit the match, even w
 
 A match is reached by its link, at any time, or by its code, while it is accepting players ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)). The user's own list (_Seus jogos_) has only the matches they own or take part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to it.
 
-Above it, _Outros jogos em andamento_ lists, for signed-in users, every other match that is `AWAITING`, `BIDDING`, `PLAYING` or `SCORING`, newest first, so they can follow any of them without its link ([D38](./decisions.md#d38-signed-in-users-can-follow-any-match-in-progress)). It shows six at first, with a button for the rest, and is hidden while there are none.
+Below it, _Outros jogos em andamento_ lists, for signed-in users, every other match that is `AWAITING`, `BIDDING`, `PLAYING` or `SCORING`, newest first, so they can follow any of them without its link ([D38](./decisions.md#d38-signed-in-users-can-follow-any-match-in-progress)). It is hidden while there are none.
+
+Each of the two lists shows six matches at first, offers included, and six more each time, independently of the other ([D50](./decisions.md#d50-the-home-page-shows-matches-six-at-a-time)). Both have a button for it, _Carregar mais_, and the last one on the page also loads more as the user scrolls to its end. The user's own list goes back as far as their 50 latest matches.
 
 The security rules enforce this: anyone can read a match by its id, but a list only returns, to a signed-in user, the matches in those four statuses, the ones that have the user in `memberIds`, and the ones that have them in `offeredTo` for a pending offer.
 
@@ -77,7 +79,8 @@ The owner can:
 - record bids and tricks won on behalf of any player;
 - browse the match history, and correct any record while the match is not closed;
 - transfer ownership;
-- close the match.
+- close the match;
+- delete the match, once it is closed ([D51](./decisions.md#d51-the-owner-can-delete-a-closed-match)).
 
 ## Players
 
@@ -123,7 +126,7 @@ On the development server only, the owner can also set any status by hand ([D40]
 ### Joining
 
 - Each match has a unique code of 6 characters, shown on its page while it is `PLAYERS_JOINING`, only to the owner and the user players at the table. Typing it on the home page opens the match, signed in or not. In any other status the code opens nothing, and the app says the match is not accepting players; it works again if the owner reopens the match to players. The security rules enforce this ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)).
-- Below the code, the same people see a QR code with the match's link and its code (`?pass=`), for others to scan. The app keeps the code in memory and takes it out of the address. Being the link, it opens the match in any status.
+- Above the code, the same people see a QR code with the match's link and its code (`?pass=`), for others to scan. The app keeps the code in memory and takes it out of the address. Being the link, it opens the match in any status.
 - Users can join a match by themselves only while it is `PLAYERS_JOINING`, and only with its code. Whoever scanned the QR code or typed the code on the home page is not asked for it; anyone else types it after pressing the Join button. The security rules enforce this ([D41](./decisions.md#d41-joining-a-match-takes-its-code)).
 - At most 20 players can be at the table; players who left don't count. Joining, adding a player or bringing one back is refused while 20 are at the table, and the security rules enforce this.
 - The owner adds and edits players only while the match is `PLAYERS_JOINING`, not in `BIDDING`, `PLAYING` or `SCORING` ([D31](./decisions.md#d31-players-are-managed-only-while-the-match-receives-them)). The players they add are `guest` players. A `user` player always joins by themselves, so no one is put in a match without agreeing ([D14](./decisions.md#d14-users-join-matches-by-themselves)). A player added or joining after the first hand is a late joiner. They start with `0` points, and the owner can then set the starting score the players agreed on ([D16](./decisions.md#d16-the-owner-sets-a-late-joiners-starting-score)).
@@ -180,20 +183,31 @@ From `AWAITING`, the owner creates a hand by choosing its `cardsPerHand` and its
 
 Whoever has a keyboard can enter their numbers and, as the owner, run a whole hand without a mouse ([D24](./decisions.md#d24-the-owner-runs-a-hand-from-the-keyboard)):
 
-- Digits and arrow keys select a bid, a result or the cards per hand, and Enter records it. Selecting never saves anything.
+- Digits and arrow keys select a bid, a result or the cards per hand. Enter records a bid or a result. Selecting never saves anything.
 - Two digits typed one after the other make one number when it exists in the hand: `1` `0` is 10 with 10 cards or more, and 0 with fewer.
-- Enter also runs the main action of the phase: start the match, deal, start playing, collect the results and close the hand.
+- Ctrl + Enter (or Cmd + Enter) runs the main action of the phase: start the match, deal, open the bidding with the chosen cards, start playing, collect the results and close the hand. Enter alone never does, unless the button itself is in focus ([D53](./decisions.md#d53-ctrl--enter-moves-the-match-on)).
 - A number typed for a player who submits it themselves meanwhile is dropped, never recorded for the next player.
 - With no number selected, Backspace opens the last bid or result the owner recorded in the phase, for correction. It needs Enter to save, like any other.
 - While collecting the results, Page Down and Page Up choose whose result comes next, without saving anything.
 - Correcting a past hand, the bids and results are typed, with Tab between them, where the hints are shown. Phones keep the lists. Enter saves there, and also when renaming a player or setting a starting score.
-- Letters open the less frequent actions: `J` adds a player while the match is receiving them (between hands, it first moves the match there, as the menu does; in `BIDDING`, `PLAYING` and `SCORING`, it does nothing), `C` opens the settings, `X` cancels the hand, `E` closes the match, `L` shares the link and, on the home page, `N` starts a match. Each works only for whoever can do it, when they can. `X` and `E` ask first.
+- Letters open the less frequent actions: `J` adds a player while the match is receiving them (between hands, it first moves the match there, as the menu does; in `BIDDING`, `PLAYING` and `SCORING`, it does nothing), `C` opens the settings, `X` cancels the hand, `E` closes the match, `L` shares the link of the match and, on the home page, `N` starts a match. Each works only for whoever can do it, when they can. `X` and `E` ask first.
 - `?` lists the keys that work at the moment. The same list has a switch, kept on each device, that limits the keys to the control in focus.
+- On the match page, the shortcuts and the button that lists them are only for the owner, playing or not, and the players at the table. Whoever just watches has neither ([D52](./decisions.md#d52-spectators-see-fewer-buttons)).
 
 ### History
 
-- While the match is not closed, the owner can open any past hand and correct its bids and tricks won. Scores are recomputed from the corrected values.
-- Everyone else sees the history read-only.
+- The history lists every closed hand, newest first, with its cards and trump color. Each opens the hand's page.
+- While the match is not closed, the owner can correct the bids and tricks won of any past hand, from its page. Scores are recomputed from the corrected values.
+- Everyone else sees the history and the hands read-only.
+
+### Hand page
+
+Each closed hand has a page of its own in the match ([D55](./decisions.md#d55-each-hand-has-a-page-inside-the-match)). It is public and live, like the scoreboard.
+
+- It opens from the history, and leads to the hands right before and after it. Going back returns to the match as it was.
+- It lists each player's bid, tricks won and hand score, in the order of the table, and marks who bid first.
+- It shows the scoreboard as the hand left it, among who played it, with the places each player gained or lost. Someone in their first hand is marked as such, and the first hand of the match has no changes.
+- It also shows the table's hit rate next to the one of the whole match, the sum of the bids against the number of tricks, the hand scores as a chart, the highest and lowest scores and who made them, the points won and lost, the average score, how many players won more or fewer tricks than they bid, and how long the hand took from the deal to the close.
 
 ### Scoreboard
 
@@ -204,18 +218,24 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 
 Each player has a page of their own in the match, with only their data ([D29](./decisions.md#d29-each-player-has-a-page-inside-the-match)). It is public and live, like the scoreboard.
 
-- It opens from the player's name in any list of players of the match (scoreboard, history, bids, results and the players at the table), once a hand was closed. For the owner, the bids and results are the exception ([D48](./decisions.md#d48-names-dont-leave-the-owners-entry-screens)). Going back returns to the match as it was: the same tab, open hands and scroll.
+- It opens from the player's name in any list of players of the match (scoreboard, a hand's page, bids, results and the players at the table), once a hand was closed. For the owner, the bids and results are the exception ([D48](./decisions.md#d48-names-dont-leave-the-owners-entry-screens)). Going back returns to the match, or to the hand, as it was: the same tab and scroll.
 - It lists every closed hand with the player's bid, tricks won, hand score and running total, and marks the hands they were not dealt into. For a late joiner, it ends with their starting score.
 - The hit rate counts every hit bid, a hit zero bid included even when it scores nothing. Hit zero bids are also counted apart. The miss rate is the rest.
 - It also shows the running total as a chart, how often each bid was hit, the points won and lost, the best and worst hands, the average hand score, the longest run of hits, and how many times the player won more or fewer tricks than they bid.
 
 ### Closing
 
-- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results.
+- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results and deleting it.
 - Closing asks first. With a hand in progress, the confirmation warns that it won't count in the scoreboard.
 - A closed match shows the podium: everyone in the first, second and third places among the players still at the table. Who left before the end is not on it ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)). Tied players share their place, with their avatars stacked and their names joined ([D44](./decisions.md#d44-tied-players-are-stacked-on-the-podium)), so there can be more than three people on it. The three steps always show, and one that nobody reached is empty ([D57](./decisions.md#d57-the-podium-always-has-its-three-steps)).
 - The final scoreboard sits below the podium, in the same card, instead of in the side panel of wide screens. On phones both are in the _Placar_ tab, which is the one that opens, and there is no _Mesa_ tab ([D56](./decisions.md#d56-a-closed-match-shows-the-scoreboard-below-the-podium)).
 - A match closed with no closed hand has no results, so it shows an empty state instead of the podium and the scoreboard. There, its owner can reopen it: it goes back to `PLAYERS_JOINING`, and a hand that was in progress is discarded. The security rules enforce this ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)).
+
+### Deleting
+
+- The owner can delete a closed match, with or without results, from its menu. One under way has to be closed first ([D51](./decisions.md#d51-the-owner-can-delete-a-closed-match)).
+- Deleting asks first, and can't be undone. The match goes for everyone, with its hands, its scoreboard and its players' pages: it leaves the lists of who took part in it, and its link opens _Jogo não encontrado_.
+- The security rules enforce who deletes a match and when.
 
 ## Installing the app
 

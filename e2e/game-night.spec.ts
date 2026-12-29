@@ -7,6 +7,7 @@ import {
   dealHand,
   expectOpenTab,
   expectTotals,
+  leaveHand,
   newPerson,
   openTab,
   pick,
@@ -220,7 +221,7 @@ test('a family plays a whole match while others follow it, from the first player
 
     for (const person of outsiders) {
       await openTab(person, 'Histórico');
-      await expect(person.getByRole('button', { name: /Partida 1/ })).toBeVisible();
+      await expect(person.getByRole('link', { name: /Partida 1/ })).toBeVisible();
     }
   });
 
@@ -297,7 +298,7 @@ test('a family plays a whole match while others follow it, from the first player
 
   await test.step('Renato corrects the first hand, and the scores change at once', async () => {
     await openTab(renato, 'Histórico');
-    await renato.getByRole('button', { name: /Partida 1/ }).click();
+    await renato.getByRole('link', { name: /Partida 1/ }).click();
     await renato.getByRole('button', { name: 'Corrigir' }).click();
 
     const dialog = renato.getByRole('dialog');
@@ -313,6 +314,7 @@ test('a family plays a whole match while others follow it, from the first player
 
     await dialog.getByRole('button', { name: 'Salvar' }).click();
     await expect(dialog).toBeHidden();
+    await leaveHand(renato);
     await openTab(renato, 'Placar');
 
     for (const person of [renato, acacio, kevin, victor]) {
@@ -320,8 +322,10 @@ test('a family plays a whole match while others follow it, from the first player
     }
 
     await openTab(acacio, 'Histórico');
-    await acacio.getByRole('button', { name: /Partida 1/ }).click();
+    await acacio.getByRole('link', { name: /Partida 1/ }).click();
+    await expect(acacio.getByRole('heading', { level: 1, name: 'Partida 1' })).toBeVisible();
     await expect(acacio.getByRole('button', { name: 'Corrigir' })).toHaveCount(0);
+    await leaveHand(acacio);
   });
 
   await test.step('Renato closes the match and everyone sees the podium', async () => {
@@ -346,9 +350,9 @@ test('a family plays a whole match while others follow it, from the first player
       ]);
     }
 
-    // The owner can only hand the match over now.
+    // The owner can only hand the match over, or delete it, now.
     await renato.getByRole('button', { name: 'Ações do dono do jogo' }).click();
-    await expect(renato.getByRole('menuitem')).toHaveText(['Passar a posse']);
+    await expect(renato.getByRole('menuitem')).toHaveText(['Passar a posse', 'Excluir o jogo']);
 
     // The link stays open to anyone.
     await victor.reload();

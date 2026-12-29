@@ -5,8 +5,8 @@ import { type ReactNode } from 'react';
 
 import { type BidRecord } from '~/domain/playerStats';
 
+import { StatsCard } from '../../components/stats/StatsCard';
 import { t } from '../../i18n/t';
-import { StatsCard } from './StatsCard';
 
 /**
  * Every bid the player placed: how many times, as the length of its bar, and

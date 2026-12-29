@@ -35,7 +35,8 @@ Two main contexts:
 Rules:
 
 - Design and build for the smallest screen first, then add layouts at MUI breakpoints.
-- Test every screen at least at 360 px wide (small phone), a tablet width and 1280 px or more.
+- What sits beside the scoreboard panel, or in a column, is laid out by its own width with a container query (`'@720'` in `sx`), not by the screen's: the panel can leave a phone's width on a laptop.
+- Test every screen at least at 360 px wide (small phone), a tablet width, 900 px (where the side panel comes in) and 1280 px or more.
 - Tables with many players (up to 20) must stay readable on a phone: sticky player names, horizontal scroll inside the table only, or a card layout instead of a table.
 
 ## PWA
@@ -54,7 +55,7 @@ Target [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA.
 
 - Text contrast of at least 4.5:1, and 3:1 for large text and UI components, in both themes.
 - Everything works with a keyboard, with a visible focus indicator.
-- On the match page, numbers are entered with `useNumberKeys` and the main action of a phase is an `EnterButton`, so the keyboard works the same everywhere ([D24](../../docs/decisions.md#d24-the-owner-runs-a-hand-from-the-keyboard)). A new key goes through `useLetterKeys` for a letter or `useKeyTarget` for any other, never a listener of its own, and is listed in `shortcuts.ts`.
+- On the match page, numbers are entered with `useNumberKeys` and the main action of a phase is an `EnterButton`, run with Ctrl + Enter ([D53](../../docs/decisions.md#d53-ctrl--enter-moves-the-match-on)), so the keyboard works the same everywhere ([D24](../../docs/decisions.md#d24-the-owner-runs-a-hand-from-the-keyboard)). A new key goes through `useLetterKeys` for a letter or `useKeyTarget` for any other, never a listener of its own, and is listed in `shortcuts.ts`.
 - Every control has an accessible name in Portuguese. Icon-only buttons need an `aria-label`.
 - Live changes that matter (a new turn, a score update) are announced to screen readers through a polite live region.
 - Information is never conveyed by color alone.
