@@ -1,8 +1,8 @@
 import Button, { type ButtonProps } from '@mui/material/Button';
 import { type ReactNode, useEffect, useRef } from 'react';
 
-import { isCombination, useKeyTarget } from './KeyboardProvider';
-import { useEnterHint } from './KeyCap';
+import { isCombination, isCtrlEnter, useKeyTarget } from './KeyboardProvider';
+import { useCtrlEnterHint } from './KeyCap';
 import { ENTER_GUARD_MS } from './useNumberKeys';
 
 export interface EnterButtonProps extends Omit<
@@ -13,16 +13,16 @@ export interface EnterButtonProps extends Omit<
 }
 
 /**
- * The main action of a phase, which Enter runs wherever the focus is. Right
- * after it becomes available Enter does nothing for a moment, so a second tap
- * meant for the last bid or result doesn't move the match on. A click always
- * acts at once.
+ * The main action of a phase, which Ctrl + Enter runs wherever the focus is.
+ * Enter alone only presses it in focus, like any button. Right after it becomes
+ * available both do nothing for a moment, so a second tap meant for the screen
+ * before doesn't move the match on. A click always acts at once.
  */
 export function EnterButton({ disabled, loading, onClick, ...props }: EnterButtonProps): ReactNode {
   const ref = useRef<HTMLButtonElement>(null);
   const readySince = useRef(0);
   const ready = !disabled && !loading;
-  const hint = useEnterHint(ready);
+  const hint = useCtrlEnterHint(ready);
 
   useEffect(() => {
     if (ready) {
@@ -34,7 +34,7 @@ export function EnterButton({ disabled, loading, onClick, ...props }: EnterButto
     !event.repeat && Date.now() - readySince.current >= ENTER_GUARD_MS;
 
   useKeyTarget(ref, 'action', (event) => {
-    if (event.key !== 'Enter' || !ready) {
+    if (!isCtrlEnter(event) || !ready) {
       return false;
     }
 
