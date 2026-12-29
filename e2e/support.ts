@@ -26,11 +26,16 @@ export async function resetEmulators(): Promise<void> {
   ]);
 }
 
+interface Place {
+  connections?: Record<string, true>;
+  holder: string;
+}
+
 /**
- * How many connections the server counts in the places where the match is in
- * use (`instances` in the Realtime Database), which only their users can read.
+ * The places where the match is in use, one for each user (`instances` in the
+ * Realtime Database), which only their users can read.
  */
-export async function countInstances(matchUrl: string): Promise<number> {
+async function placesInUse(matchUrl: string): Promise<Place[]> {
   const matchId = new URL(matchUrl).pathname.split('/').pop();
   const response = await fetch(`${DATABASE}/instances/${matchId}.json?ns=${PROJECT}-default-rtdb`, {
     headers: { Authorization: 'Bearer owner' },
@@ -40,13 +45,76 @@ export async function countInstances(matchUrl: string): Promise<number> {
     throw new Error(`Could not read the instances: ${response.status}`);
   }
 
-  const places = (await response.json()) as null | Record<
-    string,
-    { connections?: Record<string, true> }
-  >;
+  return Object.values(((await response.json()) as null | Record<string, Place>) ?? {});
+}
 
-  return Object.values(places ?? {}).flatMap(({ connections }) => Object.keys(connections ?? {}))
-    .length;
+/**
+ * How many connections the server counts in the places where the match is in
+ * use.
+ */
+export async function countInstances(matchUrl: string): Promise<number> {
+  const places = await placesInUse(matchUrl);
+
+  return places.flatMap(({ connections }) => Object.keys(connections ?? {})).length;
+}
+
+/**
+ * Which instance of the app the server has as the one in use, for each user in
+ * the match. It stays after that instance is gone, until another takes over.
+ */
+export async function instanceHolders(matchUrl: string): Promise<string[]> {
+  const places = await placesInUse(matchUrl);
+
+  return places.map(({ holder }) => holder);
+}
+
+interface StoredHand {
+  fields: {
+    entries: {
+      mapValue: {
+        fields: Record<
+          string,
+          { mapValue: { fields: Record<'bid' | 'tricksWon', { integerValue?: string }> } }
+        >;
+      };
+    };
+    players: { arrayValue: { values: Array<{ stringValue: string }> } };
+  };
+}
+
+/**
+ * What the server has for the match's only hand: one record for each player, in
+ * the order they sit.
+ */
+export async function storedEntries(
+  matchUrl: string,
+): Promise<Array<Record<'bid' | 'tricksWon', null | number>>> {
+  const matchId = new URL(matchUrl).pathname.split('/').pop();
+  const response = await fetch(
+    `${FIRESTORE}/v1/projects/${PROJECT}/databases/(default)/documents/matches/${matchId}/hands`,
+    { headers: { Authorization: 'Bearer owner' } },
+  );
+
+  if (!response.ok) {
+    throw new Error(`Could not read the hand: ${response.status}`);
+  }
+
+  const { documents = [] } = (await response.json()) as { documents?: StoredHand[] };
+  const [hand] = documents;
+
+  if (!hand || documents.length > 1) {
+    throw new Error(`Expected one hand, found ${documents.length}`);
+  }
+
+  const { entries, players } = hand.fields;
+  const numberOf = ({ integerValue }: { integerValue?: string }): null | number =>
+    integerValue === undefined ? null : Number(integerValue);
+
+  return players.arrayValue.values.map(({ stringValue: playerId }) => {
+    const { bid, tricksWon } = entries.mapValue.fields[playerId]!.mapValue.fields;
+
+    return { bid: numberOf(bid), tricksWon: numberOf(tricksWon) };
+  });
 }
 
 declare global {

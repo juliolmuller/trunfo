@@ -72,6 +72,12 @@ function isWholeNumber(value: string): boolean {
   return value.trim() !== '' && Number.isInteger(Number(value));
 }
 
+/**
+ * From how wide the form is, in pixels, its button goes beside the name. On a
+ * phone, even a large one, the form is narrower than that.
+ */
+const BUTTON_BESIDE = '@400';
+
 function AddGuestForm({
   inputRef,
   view,
@@ -117,11 +123,18 @@ function AddGuestForm({
   }
 
   return (
-    <Box component="form" onSubmit={(event: FormEvent) => submit(event)}>
+    <Box
+      component="form"
+      onSubmit={(event: FormEvent) => submit(event)}
+      sx={{ containerType: 'inline-size' }}
+    >
       <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={{ xs: 2, sm: 1 }}
-        sx={{ alignItems: { xs: 'stretch', sm: 'flex-start' } }}
+        useFlexGap
+        sx={{
+          flexDirection: { xs: 'column', [BUTTON_BESIDE]: 'row' },
+          gap: { xs: 2, [BUTTON_BESIDE]: 1 },
+          alignItems: { xs: 'stretch', [BUTTON_BESIDE]: 'flex-start' },
+        }}
       >
         <TextField
           size="small"
@@ -138,8 +151,8 @@ function AddGuestForm({
           helperText={late ? t('players.addGuest.lateHint') : t('players.addGuest.hint')}
           slotProps={{
             htmlInput: { maxLength: MAX_NAME_LENGTH },
-            // On a phone the hint lines up with the edges of the field.
-            formHelperText: { sx: { mx: { xs: 0, sm: 1.75 } } },
+            // Stacked, the hint lines up with the edges of the field and the button.
+            formHelperText: { sx: { mx: { xs: 0, [BUTTON_BESIDE]: 1.75 } } },
           }}
         />
         <Button

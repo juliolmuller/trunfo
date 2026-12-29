@@ -346,9 +346,9 @@ test('a family plays a whole match while others follow it, from the first player
       ]);
     }
 
-    // The owner can only hand the match over now.
+    // The owner can only hand the match over, or delete it, now.
     await renato.getByRole('button', { name: 'Ações do dono do jogo' }).click();
-    await expect(renato.getByRole('menuitem')).toHaveText(['Passar a posse']);
+    await expect(renato.getByRole('menuitem')).toHaveText(['Passar a posse', 'Excluir o jogo']);
 
     // The link stays open to anyone.
     await victor.reload();

@@ -24,6 +24,8 @@ vi.mock('~/data/matches', async (original) => ({
   startPlaying: vi.fn(() => Promise.resolve()),
 }));
 
+const CTRL_ENTER = '{Control>}{Enter}{/Control}';
+
 function screenOf(status: MatchStatus, hand: Hand | null): ReactElement {
   const match = buildMatch({ currentHandId: hand?.id ?? null, status });
   const view: MatchView = {
@@ -160,19 +162,69 @@ describe('running a hand from the keyboard', () => {
       expect(checked()).toBe('2');
     });
 
-    it('moves on with Enter only a moment after the last bid', async () => {
+    it.each([
+      ['Ctrl', CTRL_ENTER],
+      ['Cmd', '{Meta>}{Enter}{/Meta}'],
+    ])('moves on with %s + Enter only a moment after the last bid', async (_, keys) => {
       show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
-      await user.keyboard('{Enter}');
+      await user.keyboard(keys);
 
       expect(startPlaying).not.toHaveBeenCalled();
 
       pass(1000);
-      await user.keyboard('{Enter}');
+      await user.keyboard(keys);
 
       expect(startPlaying).toHaveBeenCalledOnce();
     });
 
-    it('waits the same moment with the focus on the button', async () => {
+    it('tells assistive technology both combinations that move on', () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+
+      expect(screen.getByRole('button', { name: /^Começar/ })).toHaveAttribute(
+        'aria-keyshortcuts',
+        'Control+Enter Meta+Enter',
+      );
+    });
+
+    it.each([
+      ['Enter alone', '{Enter}'],
+      ['Ctrl + Shift + Enter', '{Control>}{Shift>}{Enter}{/Shift}{/Control}'],
+      ['Ctrl + Alt + Enter', '{Control>}{Alt>}{Enter}{/Alt}{/Control}'],
+    ])('does not move on with %s', async (_, keys) => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      pass(1000);
+      await user.keyboard(keys);
+
+      expect(startPlaying).not.toHaveBeenCalled();
+    });
+
+    it('moves on with the focus on another button, without pressing it', async () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      pass(1000);
+      act(() => screen.getByRole('button', { name: 'Registrar palpite: Player 1' }).focus());
+      await user.keyboard(CTRL_ENTER);
+
+      expect(startPlaying).toHaveBeenCalledOnce();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    it('leaves Ctrl + Enter to a text field', async () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      pass(1000);
+      await user.type(screen.getByRole('textbox', { name: 'Nome' }), CTRL_ENTER);
+
+      expect(startPlaying).not.toHaveBeenCalled();
+    });
+
+    it('does not record a bid with Ctrl + Enter', async () => {
+      show(MatchStatus.BIDDING, bidding([], 'p1'));
+      await user.keyboard(`3${CTRL_ENTER}`);
+
+      expect(checked()).toBe('3');
+      expect(placeBid).not.toHaveBeenCalled();
+    });
+
+    it('waits the same moment before Enter presses the button in focus', async () => {
       show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
       act(() => screen.getByRole('button', { name: 'Começar as rodadas' }).focus());
       await user.keyboard('{Enter}');
@@ -185,14 +237,17 @@ describe('running a hand from the keyboard', () => {
       expect(startPlaying).toHaveBeenCalledOnce();
     });
 
-    it('leaves combinations to the browser with the focus on the button', () => {
+    it('moves on only once with Ctrl + Enter and the focus on the button', async () => {
       show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+      pass(1000);
 
       const button = screen.getByRole('button', { name: 'Começar as rodadas' });
 
-      // `fireEvent` returns false when the default action was prevented.
-      expect(fireEvent.keyDown(button, { ctrlKey: true, key: 'Enter' })).toBe(true);
-      expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(false);
+      act(() => button.focus());
+
+      // `fireEvent` returns false when the default action, a click, was prevented.
+      expect(fireEvent.keyDown(button, { ctrlKey: true, key: 'Enter' })).toBe(false);
+      expect(startPlaying).toHaveBeenCalledOnce();
     });
 
     it('does not carry a number over to the hand dealt in place of a canceled one', async () => {
@@ -502,11 +557,11 @@ describe('running a hand from the keyboard', () => {
     it('deals the number of cards typed', async () => {
       show(MatchStatus.AWAITING);
       pass(1000);
-      await user.keyboard('{Enter}');
+      await user.keyboard(CTRL_ENTER);
 
       expect(screen.getByRole('dialog')).toBeInTheDocument();
 
-      await user.keyboard('12{Enter}');
+      await user.keyboard(`12${CTRL_ENTER}`);
 
       expect(startHand).toHaveBeenCalledExactlyOnceWith(
         'match-1',
@@ -517,9 +572,27 @@ describe('running a hand from the keyboard', () => {
     it('does not deal zero cards', async () => {
       show(MatchStatus.AWAITING);
       pass(1000);
-      await user.keyboard('{Enter}0{Enter}');
+      await user.keyboard(`${CTRL_ENTER}0${CTRL_ENTER}`);
 
       expect(screen.getByText('O mínimo é 1.')).toBeInTheDocument();
+      expect(startHand).not.toHaveBeenCalled();
+    });
+
+    it('does not deal with Enter alone', async () => {
+      show(MatchStatus.AWAITING);
+      pass(1000);
+      await user.keyboard(`${CTRL_ENTER}12{Enter}`);
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(startHand).not.toHaveBeenCalled();
+    });
+
+    it('does not deal with a second tap of Ctrl + Enter', async () => {
+      show(MatchStatus.AWAITING);
+      pass(1000);
+      await user.keyboard(`${CTRL_ENTER}${CTRL_ENTER}`);
+
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(startHand).not.toHaveBeenCalled();
     });
   });
