@@ -4,6 +4,7 @@ import { type Match, MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 
 import {
+  canDelete,
   canJoin,
   canManage,
   canPlaceOwnBid,
@@ -256,6 +257,22 @@ describe('canReopen', () => {
 
   it('refuses while the match is not closed', () => {
     expect(canReopen(buildMatch({ ...closed, status: 'awaiting' }), 'owner-uid')).toBe(false);
+  });
+});
+
+describe('canDelete', () => {
+  it('lets the owner delete a closed match, with or without results', () => {
+    expect(canDelete(buildMatch({ status: 'closed', handsPlayed: 0 }), 'owner-uid')).toBe(true);
+    expect(canDelete(buildMatch({ status: 'closed', handsPlayed: 3 }), 'owner-uid')).toBe(true);
+  });
+
+  it('lets nobody else', () => {
+    expect(canDelete(buildMatch({ status: 'closed' }), 'u1')).toBe(false);
+    expect(canDelete(buildMatch({ status: 'closed' }), null)).toBe(false);
+  });
+
+  it('refuses while the match is not closed', () => {
+    expect(canDelete(buildMatch({ status: 'awaiting' }), 'owner-uid')).toBe(false);
   });
 });
 

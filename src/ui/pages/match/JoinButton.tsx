@@ -107,14 +107,7 @@ export function JoinButton({ code, match, returning, user }: JoinButtonProps): R
 
   return (
     <>
-      <Button
-        variant="contained"
-        color="secondary"
-        size="large"
-        loading={pending}
-        onClick={start}
-        sx={{ alignSelf: 'flex-start' }}
-      >
+      <Button variant="contained" color="secondary" size="large" loading={pending} onClick={start}>
         {t('players.join')}
       </Button>
       <Dialog open={asking} onClose={dismiss} fullWidth maxWidth="xs">

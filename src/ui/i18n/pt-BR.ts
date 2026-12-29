@@ -117,7 +117,7 @@ export const ptBR = {
   'home.myMatches': 'Seus jogos',
   'home.toFollow': 'Outros jogos em andamento',
   'home.toFollow.error': 'Não deu para carregar os outros jogos em andamento.',
-  'home.toFollow.showAll': 'Ver todos ({count})',
+  'home.loadMore': 'Carregar mais',
   'home.showClosed': 'Exibir jogos encerrados',
   'home.noneOpen.title': 'Nenhum jogo aberto agora',
   'home.noneOpen.body': 'Para rever os antigos, ative “Exibir jogos encerrados”.',
@@ -267,6 +267,12 @@ export const ptBR = {
     'Depois de encerrado, ninguém mais registra palpites, resultados ou correções. O placar fica público para consulta.',
   'owner.close.openHand': 'A partida {number} ainda não terminou e não vai contar no placar.',
   'owner.close.submit': 'Encerrar',
+  'owner.delete': 'Excluir o jogo',
+  'owner.delete.title': 'Excluir o jogo?',
+  'owner.delete.body':
+    '{name} some para todo mundo, com o placar, o histórico e as estatísticas dos jogadores. Não dá para desfazer.',
+  'owner.delete.submit': 'Excluir',
+  'owner.delete.done': 'Jogo excluído.',
   'owner.cancelHand': 'Cancelar esta partida',
   'owner.cancelHand.title': 'Cancelar a partida?',
   'owner.cancelHand.body':
