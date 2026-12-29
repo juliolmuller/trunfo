@@ -80,7 +80,7 @@ beforeEach(() => {
 
 describe('JoiningPanel', () => {
   describe.each(['owner', 'player'] as const)('for the %s', (person) => {
-    it('shows the code and, below it, a QR code that carries it', () => {
+    it('shows a QR code that carries the code and, below it, the code', () => {
       renderPanel(person);
 
       const qrCode = screen.getByRole('img', { name: 'QR Code com o link do jogo' });
@@ -94,10 +94,21 @@ describe('JoiningPanel', () => {
 
       expect(modulesOf(container)).toEqual(expect.any(String));
       expect(modulesOf(qrCode)).toBe(modulesOf(container));
-      expect(screen.getByText('K7M2QX').compareDocumentPosition(qrCode)).toBe(
+      expect(qrCode.compareDocumentPosition(screen.getByText('K7M2QX'))).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
     });
+  });
+
+  it('tells a player they are in the match between its status and the QR code', () => {
+    renderPanel('player');
+
+    const joined = screen.getByText('Você está no jogo!');
+    const status = screen.getByRole('heading', { name: 'Recebendo jogadores' });
+    const qrCode = screen.getByRole('img', { name: 'QR Code com o link do jogo' });
+
+    expect(status.compareDocumentPosition(joined)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(joined.compareDocumentPosition(qrCode)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   describe.each(['visitor', 'former player'] as const)('for a %s', (person) => {
