@@ -6,7 +6,7 @@ import {
   useState,
 } from 'react';
 
-import { isCombination, isPressedWithEnter, useKeyTarget } from './KeyboardProvider';
+import { isCombination, isCtrlEnter, isPressedWithEnter, useKeyTarget } from './KeyboardProvider';
 import {
   confirmProblem,
   EMPTY_DRAFT,
@@ -40,6 +40,11 @@ type KeyPress = Pick<
 >;
 
 export interface NumberKeysOptions {
+  /**
+   * Whether confirming moves the match on, which takes Ctrl + Enter instead of
+   * Enter.
+   */
+  confirmsWithCtrl?: boolean;
   /**
    * What was typed before the entry was on the screen.
    */
@@ -80,11 +85,12 @@ export interface NumberKeys {
 }
 
 /**
- * Enters a number with digits, arrows, Home, End, Backspace and Enter. With the
- * focus inside the group it always works; anywhere else on the page, while the
- * keyboard shortcuts are on.
+ * Enters a number with digits, arrows, Home, End, Backspace and Enter (with
+ * Ctrl, if `confirmsWithCtrl`). With the focus inside the group it always
+ * works; anywhere else on the page, while the keyboard shortcuts are on.
  */
 export function useNumberKeys({
+  confirmsWithCtrl = false,
   initialDraft = EMPTY_DRAFT,
   onChange,
   onConfirm,
@@ -135,8 +141,11 @@ export function useNumberKeys({
     const { key, repeat } = event;
     const digit = /^\d$/.test(key);
     const moves = key in ARROWS || key === 'Home' || key === 'End';
+    const confirms = confirmsWithCtrl
+      ? isCtrlEnter(event)
+      : key === 'Enter' && !isCombination(event);
 
-    if (isCombination(event) || (moves && event.shiftKey)) {
+    if ((isCombination(event) && !confirms) || (moves && event.shiftKey)) {
       return false;
     }
 
@@ -145,7 +154,7 @@ export function useNumberKeys({
       return true;
     }
 
-    if (!digit && !moves && key !== 'Backspace' && key !== 'Enter') {
+    if (!digit && !moves && key !== 'Backspace' && !confirms) {
       return false;
     }
 
@@ -162,7 +171,7 @@ export function useNumberKeys({
     }
 
     // Holding down a digit or Enter counts once.
-    if ((digit || key === 'Enter') && repeat) {
+    if ((digit || confirms) && repeat) {
       return true;
     }
 
@@ -178,7 +187,7 @@ export function useNumberKeys({
       apply(typeDigit(draft, key, now, range));
     } else if (key === 'Backspace') {
       apply(eraseDigit(draft, now, range));
-    } else if (key === 'Enter') {
+    } else if (confirms) {
       confirm();
     } else {
       const direction = ARROWS[key];
