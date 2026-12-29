@@ -104,5 +104,5 @@ export function useEnterHint(active = true): ReturnType<typeof useKeyHint> {
 }
 
 export function useCtrlEnterHint(active = true): ReturnType<typeof useKeyHint> {
-  return useKeyHint(CTRL_ENTER, active, 'Control+Enter');
+  return useKeyHint(CTRL_ENTER, active, 'Control+Enter Meta+Enter');
 }

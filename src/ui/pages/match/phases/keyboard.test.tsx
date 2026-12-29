@@ -177,6 +177,15 @@ describe('running a hand from the keyboard', () => {
       expect(startPlaying).toHaveBeenCalledOnce();
     });
 
+    it('tells assistive technology both combinations that move on', () => {
+      show(MatchStatus.BIDDING, bidding([1, 1, 1], null));
+
+      expect(screen.getByRole('button', { name: /^Começar/ })).toHaveAttribute(
+        'aria-keyshortcuts',
+        'Control+Enter Meta+Enter',
+      );
+    });
+
     it.each([
       ['Enter alone', '{Enter}'],
       ['Ctrl + Shift + Enter', '{Control>}{Shift>}{Enter}{/Shift}{/Control}'],
