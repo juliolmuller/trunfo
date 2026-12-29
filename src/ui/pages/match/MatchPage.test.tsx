@@ -671,12 +671,14 @@ describe('MatchPage', () => {
       const page = renderMatch();
 
       await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+      vi.mocked(window.scrollTo).mockClear();
       close(page);
 
       expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveAttribute(
         'aria-selected',
         'true',
       );
+      expect(window.scrollTo).not.toHaveBeenCalled();
     });
 
     it.each(['phone', 'wide'] as const)(

@@ -635,6 +635,6 @@ Once a match is over, the podium and the scoreboard tell the same story, but the
 With two players tied in second, the podium ended there, though someone came right after them. Ju asked to see the third step even with three players already on the podium. So:
 
 - A tie no longer takes up the places after it: after two players in second comes the third, as in `1, 2, 2, 3`.
-- That is how the scoreboard and the players' pages rank everyone too, in matches in progress and closed ones. The podium is right above the scoreboard ([D56](#d56-a-closed-match-shows-the-scoreboard-below-the-podium)), so the two can't give the same person different places.
+- That is how the scoreboard and the players' pages rank everyone too, in matches in progress and closed ones. The podium is right above the scoreboard ([D56](#d56-a-closed-match-shows-the-scoreboard-below-the-podium)), so counting a tie in two ways would show there. The places still differ if the scoreboard includes players who left ([D39](#d39-a-match-closed-without-results-can-be-reopened)).
 - A step nobody reached, as in a match of two players, shows dimmed and empty.
 - A shared step is one and a half times as wide as the others, and shows at most three avatars, so that three steps fit on a phone. The names are still all there.
