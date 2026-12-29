@@ -24,7 +24,9 @@ The scoreboard is public so that anyone at the table can audit the match, even w
 
 A match is reached by its link, at any time, or by its code, while it is accepting players ([D26](./decisions.md#d26-a-match-has-a-code-to-join-it)). The user's own list (_Seus jogos_) has only the matches they own or take part in, plus any match offered to them as a pending ownership transfer ([D13](./decisions.md#d13-answers-to-open-questions)), and a match opened by link is not saved to it.
 
-Above it, _Outros jogos em andamento_ lists, for signed-in users, every other match that is `AWAITING`, `BIDDING`, `PLAYING` or `SCORING`, newest first, so they can follow any of them without its link ([D38](./decisions.md#d38-signed-in-users-can-follow-any-match-in-progress)). It shows six at first, with a button for the rest, and is hidden while there are none.
+Below it, _Outros jogos em andamento_ lists, for signed-in users, every other match that is `AWAITING`, `BIDDING`, `PLAYING` or `SCORING`, newest first, so they can follow any of them without its link ([D38](./decisions.md#d38-signed-in-users-can-follow-any-match-in-progress)). It is hidden while there are none.
+
+Each of the two lists shows six matches at first, offers included, and six more each time, independently of the other ([D50](./decisions.md#d50-the-home-page-shows-matches-six-at-a-time)). Both have a button for it, _Carregar mais_, and the last one on the page also loads more as the user scrolls to its end. The user's own list goes back as far as their 50 latest matches.
 
 The security rules enforce this: anyone can read a match by its id, but a list only returns, to a signed-in user, the matches in those four statuses, the ones that have the user in `memberIds`, and the ones that have them in `offeredTo` for a pending offer.
 
@@ -77,7 +79,8 @@ The owner can:
 - record bids and tricks won on behalf of any player;
 - browse the match history, and correct any record while the match is not closed;
 - transfer ownership;
-- close the match.
+- close the match;
+- delete the match, once it is closed ([D51](./decisions.md#d51-the-owner-can-delete-a-closed-match)).
 
 ## Players
 
@@ -211,10 +214,16 @@ Each player has a page of their own in the match, with only their data ([D29](./
 
 ### Closing
 
-- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results.
+- The owner can close the match from any status. A closed match accepts no more bids, results, player changes, corrections to past hands or status changes. Transferring ownership is the only change still allowed, besides reopening a match without results and deleting it.
 - Closing asks first. With a hand in progress, the confirmation warns that it won't count in the scoreboard.
 - A closed match shows the podium: everyone in the first, second and third places among the players still at the table. Who left before the end is not on it ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)). Tied players share their place, with their avatars stacked and their names joined ([D44](./decisions.md#d44-tied-players-are-stacked-on-the-podium)), so there can be more than three people on it, and a place filled by a tie above it is left out, as in `1, 1, 3` ([D36](./decisions.md#d36-tied-players-share-a-step-of-the-podium)).
 - A match closed with no closed hand has no results, so it shows an empty state instead of the podium. There, its owner can reopen it: it goes back to `PLAYERS_JOINING`, and a hand that was in progress is discarded. The security rules enforce this ([D39](./decisions.md#d39-a-match-closed-without-results-can-be-reopened)).
+
+### Deleting
+
+- The owner can delete a closed match, with or without results, from its menu. One under way has to be closed first ([D51](./decisions.md#d51-the-owner-can-delete-a-closed-match)).
+- Deleting asks first, and can't be undone. The match goes for everyone, with its hands, its scoreboard and its players' pages: it leaves the lists of who took part in it, and its link opens _Jogo não encontrado_.
+- The security rules enforce who deletes a match and when.
 
 ## Installing the app
 
