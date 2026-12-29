@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { ThemeProvider } from '@mui/material/styles';
+import { fireEvent, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -9,6 +10,7 @@ import { MAX_PLAYERS } from '~/domain/settings';
 import { MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
+import { theme } from '~/ui/theme/theme';
 
 import { KeyboardProvider } from '../../keyboard/KeyboardProvider';
 import { OwnerMenu } from './OwnerMenu';
@@ -163,6 +165,42 @@ describe('OwnerMenu', () => {
         handsPlayed: 2,
       });
       expect(await screen.findByRole('heading', { name: 'Início' })).toBeInTheDocument();
+    });
+
+    it('deletes the match as it was on asking, and asks again once it changed', async () => {
+      const page = (handId: string): ReactElement => (
+        <MemoryRouter>
+          <OwnerMenu
+            view={{ ...view, match: { ...closed, currentHandId: handId, handsPlayed: 0 } }}
+            onShowTable={vi.fn()}
+          />
+        </MemoryRouter>
+      );
+      const askAndUpdate = async (update?: () => void): Promise<void> => {
+        await userEvent.click(screen.getByRole('button', { name: 'Ações do dono do jogo' }));
+        await userEvent.click(screen.getByRole('menuitem', { name: 'Excluir o jogo' }));
+        update?.();
+        await userEvent.click(screen.getByRole('button', { name: 'Excluir' }));
+      };
+
+      vi.spyOn(console, 'error').mockReturnValue();
+      vi.mocked(deleteMatch).mockRejectedValueOnce(new StaleHandError('changed'));
+
+      const { rerender } = renderWithTheme(page('h1'));
+
+      await askAndUpdate(() => rerender(<ThemeProvider theme={theme}>{page('h2')}</ThemeProvider>));
+      expect(deleteMatch).toHaveBeenLastCalledWith(
+        closed.id,
+        expect.objectContaining({ currentHandId: 'h1' }),
+      );
+
+      await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+      await waitForElementToBeRemoved(() => screen.queryByRole('dialog'));
+      await askAndUpdate();
+      expect(deleteMatch).toHaveBeenLastCalledWith(
+        closed.id,
+        expect.objectContaining({ currentHandId: 'h2' }),
+      );
     });
 
     it('stays on the match when it could not be deleted', async () => {
