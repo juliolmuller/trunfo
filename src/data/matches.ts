@@ -8,6 +8,7 @@ import {
   type DocumentData,
   type FirestoreError,
   getDocFromServer,
+  getDocsFromServer,
   increment,
   limit,
   onSnapshot,
@@ -31,7 +32,7 @@ import {
 } from '~/domain/bidding';
 import { FOLLOWABLE_STATUSES, matchesToFollow } from '~/domain/following';
 import { generateMatchCode } from '~/domain/matchCode';
-import { canReopen } from '~/domain/permissions';
+import { canDelete, canReopen } from '~/domain/permissions';
 import {
   activePlayers,
   canBringBackPlayers,
@@ -1128,6 +1129,56 @@ export async function reopenMatch(
       status: MatchStatus.PLAYERS_JOINING,
       currentHandId: null,
     });
+  });
+}
+
+/**
+ * Deletes a closed match for good, with its hands and its code, in one
+ * transaction, so a failure leaves it whole. Throws `StaleHandError` when it is
+ * no longer closed, or its hands changed since the owner saw it.
+ */
+export async function deleteMatch(matchId: string, seen: SeenState): Promise<void> {
+  // A transaction can't run a query. From the server, since the device's copy
+  // may lack some of the hands.
+  const hands = await getDocsFromServer(handsRef(matchId));
+
+  await runTransaction(db, async (transaction) => {
+    const { data, match } = await currentMatchStateIn(transaction, matchId);
+    const privateCode = await transaction.get(privateCodeRef(matchId));
+
+    // The security rules check that the user is the owner. A match reopened and
+    // closed again since then may have a hand the query didn't find: one dealt
+    // changes the current hand, and one finished, how many were played.
+    if (
+      !canDelete(match, match.owner)
+      || match.currentHandId !== seen.currentHandId
+      || match.handsPlayed !== seen.handsPlayed
+    ) {
+      throw new StaleHandError('The match can no longer be deleted as it was seen.');
+    }
+
+    // One created by an earlier version of the app may still have its code in
+    // its public data.
+    const code: unknown = privateCode.exists() ? privateCode.data().code : data.code;
+
+    if (typeof code === 'string') {
+      transaction.delete(matchCodeRef(code));
+    }
+
+    if (privateCode.exists()) {
+      transaction.delete(privateCode.ref);
+    }
+
+    // No one can list who joined with the code, but every user in the match may
+    // have.
+    match.players.forEach(({ userId }) => {
+      if (userId) {
+        transaction.delete(joinRef(matchId, userId));
+      }
+    });
+
+    hands.docs.forEach((hand) => transaction.delete(hand.ref));
+    transaction.delete(matchRef(matchId));
   });
 }
 

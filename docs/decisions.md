@@ -570,6 +570,18 @@ Ju asked for the user's own matches to come first on the home page, above the ot
 - Going back to the home page through the history brings back as many matches as were shown, so the person returns to the same place.
 - Both lists were already loaded whole, up to the user's 50 latest matches, and stay live. The pages are a matter of what shows, so loading more is immediate and works offline. Paging the queries would save few reads at this scale. It would also complicate leaving out closed matches, which the app does and not the query.
 
+## D51. The owner can delete a closed match
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+Ju asked for a way to delete a match that was already closed. Until now nothing deleted one, so test matches and ones created by mistake stayed in the lists for good. So:
+
+- Only the owner deletes a match, as only they close it, and only once it is closed. Whoever wants to be rid of a match under way closes it first, so nobody loses a table in the middle of a hand.
+- It is deleted for good, not hidden: there is no bin and nothing to restore. The confirmation says so, names the match and starts with _Cancelar_ in focus, and the action has no letter on the keyboard.
+- It goes for everyone who took part in it, not only from the owner's list. The statistics of a player belong to one match ([D29](#d29-each-player-has-a-page-inside-the-match)), so no other match changes. Who played with the owner only in that match is no longer offered as a new owner of another ([D13](#d13-answers-to-open-questions)).
+- The match, its hands and its codes go in a single write, so a failure leaves all of it in place. The security rules refuse the match without its code, and the hands and the code without the match. The app refuses when the hands changed since the owner asked for it, as when the match was reopened and closed again elsewhere, since it could leave a new one behind. Its code can be given to another match later.
+- The app deletes the join records of the users with a player record. One of a user removed before the first hand closed may stay behind: it holds a code that opens nothing, and nobody can read it.
+
 ## D54. The deck's yellow is warmer, with an outline of its own tone
 
 **Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the shade of yellow and the dark outline in [D45](#d45-the-owner-may-set-the-trump-color-of-a-hand)
