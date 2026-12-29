@@ -603,3 +603,16 @@ Enter ran the main action of each phase wherever the focus was. Ju finds it too 
 - Enter still records a bid or a result, and saves forms. That is done many times in each hand, changes one value, and can be corrected with Backspace.
 - A button in focus is still pressed by Enter, as anywhere on the web and as [accessibility](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) requires.
 - The one-second wait of D24 stays, so pressing the keys twice doesn't skip a phase.
+
+## D55. Each hand has a page inside the match
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the open hands of the history in [D29](#d29-each-player-has-a-page-inside-the-match), and where [D48](#d48-names-dont-leave-the-owners-entry-screens) says the owner opens the players' pages from the history
+
+The history opened each hand in place, as an accordion, with only a table of bids and results. Ju asked for the details of a hand in a page of their own, with statistics, as the players have. So:
+
+- It is `/matches/{matchId}/hands/{handId}`, opened from the history, which is now a plain list of links. The owner's correction moves to it.
+- What the paper at the table can't show comes with it: how the hand changed the scoreboard, and how far the bids were from the tricks there were, which is what makes someone miss.
+- The places are those of the time, among the players of that hand. Later hands don't count, and neither does whoever had left or hadn't come yet, so it can differ from the scoreboard of today.
+- The buttons to the hands before and after replace the page in the history, so going back always leaves the hands, however many were looked at.
+- A player's page opened from a hand leads back to that hand.
+- As in the players' pages, everything is computed from the recorded hands and nothing new is stored, so past matches have it too.

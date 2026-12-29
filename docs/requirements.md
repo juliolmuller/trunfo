@@ -196,8 +196,18 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 
 ### History
 
-- While the match is not closed, the owner can open any past hand and correct its bids and tricks won. Scores are recomputed from the corrected values.
-- Everyone else sees the history read-only.
+- The history lists every closed hand, newest first, with its cards and trump color. Each opens the hand's page.
+- While the match is not closed, the owner can correct the bids and tricks won of any past hand, from its page. Scores are recomputed from the corrected values.
+- Everyone else sees the history and the hands read-only.
+
+### Hand page
+
+Each closed hand has a page of its own in the match ([D55](./decisions.md#d55-each-hand-has-a-page-inside-the-match)). It is public and live, like the scoreboard.
+
+- It opens from the history, and leads to the hands right before and after it. Going back returns to the match as it was.
+- It lists each player's bid, tricks won and hand score, in the order of the table, and marks who bid first.
+- It shows the scoreboard as the hand left it, among who played it, with the places each player gained or lost. Someone in their first hand is marked as such, and the first hand of the match has no changes.
+- It also shows the table's hit rate next to the one of the whole match, the sum of the bids against the number of tricks, the hand scores as a chart, the highest and lowest scores and who made them, the points won and lost, the average score, how many players won more or fewer tricks than they bid, and how long the hand took from the deal to the close.
 
 ### Scoreboard
 
@@ -208,7 +218,7 @@ Whoever has a keyboard can enter their numbers and, as the owner, run a whole ha
 
 Each player has a page of their own in the match, with only their data ([D29](./decisions.md#d29-each-player-has-a-page-inside-the-match)). It is public and live, like the scoreboard.
 
-- It opens from the player's name in any list of players of the match (scoreboard, history, bids, results and the players at the table), once a hand was closed. For the owner, the bids and results are the exception ([D48](./decisions.md#d48-names-dont-leave-the-owners-entry-screens)). Going back returns to the match as it was: the same tab, open hands and scroll.
+- It opens from the player's name in any list of players of the match (scoreboard, a hand's page, bids, results and the players at the table), once a hand was closed. For the owner, the bids and results are the exception ([D48](./decisions.md#d48-names-dont-leave-the-owners-entry-screens)). Going back returns to the match, or to the hand, as it was: the same tab and scroll.
 - It lists every closed hand with the player's bid, tricks won, hand score and running total, and marks the hands they were not dealt into. For a late joiner, it ends with their starting score.
 - The hit rate counts every hit bid, a hit zero bid included even when it scores nothing. Hit zero bids are also counted apart. The miss rate is the rest.
 - It also shows the running total as a chart, how often each bid was hit, the points won and lost, the best and worst hands, the average hand score, the longest run of hits, and how many times the player won more or fewer tricks than they bid.
