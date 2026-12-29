@@ -7,6 +7,7 @@ import { type MatchState } from '~/data/hooks';
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
 
+import { type SubpageState } from '../match/subpageState';
 import { PlayerPage } from './PlayerPage';
 
 const state = vi.hoisted(() => ({
@@ -45,11 +46,12 @@ const HANDS = [
   }),
 ];
 
-function renderPlayer(playerId: string): void {
+function renderPlayer(playerId: string, state?: SubpageState): void {
   renderWithTheme(
-    <MemoryRouter initialEntries={[`/matches/match-1/players/${playerId}`]}>
+    <MemoryRouter initialEntries={[{ pathname: `/matches/match-1/players/${playerId}`, state }]}>
       <Routes>
         <Route path="/matches/:matchId" element={<p>A mesa</p>} />
+        <Route path="/matches/:matchId/hands/:handId" element={<p>A partida</p>} />
         <Route path="/matches/:matchId/players/:playerId" element={<PlayerPage />} />
       </Routes>
     </MemoryRouter>,
@@ -151,6 +153,17 @@ describe('PlayerPage', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Voltar ao jogo' }));
 
     expect(screen.getByText('A mesa')).toBeInTheDocument();
+  });
+
+  describe('when opened from a hand', () => {
+    it('leads back to that hand', () => {
+      renderPlayer('p1', { from: 'hand', handId: 'hand-1', number: 2 });
+
+      expect(screen.getByRole('link', { name: 'Voltar à partida 2' })).toHaveAttribute(
+        'href',
+        '/matches/match-1/hands/hand-1',
+      );
+    });
   });
 
   describe('when the player has no closed hand', () => {

@@ -612,3 +612,16 @@ Ju didn't like the dark outline on the yellow cards, and found that an outline o
 
 - The yellow of the deck is `#e3a81f`, on the cards and in the trump color. It is still called yellow (_amarelo_).
 - The numerals of the yellow cards have an outline in a deeper tone of the same color, `#bd7d06`. Next to the numeral it barely shows, and against the ivory card it has the 3:1 contrast the numerals need.
+
+## D55. Each hand has a page inside the match
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the open hands of the history in [D29](#d29-each-player-has-a-page-inside-the-match), and where [D48](#d48-names-dont-leave-the-owners-entry-screens) says the owner opens the players' pages from the history
+
+The history opened each hand in place, as an accordion, with only a table of bids and results. Ju asked for the details of a hand in a page of their own, with statistics, as the players have. So:
+
+- It is `/matches/{matchId}/hands/{handId}`, opened from the history, which is now a plain list of links. The owner's correction moves to it.
+- What the paper at the table can't show comes with it: how the hand changed the scoreboard, and how far the bids were from the tricks there were, which is what makes someone miss.
+- The places are those of the time, among the players of that hand. Later hands don't count, and neither does whoever had left or hadn't come yet, so it can differ from the scoreboard of today.
+- The buttons to the hands before and after replace the page in the history, so going back always leaves the hands, however many were looked at.
+- A player's page opened from a hand leads back to that hand.
+- As in the players' pages, everything is computed from the recorded hands and nothing new is stored, so past matches have it too.

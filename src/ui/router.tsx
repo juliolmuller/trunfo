@@ -12,6 +12,7 @@ import { takeMatchPass } from './pages/match/matchPass';
  * Routes are split by page, so a phone starts with only the screen it opens.
  */
 const pages = {
+  hand: () => import('./pages/hand/HandPage'),
   home: () => import('./pages/home/HomePage'),
   match: () => import('./pages/match/MatchPage'),
   newMatch: () => import('./pages/new-match/NewMatchPage'),
@@ -72,6 +73,11 @@ export const router = createBrowserRouter([
             // The scoreboard is a side panel at the left edge of the screen.
             handle: { fullBleed: true } satisfies RouteHandle,
             lazy: page(pages.match),
+          },
+          {
+            path: 'matches/:matchId/hands/:handId',
+            loader: matchLoader,
+            lazy: page(pages.hand),
           },
           {
             path: 'matches/:matchId/players/:playerId',

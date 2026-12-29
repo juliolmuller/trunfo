@@ -1,9 +1,14 @@
-import { createContext, type ReactNode, useContext } from 'react';
+import { createContext, type ReactNode, useContext, useMemo } from 'react';
 
 import { PlayerBadge, type PlayerBadgeProps } from '../../components/PlayerBadge';
-import { type PlayerPageState } from '../player/playerPageState';
+import { type SubpageState } from './subpageState';
 
-const LinkedMatchContext = createContext<string | undefined>(undefined);
+const FROM_MATCH: SubpageState = { from: 'match' };
+
+const LinkedMatchContext = createContext<{ from: SubpageState; matchId: string | undefined }>({
+  from: FROM_MATCH,
+  matchId: undefined,
+});
 
 /**
  * Makes every `LinkedPlayerBadge` inside open the page of its player. Without a
@@ -12,12 +17,19 @@ const LinkedMatchContext = createContext<string | undefined>(undefined);
  */
 export function PlayerLinks({
   children,
+  from = FROM_MATCH,
   matchId,
 }: {
   children: ReactNode;
+  /**
+   * The page the links are on, which the player's page leads back to.
+   */
+  from?: SubpageState;
   matchId: string | undefined;
 }): ReactNode {
-  return <LinkedMatchContext value={matchId}>{children}</LinkedMatchContext>;
+  const value = useMemo(() => ({ from, matchId }), [from, matchId]);
+
+  return <LinkedMatchContext value={value}>{children}</LinkedMatchContext>;
 }
 
 /**
@@ -32,7 +44,7 @@ export function LinkedPlayerBadge({
    */
   cover?: boolean;
 } & Omit<PlayerBadgeProps, 'link'>): ReactNode {
-  const matchId = useContext(LinkedMatchContext);
+  const { from, matchId } = useContext(LinkedMatchContext);
 
   return (
     <PlayerBadge
@@ -42,7 +54,7 @@ export function LinkedPlayerBadge({
           ? undefined
           : {
               cover,
-              state: { fromMatch: true } satisfies PlayerPageState,
+              state: from,
               to: `/matches/${matchId}/players/${props.player.id}`,
             }
       }

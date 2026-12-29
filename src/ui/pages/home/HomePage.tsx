@@ -67,7 +67,8 @@ interface HeroProps {
 
 function Hero({ children, hideArtWhenStacked = false }: HeroProps): ReactNode {
   const theme = useTheme();
-  const wideHero = useMediaQuery(theme.breakpoints.up('md'));
+  // Beside the text, the art starts out too narrow for the large cards.
+  const largeCards = useMediaQuery(theme.breakpoints.up(1000));
 
   return (
     <Grid container spacing={{ xs: 3, md: 6 }} sx={{ alignItems: 'center', py: { xs: 1, md: 4 } }}>
@@ -96,11 +97,11 @@ function Hero({ children, hideArtWhenStacked = false }: HeroProps): ReactNode {
         >
           <CardFan
             cards={heroCards}
-            cardWidth={wideHero ? 120 : 92}
+            cardWidth={largeCards ? 120 : 92}
             spread={10}
             floating
             dealt
-            sx={{ height: { xs: 170, md: 260 } }}
+            sx={{ height: largeCards ? 260 : 170 }}
           />
         </Box>
       </Grid>

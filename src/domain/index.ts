@@ -1,5 +1,6 @@
 export * from './bidding';
 export * from './following';
+export * from './handStats';
 export * from './ownership';
 export * from './permissions';
 export * from './players';

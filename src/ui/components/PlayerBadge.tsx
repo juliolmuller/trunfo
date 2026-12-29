@@ -14,7 +14,7 @@ const NAME_CLASS = 'trunfo-player-name';
 
 export interface PlayerBadgeProps {
   /**
-   * Extra line under the name.
+   * Extra line under the name. Whoever left the match has that there instead.
    */
   caption?: ReactNode;
   /**
@@ -31,6 +31,10 @@ export interface PlayerBadgeProps {
      */
     cover?: boolean;
   } & Pick<LinkProps, 'state' | 'to'>;
+  /**
+   * Extra line under the name that stays after the player leaves the match.
+   */
+  note?: ReactNode;
   player: MatchPlayer;
   size?: 'medium' | 'small';
 }
@@ -43,6 +47,7 @@ export function PlayerBadge({
   isMe = false,
   link,
   caption,
+  note,
   size = 'medium',
 }: PlayerBadgeProps): ReactNode {
   const badge = (
@@ -77,6 +82,11 @@ export function PlayerBadge({
         {(!!caption || !player.active) && (
           <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
             {player.active ? caption : t('players.left')}
+          </Typography>
+        )}
+        {!!note && (
+          <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
+            {note}
           </Typography>
         )}
       </Box>

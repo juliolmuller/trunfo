@@ -45,6 +45,12 @@ interface KeyboardApi {
   setEnabled: (enabled: boolean) => void;
 }
 
+/**
+ * Whether a key or the switch was used since the app opened. Kept between
+ * pages, each with its own provider, so the next one has the hints too.
+ */
+let usedBefore = false;
+
 const KeyboardContext = createContext<KeyboardApi>({
   available: false,
   enabled: false,
@@ -114,17 +120,22 @@ function isReachable(element: HTMLElement | null): boolean {
  */
 export function KeyboardProvider({ children }: { children: ReactNode }): ReactNode {
   const [enabled, storeEnabled] = useDevicePreference('trunfo.keyboard.shortcuts', true);
-  const [used, setUsed] = useState(false);
+  const [used, setUsed] = useState(usedBefore);
   const pointer = useMediaQuery('(hover: hover) and (pointer: fine)', { noSsr: true });
   const targets = useRef(new Set<KeyTarget>());
+
+  const markUsed = useCallback(() => {
+    usedBefore = true;
+    setUsed(true);
+  }, []);
 
   // Whoever changes this has a keyboard, so they keep the hints.
   const setEnabled = useCallback(
     (next: boolean) => {
       storeEnabled(next);
-      setUsed(true);
+      markUsed();
     },
-    [storeEnabled],
+    [markUsed, storeEnabled],
   );
 
   const register = useCallback((target: KeyTarget) => {
@@ -155,7 +166,7 @@ export function KeyboardProvider({ children }: { children: ReactNode }): ReactNo
 
     if (heard) {
       event.preventDefault();
-      setUsed(true);
+      markUsed();
     }
   });
 

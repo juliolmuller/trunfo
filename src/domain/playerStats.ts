@@ -165,7 +165,7 @@ export function playerStats(
   return stats;
 }
 
-function bidOutcome(bid: number, tricksWon: number): BidOutcome {
+export function bidOutcome(bid: number, tricksWon: number): BidOutcome {
   if (bid !== tricksWon) {
     return 'missed';
   }

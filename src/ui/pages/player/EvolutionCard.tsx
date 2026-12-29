@@ -5,10 +5,10 @@ import { type ReactNode } from 'react';
 
 import { type PlayerStats } from '~/domain/playerStats';
 
+import { StatsCard } from '../../components/stats/StatsCard';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
 import { scoreTicks } from './scoreTicks';
-import { StatsCard } from './StatsCard';
 
 const PLOT_HEIGHT = 180;
 const MAX_LABELS = 6;
