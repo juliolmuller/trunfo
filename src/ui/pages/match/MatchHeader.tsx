@@ -20,6 +20,7 @@ import { AppBarActions } from '../../layout/AppBarActions';
 import { ConnectedCount } from './ConnectedCount';
 import { matchUrl } from './matchUrl';
 import { OwnerMenu } from './OwnerMenu';
+import { hasShortcuts } from './shortcuts';
 import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
 
 export function MatchHeader({
@@ -37,7 +38,9 @@ export function MatchHeader({
   const { match } = view;
   const { notify } = useFeedback();
   const shareButtonRef = useRef<HTMLButtonElement>(null);
-  const shareHint = useKeyHint('L');
+  const canShare = view.user !== null;
+  const withShortcuts = hasShortcuts(view);
+  const shareHint = useKeyHint('L', withShortcuts);
   // On a phone, sharing goes to the top bar as an icon and leaves the room below
   // the title to the match.
   const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
@@ -64,7 +67,7 @@ export function MatchHeader({
     notify(t('match.share.copied'), 'success');
   };
 
-  useLetterKeys(shareButtonRef, { L: () => share() });
+  useLetterKeys(shareButtonRef, { L: withShortcuts ? () => share() : undefined });
 
   return (
     <Box
@@ -101,13 +104,15 @@ export function MatchHeader({
       </Typography>
       {/* On a phone it shows only once a key is used, in a row of its own that
         leaves the title its width. */}
-      <ShortcutsButton
-        gridArea={{ xs: 'auto / 1 / auto / -1', sm: 'shortcuts' }}
-        tableShown={tableShown}
-        view={view}
-      />
+      {withShortcuts && (
+        <ShortcutsButton
+          gridArea={{ xs: 'auto / 1 / auto / -1', sm: 'shortcuts' }}
+          tableShown={tableShown}
+          view={view}
+        />
+      )}
       <Stack direction="row" spacing={1} useFlexGap sx={{ gridArea: 'actions' }}>
-        {phone ? (
+        {canShare && phone && (
           <AppBarActions>
             <Tooltip title={t('match.share')}>
               <IconButton
@@ -122,7 +127,8 @@ export function MatchHeader({
               </IconButton>
             </Tooltip>
           </AppBarActions>
-        ) : (
+        )}
+        {canShare && !phone && (
           <Button
             ref={shareButtonRef}
             variant="outlined"

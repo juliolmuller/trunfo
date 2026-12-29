@@ -13,6 +13,15 @@ export interface Shortcut {
   keys: string[];
 }
 
+/**
+ * Whether the match page answers to the keyboard for this person: they run the
+ * match or are at the table. Whoever only watches has nothing to enter
+ * (docs/decisions.md, D52).
+ */
+export function hasShortcuts({ isOwner, me }: Pick<MatchView, 'isOwner' | 'me'>): boolean {
+  return isOwner || me?.active === true;
+}
+
 type Entry = { confirms: MessageKey; number: MessageKey } | null;
 
 /**

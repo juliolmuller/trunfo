@@ -569,13 +569,17 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByRole('button', { name: 'Entrar com Google' }).first()).toBeVisible();
   await expect(visitor.getByRole('button', { name: 'Ações do dono do jogo' })).toHaveCount(0);
 
-  // On a phone, sharing sits with the icons of the top bar, and works from there.
-  await expect(visitor.getByRole('button', { name: 'Compartilhar' })).toHaveCount(1);
-  await visitor.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await visitor.getByRole('banner').getByRole('button', { name: 'Compartilhar' }).click();
-  await expect(visitor.getByText('Link copiado!')).toBeVisible();
+  // Sharing takes an account, and the shortcuts are for who takes part in the match.
+  await expect(visitor.getByRole('button', { name: 'Compartilhar' })).toHaveCount(0);
+  await expect(visitor.getByRole('button', { name: 'Atalhos' })).toHaveCount(0);
 
-  // The owner has it there too, left of their account, with their menu beside the title.
+  // On a phone, sharing sits with the icons of the top bar, and works from there.
+  await expect(page.getByRole('button', { name: 'Compartilhar' })).toHaveCount(1);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('banner').getByRole('button', { name: 'Compartilhar' }).click();
+  await expect(page.getByText('Link copiado!')).toBeVisible();
+
+  // It is left of the owner's account, with their menu beside the title.
   const share = (await page
     .getByRole('banner')
     .getByRole('button', { name: 'Compartilhar' })
