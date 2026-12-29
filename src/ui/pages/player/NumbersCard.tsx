@@ -43,34 +43,37 @@ export function NumbersCard({ stats }: { stats: PlayerStats }): ReactNode {
 
   return (
     <StatsCard title={t('player.numbers.title')}>
-      <Box
-        component="dl"
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' },
-          gap: 2,
-          m: 0,
-        }}
-      >
-        {figures.map(({ hint, label, value }) => (
-          <div key={label}>
-            <Typography component="dt" variant="body2" sx={{ color: 'text.secondary' }}>
-              {label}
-            </Typography>
-            <Typography component="dd" sx={{ m: 0, fontSize: '1.2rem', fontWeight: 700 }}>
-              {value}
-            </Typography>
-            {hint && (
-              <Typography
-                component="dd"
-                variant="caption"
-                sx={{ m: 0, color: 'text.secondary', display: 'block' }}
-              >
-                {hint}
+      {/* The card can be half the page, so its own width says how many fit in a row. */}
+      <Box sx={{ containerType: 'inline-size' }}>
+        <Box
+          component="dl"
+          sx={{
+            display: 'grid',
+            gridTemplateColumns: { 'xs': 'repeat(2, 1fr)', '@480': 'repeat(4, 1fr)' },
+            gap: 2,
+            m: 0,
+          }}
+        >
+          {figures.map(({ hint, label, value }) => (
+            <div key={label}>
+              <Typography component="dt" variant="body2" sx={{ color: 'text.secondary' }}>
+                {label}
               </Typography>
-            )}
-          </div>
-        ))}
+              <Typography component="dd" sx={{ m: 0, fontSize: '1.2rem', fontWeight: 700 }}>
+                {value}
+              </Typography>
+              {hint && (
+                <Typography
+                  component="dd"
+                  variant="caption"
+                  sx={{ m: 0, color: 'text.secondary', display: 'block' }}
+                >
+                  {hint}
+                </Typography>
+              )}
+            </div>
+          ))}
+        </Box>
       </Box>
     </StatsCard>
   );

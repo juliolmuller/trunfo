@@ -28,6 +28,13 @@ import { MatchQrCode } from '../MatchQrCode';
 import { PlayersSection } from '../PlayersSection';
 import { type MatchView } from '../types';
 
+/**
+ * From how wide the page is, in pixels, two columns fit. It is the page that
+ * counts and not the screen, since the side panel can leave little room on a
+ * wide one.
+ */
+const TWO_COLUMNS = '@720';
+
 const AVATAR_SIZE = 44;
 // Each avatar has a border of 2px around it.
 const AVATARS_HEIGHT = AVATAR_SIZE + 4;
@@ -48,19 +55,19 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
     run(() => startMatch(match.id));
   };
 
-  // Phones stack the welcome card, the players and the start button. Wide
-  // screens put the players in a column of their own, beside the card and the
-  // start button, so the list uses the width instead of stretching across it.
+  // The welcome card, the players and the start button are stacked. A wide page
+  // puts the players in a column of their own, beside the card and the start
+  // button, so the list uses the width instead of stretching across it.
   return (
     <Box
       sx={{
         display: 'grid',
         gap: 2,
-        gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' },
-        gridTemplateRows: { md: 'auto 1fr' },
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', [TWO_COLUMNS]: 'repeat(2, minmax(0, 1fr))' },
+        gridTemplateRows: { [TWO_COLUMNS]: 'auto 1fr' },
         gridTemplateAreas: {
           xs: '"welcome" "players" "start"',
-          md: '"welcome players" "start players"',
+          [TWO_COLUMNS]: '"welcome players" "start players"',
         },
         alignItems: 'start',
       }}

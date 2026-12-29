@@ -645,6 +645,57 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByRole('list', { name: 'Resultados' })).toHaveCount(0);
 });
 
+test('the page keeps readable beside the scoreboard on a screen between phone and desktop @desktop', async ({
+  page,
+}) => {
+  await signIn(page, 'Ana');
+  await createMatch(page, 'Domingo em família');
+  await addGuest(page, 'Bia');
+  await page.getByRole('button', { name: 'Começar o jogo' }).click();
+  await playHand(page, 1, { Ana: { bid: 1, tricksWon: 1 }, Bia: { bid: 0, tricksWon: 0 } });
+  await chooseOwnerAction(page, 'Gerenciar jogadores');
+
+  const title = page.getByRole('heading', { level: 1 });
+  const welcome = page.getByRole('heading', { name: 'Recebendo jogadores' });
+  const players = page.getByRole('list', { name: 'Jogadores na mesa' });
+  const menu = page.getByRole('button', { name: 'Ações do dono do jogo' });
+  const boxes = async () => ({
+    menu: (await menu.boundingBox())!,
+    players: (await players.boundingBox())!,
+    title: (await title.boundingBox())!,
+    welcome: (await welcome.boundingBox())!,
+  });
+
+  // The panel leaves about a phone's width: one thing below the other.
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect(async () => {
+    const at = await boxes();
+
+    expect(at.menu.y).toBeGreaterThanOrEqual(at.title.y + at.title.height);
+    expect(at.players.y).toBeGreaterThan(at.welcome.y + at.welcome.height);
+    expect(at.players.x).toBeLessThan(at.welcome.x + at.welcome.width);
+    expect(at.players.width).toBeGreaterThan(350);
+  }).toPass({ timeout: 10_000 });
+
+  // With room for both, they go side by side.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(async () => {
+    const at = await boxes();
+
+    expect(at.menu.x).toBeGreaterThanOrEqual(at.title.x + at.title.width);
+    expect(at.players.x).toBeGreaterThan(at.welcome.x + at.welcome.width);
+  }).toPass({ timeout: 10_000 });
+
+  // On a large phone, the button to add a player still goes under the name.
+  await page.setViewportSize({ width: 430, height: 900 });
+  await expect(async () => {
+    const name = (await page.getByRole('textbox', { name: 'Nome do jogador' }).boundingBox())!;
+    const add = (await page.getByRole('button', { name: 'Adicionar', exact: true }).boundingBox())!;
+
+    expect(add.y).toBeGreaterThanOrEqual(name.y + name.height);
+  }).toPass({ timeout: 10_000 });
+});
+
 test('everyone sees how many players and spectators are connected to the match', async ({
   page,
   browser,
