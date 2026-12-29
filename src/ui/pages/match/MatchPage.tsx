@@ -309,7 +309,12 @@ export function MatchPage(): ReactNode {
           {wide && (
             <Stack ref={sectionsRef} spacing={2}>
               {hasTable && table}
-              {hasScoreboard && !scoreboardAside && <ScoreboardPanel view={view} />}
+              {hasScoreboard && !scoreboardAside && (
+                // Narrow enough for the eye to go from a name to its score.
+                <Box sx={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+                  <ScoreboardPanel view={view} />
+                </Box>
+              )}
               {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
             </Stack>
           )}
