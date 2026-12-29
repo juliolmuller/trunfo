@@ -16,6 +16,7 @@ import { activePlayers, hasRoomForPlayer } from '~/domain/players';
 import { MAX_PLAYERS, MIN_PLAYERS } from '~/domain/settings';
 
 import { CardFan } from '../../../cards/CardFan';
+import { CARD_RATIO } from '../../../cards/PlayingCard';
 import { PlayerAvatar } from '../../../components/PlayerAvatar';
 import { useAction } from '../../../components/useAction';
 import { t, tp } from '../../../i18n/t';
@@ -26,6 +27,10 @@ import { MatchCode } from '../MatchCode';
 import { MatchQrCode } from '../MatchQrCode';
 import { PlayersSection } from '../PlayersSection';
 import { type MatchView } from '../types';
+
+const AVATAR_SIZE = 44;
+// Each avatar has a border of 2px around it.
+const AVATARS_HEIGHT = AVATAR_SIZE + 4;
 
 export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
   const { pending, run } = useAction();
@@ -92,34 +97,43 @@ export function JoiningPanel({ view }: { view: MatchView }): ReactNode {
               <Typography variant="h3" component="h2">
                 {t('status.players joining')}
               </Typography>
-              {players.length === 0 ? (
-                <CardFan cards={[{ faceDown: true }]} cardWidth={44} dealt sx={{ flexShrink: 0 }} />
-              ) : (
-                <AvatarGroup
-                  aria-hidden
-                  max={6}
-                  slotProps={{
-                    surplus: {
-                      sx: {
-                        width: 44,
-                        height: 44,
-                        fontSize: '1rem',
-                        fontWeight: 700,
-                        bgcolor: 'felt.dark',
-                        color: 'felt.contrastText',
+              {/* As tall as the avatars, so the first one to take the card's place moves
+                  nothing either. The card is a little taller and overflows evenly. */}
+              <Stack
+                direction="row"
+                sx={{ flexShrink: 0, alignItems: 'center', height: AVATARS_HEIGHT }}
+              >
+                {players.length === 0 ? (
+                  <CardFan
+                    cards={[{ faceDown: true }]}
+                    cardWidth={AVATAR_SIZE}
+                    dealt
+                    sx={{ flexShrink: 0, height: AVATAR_SIZE / CARD_RATIO }}
+                  />
+                ) : (
+                  <AvatarGroup
+                    aria-hidden
+                    max={6}
+                    slotProps={{
+                      surplus: {
+                        sx: {
+                          width: AVATAR_SIZE,
+                          height: AVATAR_SIZE,
+                          fontSize: '1rem',
+                          fontWeight: 700,
+                          bgcolor: 'felt.dark',
+                          color: 'felt.contrastText',
+                        },
                       },
-                    },
-                  }}
-                  sx={{
-                    'flexShrink': 0,
-                    '& .MuiAvatar-root': { borderColor: 'felt.main' },
-                  }}
-                >
-                  {players.map((player) => (
-                    <PlayerAvatar key={player.id} person={player} size={44} />
-                  ))}
-                </AvatarGroup>
-              )}
+                    }}
+                    sx={{ '& .MuiAvatar-root': { borderColor: 'felt.main' } }}
+                  >
+                    {players.map((player) => (
+                      <PlayerAvatar key={player.id} person={player} size={AVATAR_SIZE} />
+                    ))}
+                  </AvatarGroup>
+                )}
+              </Stack>
             </Stack>
             {view.me?.active && (
               <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
