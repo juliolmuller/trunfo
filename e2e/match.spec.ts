@@ -605,7 +605,8 @@ test('a spectator without an account follows a match live', async ({ page, brows
   // The page changes its layout a moment after the screen does.
   await expect(async () => {
     const board = (await visitor
-      .getByRole('table', { name: 'Placar acumulado do jogo' })
+      .locator('.MuiCard-root')
+      .filter({ has: visitor.getByRole('table', { name: 'Placar acumulado do jogo' }) })
       .boundingBox({ timeout: 1000 }))!;
 
     expect(board.width).toBeLessThanOrEqual(720);
