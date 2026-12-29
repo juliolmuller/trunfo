@@ -558,6 +558,30 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
 
+## D50. The home page shows matches six at a time
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the place of the section, "right above" the user's own matches, and "the six newest at first and the rest on request" in [D38](#d38-signed-in-users-can-follow-any-match-in-progress)
+
+Ju asked for the user's own matches to come first on the home page, above the other matches in progress, and for infinite scrolling in both sections, six matches at a time, with a button to load more and each section paged on its own. So:
+
+- Each section shows six matches at first and has a _Carregar mais_ button that adds six more. A match offered to the user counts among them, and comes first.
+- Scrolling to the end loads more by itself only in the last section of the page. In the first, the list would grow under whoever is trying to reach the second, which would never arrive. When there is nothing to follow, the user's own matches are the last section, and scroll too.
+- Loading by scrolling takes an actual scroll, so on a wide screen, where the end of the list may show from the start, the page still opens with six.
+- Going back to the home page through the history brings back as many matches as were shown, so the person returns to the same place.
+- Both lists were already loaded whole, up to the user's 50 latest matches, and stay live. The pages are a matter of what shows, so loading more is immediate and works offline. Paging the queries would save few reads at this scale. It would also complicate leaving out closed matches, which the app does and not the query.
+
+## D51. The owner can delete a closed match
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+Ju asked for a way to delete a match that was already closed. Until now nothing deleted one, so test matches and ones created by mistake stayed in the lists for good. So:
+
+- Only the owner deletes a match, as only they close it, and only once it is closed. Whoever wants to be rid of a match under way closes it first, so nobody loses a table in the middle of a hand.
+- It is deleted for good, not hidden: there is no bin and nothing to restore. The confirmation says so, names the match and starts with _Cancelar_ in focus, and the action has no letter on the keyboard.
+- It goes for everyone who took part in it, not only from the owner's list. The statistics of a player belong to one match ([D29](#d29-each-player-has-a-page-inside-the-match)), so no other match changes. Who played with the owner only in that match is no longer offered as a new owner of another ([D13](#d13-answers-to-open-questions)).
+- The match, its hands and its codes go in a single write, so a failure leaves all of it in place. The security rules refuse the match without its code, and the hands and the code without the match. The app refuses when the hands changed since the owner asked for it, as when the match was reopened and closed again elsewhere, since it could leave a new one behind. Its code can be given to another match later.
+- The app deletes the join records of the users with a player record. One of a user removed before the first hand closed may stay behind: it holds a code that opens nothing, and nobody can read it.
+
 ## D52. Spectators see fewer buttons
 
 **Date:** 2026-12-28 · **Status:** accepted

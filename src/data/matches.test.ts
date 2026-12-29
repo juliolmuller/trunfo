@@ -19,6 +19,7 @@ import {
   correctEntries,
   createMatch,
   declineOwnershipOffer,
+  deleteMatch,
   entryEdits,
   findMatchByCode,
   givePlayerTurn,
@@ -138,6 +139,14 @@ vi.mock('firebase/firestore', async (importOriginal) => {
         ? Promise.reject(failure)
         : Promise.resolve({ exists: () => store.has(ref.path), data: () => store.get(ref.path) });
     },
+    getDocsFromServer: (ref: { path: string }) => {
+      const failure = failures.shift();
+      const docs = [...store.keys()]
+        .filter((path) => path.startsWith(`${ref.path}/`))
+        .map((path) => ({ ref: { path } }));
+
+      return failure ? Promise.reject(failure) : Promise.resolve({ docs });
+    },
     deleteField: () => DELETE,
     serverTimestamp: () => NOW,
     increment: (by: number) => ({ sentinel: 'increment', by }),
@@ -158,6 +167,7 @@ vi.mock('firebase/firestore', async (importOriginal) => {
         get: (ref: { id: string; path: string }) =>
           Promise.resolve({
             id: ref.id,
+            ref,
             exists: () => store.has(ref.path),
             data: () => structuredClone(store.get(ref.path)),
           }),
@@ -1714,6 +1724,67 @@ describe('reopenMatch', () => {
       StaleHandError,
     );
     expect(storedMatch()).toMatchObject(changes);
+  });
+});
+
+describe('deleteMatch', () => {
+  const seen = { status: MatchStatus.CLOSED, currentHandId: null, handsPlayed: 2 };
+
+  beforeEach(() => {
+    seatThreeWhileJoining();
+    store.set('matches/match-1', {
+      ...storedMatch(),
+      status: 'closed',
+      currentHandId: null,
+      handsPlayed: 2,
+      players: { ...storedMatch().players, u9: { ...playerDoc(9), kind: 'user', userId: 'u9' } },
+    });
+    store.set('matches/match-1/hands/h0', handDoc());
+    store.set('matches/match-1/hands/h1', handDoc({ index: 1 }));
+    store.set('matches/match-1/private/code', { code: 'K7M2QX' });
+    store.set('matches/match-1/joins/u9', { code: 'K7M2QX' });
+    store.set('matchCodes/K7M2QX', { matchId: 'match-1' });
+    store.set('matches/match-2', { status: 'closed' });
+    store.set('matches/match-2/hands/h0', handDoc());
+  });
+
+  it('deletes the match with everything in it, and no other', async () => {
+    await deleteMatch('match-1', seen);
+
+    expect([...store.keys()].sort()).toEqual(['matches/match-2', 'matches/match-2/hands/h0']);
+  });
+
+  it('gives up the public code of a match from an earlier version', async () => {
+    store.delete('matches/match-1/private/code');
+    store.set('matches/match-1', { ...storedMatch(), code: 'K7M2QX' });
+
+    await deleteMatch('match-1', seen);
+
+    expect(store.has('matchCodes/K7M2QX')).toBe(false);
+  });
+
+  it('refuses when the match is no longer closed', async () => {
+    store.set('matches/match-1', { ...storedMatch(), status: 'players joining' });
+
+    await expect(deleteMatch('match-1', seen)).rejects.toThrow(StaleHandError);
+    expect(store.has('matches/match-1/hands/h0')).toBe(true);
+  });
+
+  it('keeps everything when the hands can not be read', async () => {
+    failures.push(OFFLINE);
+
+    await expect(deleteMatch('match-1', seen)).rejects.toThrow(OFFLINE);
+    expect(store.has('matches/match-1')).toBe(true);
+  });
+
+  it.each([
+    ['dealt', { currentHandId: 'h2' }],
+    ['finished', { handsPlayed: 3 }],
+  ])('refuses when a hand was %s since the owner saw the match', async (_, changes) => {
+    store.set('matches/match-1', { ...storedMatch(), ...changes });
+
+    await expect(deleteMatch('match-1', seen)).rejects.toThrow(StaleHandError);
+    expect(store.has('matches/match-1')).toBe(true);
   });
 });
 

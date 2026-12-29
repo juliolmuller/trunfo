@@ -1,5 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { isOwner } from '~/domain/permissions';
@@ -47,33 +48,35 @@ function renderHeader(
   const owner = isOwner(match, user?.id);
 
   renderWithTheme(
-    <FeedbackProvider>
-      <AppBarActionsProvider>
-        <header>
-          <AppBarActionsSlot />
-        </header>
-        <main>
-          <KeyboardProvider>
-            <MatchHeader
-              connected={connected}
-              tableShown
-              onShowTable={() => undefined}
-              view={{
-                match,
-                hands: [],
-                currentHand: null,
-                user,
-                me: playerOfUser(match, user?.id),
-                isOwner: owner,
-                canManage: owner,
-                rows: [],
-                playerById: () => undefined,
-              }}
-            />
-          </KeyboardProvider>
-        </main>
-      </AppBarActionsProvider>
-    </FeedbackProvider>,
+    <MemoryRouter>
+      <FeedbackProvider>
+        <AppBarActionsProvider>
+          <header>
+            <AppBarActionsSlot />
+          </header>
+          <main>
+            <KeyboardProvider>
+              <MatchHeader
+                connected={connected}
+                tableShown
+                onShowTable={() => undefined}
+                view={{
+                  match,
+                  hands: [],
+                  currentHand: null,
+                  user,
+                  me: playerOfUser(match, user?.id),
+                  isOwner: owner,
+                  canManage: owner,
+                  rows: [],
+                  playerById: () => undefined,
+                }}
+              />
+            </KeyboardProvider>
+          </main>
+        </AppBarActionsProvider>
+      </FeedbackProvider>
+    </MemoryRouter>,
   );
 }
 
