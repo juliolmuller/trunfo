@@ -582,6 +582,16 @@ Ju asked for a way to delete a match that was already closed. Until now nothing 
 - The match, its hands and its codes go in a single write, so a failure leaves all of it in place. The security rules refuse the match without its code, and the hands and the code without the match. The app refuses when the hands changed since the owner asked for it, as when the match was reopened and closed again elsewhere, since it could leave a new one behind. Its code can be given to another match later.
 - The app deletes the join records of the users with a player record. One of a user removed before the first hand closed may stay behind: it holds a code that opens nothing, and nobody can read it.
 
+## D52. Spectators see fewer buttons
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+Whoever only watched a match had two buttons above it that they had little use for: the list of shortcuts and sharing. Ju asked to hide sharing from who isn't signed in, and the shortcuts from who isn't playing. So:
+
+- Sharing the link of a match takes an account. It is not a permission: the match stays public, and its address can still be copied from the browser.
+- The button that lists the shortcuts is for the owner and the players at the table. The owner has it even without playing, since they run the match from the keyboard ([D24](#d24-the-owner-runs-a-hand-from-the-keyboard)). A player who left the table is a spectator.
+- Without that button, a spectator couldn't turn the shortcuts off, which [D24](#d24-the-owner-runs-a-hand-from-the-keyboard) promises to everyone who has them. So `?` and `L` do nothing for them, and a signed-in spectator shares with the button only.
+
 ## D54. The deck's yellow is warmer, with an outline of its own tone
 
 **Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the shade of yellow and the dark outline in [D45](#d45-the-owner-may-set-the-trump-color-of-a-hand)

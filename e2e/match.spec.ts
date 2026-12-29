@@ -267,6 +267,35 @@ test('a player who scans the QR code joins without typing, and the code leaves t
   await expect(page.getByRole('listitem').filter({ hasText: 'Bruno' })).toBeVisible();
 });
 
+for (const { ownerPlays, start } of [
+  { ownerPlays: true, start: 'with the owner at the table' },
+  { ownerPlays: false, start: 'from an empty table' },
+]) {
+  test(`the title and the QR code stay in place as players arrive, ${start} @desktop`, async ({
+    page,
+  }) => {
+    await signIn(page, 'Ana');
+    await createMatch(page, 'Domingo', { ownerPlays });
+
+    const title = page.getByRole('heading', { name: 'Recebendo jogadores' });
+    const qrCode = page.getByRole('img', { name: 'QR Code com o link do jogo' });
+
+    await expect(qrCode).toBeVisible();
+
+    const before = [await title.boundingBox(), await qrCode.boundingBox()];
+
+    for (const name of ['Bia', 'Caio', 'Duda', 'Edu', 'Fábio', 'Gabi']) {
+      await addGuest(page, name);
+    }
+
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+    });
+
+    expect([await title.boundingBox(), await qrCode.boundingBox()]).toEqual(before);
+  });
+}
+
 test('a player opens a match by its code, only while it is accepting players', async ({
   page,
   browser,
@@ -540,13 +569,17 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(visitor.getByRole('button', { name: 'Entrar com Google' }).first()).toBeVisible();
   await expect(visitor.getByRole('button', { name: 'Ações do dono do jogo' })).toHaveCount(0);
 
-  // On a phone, sharing sits with the icons of the top bar, and works from there.
-  await expect(visitor.getByRole('button', { name: 'Compartilhar' })).toHaveCount(1);
-  await visitor.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await visitor.getByRole('banner').getByRole('button', { name: 'Compartilhar' }).click();
-  await expect(visitor.getByText('Link copiado!')).toBeVisible();
+  // Sharing takes an account, and the shortcuts are for who takes part in the match.
+  await expect(visitor.getByRole('button', { name: 'Compartilhar' })).toHaveCount(0);
+  await expect(visitor.getByRole('button', { name: 'Atalhos' })).toHaveCount(0);
 
-  // The owner has it there too, left of their account, with their menu beside the title.
+  // On a phone, sharing sits with the icons of the top bar, and works from there.
+  await expect(page.getByRole('button', { name: 'Compartilhar' })).toHaveCount(1);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('banner').getByRole('button', { name: 'Compartilhar' }).click();
+  await expect(page.getByText('Link copiado!')).toBeVisible();
+
+  // It is left of the owner's account, with their menu beside the title.
   const share = (await page
     .getByRole('banner')
     .getByRole('button', { name: 'Compartilhar' })
@@ -567,6 +600,23 @@ test('a spectator without an account follows a match live', async ({ page, brows
   await expect(scoreRow(visitor, 'Vó Lurdes')).toBeVisible();
   await expect(visitor.getByText('Aguardando o dono do jogo dar as cartas.')).toHaveCount(0);
   await expect(visitor.getByRole('tab')).toHaveCount(0);
+
+  // Alone on a wide screen, it stays narrow and centered, so each name is near its score.
+  const phone = visitor.viewportSize()!;
+
+  await visitor.setViewportSize({ width: 1440, height: 900 });
+
+  // The page changes its layout a moment after the screen does.
+  await expect(async () => {
+    const board = (await visitor
+      .locator('.MuiCard-root')
+      .filter({ has: visitor.getByRole('table', { name: 'Placar acumulado do jogo' }) })
+      .boundingBox({ timeout: 1000 }))!;
+
+    expect(board.width).toBeLessThanOrEqual(720);
+    expect(board.x + board.width / 2).toBeCloseTo(720, 0);
+  }).toPass({ timeout: 10_000 });
+  await visitor.setViewportSize(phone);
 
   // With the bids, the table is back, without saying whose turn it is.
   await dealHand(page, 1);
