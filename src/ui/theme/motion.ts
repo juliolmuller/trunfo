@@ -16,6 +16,12 @@ export const PAGE_MOTION_MS = 450;
 export const TAB_MOTION_MS = 300;
 
 /**
+ * `motionDurationLong4`, the length of a change in the ranking, long enough to
+ * follow who passed whom while the scores count up.
+ */
+export const RANKING_MOTION_MS = 600;
+
+/**
  * When the old page is gone and the new one starts to show: the 35% of the
  * motion that the library fades at, reached this early with its easing.
  */
@@ -32,6 +38,14 @@ export const SLIDE_DISTANCE = '30px';
  */
 export const EMPHASIZED =
   'linear(0 0%, 0.022 5.2%, 0.073 9%, 0.164 12.5%, 0.265 14.9%, 0.4 16.7%, 0.519 18%, 0.624 19.7%, 0.715 22.3%, 0.793 26.2%, 0.885 35.3%, 0.965 55.9%, 1 100%)';
+
+/**
+ * Material's `FastOutSlowIn`, for what moves across the screen and has to be
+ * followed: `EMPHASIZED` covers most of the way in its first frames. A plain
+ * curve also works in `Element.animate` everywhere, which throws on a
+ * `linear()` that the browser doesn't know, while CSS only ignores it.
+ */
+export const FAST_OUT_SLOW_IN = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
 /**
  * `motionEasingEmphasizedDecelerate`, for what enters the screen.

@@ -1,4 +1,11 @@
-import { type RefCallback, type RefObject, useCallback, useLayoutEffect, useState } from 'react';
+import {
+  type RefCallback,
+  type RefObject,
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useLocation } from 'react-router';
 
 const entries = new Map<string, unknown>();
@@ -25,6 +32,26 @@ export function useEntryState<T>(
   );
 
   return [value, store];
+}
+
+/**
+ * The same as `useEntryState`, for what changes without drawing the page again.
+ */
+export function useEntryRef<T>(name: string): RefObject<null | T> {
+  const { key, pathname } = useLocation();
+  const id = `${key}:${pathname}:${name}`;
+
+  return useMemo(
+    () => ({
+      get current() {
+        return (entries.get(id) as T | undefined) ?? null;
+      },
+      set current(value) {
+        entries.set(id, value);
+      },
+    }),
+    [id],
+  );
 }
 
 /**

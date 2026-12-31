@@ -17,6 +17,7 @@ import { useIncludeInactive } from '../../components/useIncludeInactive';
 import { formatScore } from '../../i18n/format';
 import { t } from '../../i18n/t';
 import { LinkedPlayerBadge } from './PlayerLink';
+import { useRankingMotion } from './RankingMotion';
 import { type MatchView } from './types';
 
 /**
@@ -90,6 +91,8 @@ export function ScoreboardPanel({
       ),
     [includeInactive, view.hands, view.match.players, view.match.settings],
   );
+  const ranking = useMemo(() => rows.map((row) => row.player.id), [rows]);
+  const bodyRef = useRankingMotion(ranking);
   const hasInactive = view.rows.some((row) => !row.player.active);
   const leader = rows[0];
 
@@ -183,7 +186,7 @@ export function ScoreboardPanel({
               </Box>
             </Box>
           </thead>
-          <tbody>
+          <tbody ref={bodyRef}>
             {rows.map((row) => {
               const last = lastHand ? row.handScores[lastHand.id] : null;
 

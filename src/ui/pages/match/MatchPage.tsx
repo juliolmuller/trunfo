@@ -41,6 +41,7 @@ import { OtherInstanceDialog } from './OtherInstanceDialog';
 import { ClosedPanel } from './phases/ClosedPanel';
 import { PhasePanel } from './phases/PhasePanel';
 import { PlayerLinks } from './PlayerLink';
+import { RankingMotionProvider } from './RankingMotion';
 import { ScoreboardPanel } from './ScoreboardPanel';
 import { TableOrderProvider } from './TableOrder';
 import { type MatchView } from './types';
@@ -156,6 +157,8 @@ export function MatchPage(): ReactNode {
     };
   }, [currentHand, match, hands, user]);
 
+  const ranking = useMemo(() => view?.rows.map((row) => row.player.id), [view]);
+
   const sectionsRef = useRef<HTMLDivElement>(null);
 
   // The sections also wait for the sign-in, like the page below.
@@ -186,19 +189,21 @@ export function MatchPage(): ReactNode {
   // The side panel comes and goes around the page without remounting it.
   const withOffer = (body: ReactNode, panel?: ReactNode): ReactNode => (
     <PlayerLinks matchId={linkedMatchId}>
-      <SidePanelLayout
-        panel={panel}
-        panelRef={panelRef}
-        resizeLabel={t('scoreboard.resize')}
-        storageKey="trunfo.scoreboard.width"
-      >
-        <PageContainer>
-          <Stack spacing={2}>
-            {offerNotice}
-            {body}
-          </Stack>
-        </PageContainer>
-      </SidePanelLayout>
+      <RankingMotionProvider ranking={ranking}>
+        <SidePanelLayout
+          panel={panel}
+          panelRef={panelRef}
+          resizeLabel={t('scoreboard.resize')}
+          storageKey="trunfo.scoreboard.width"
+        >
+          <PageContainer>
+            <Stack spacing={2}>
+              {offerNotice}
+              {body}
+            </Stack>
+          </PageContainer>
+        </SidePanelLayout>
+      </RankingMotionProvider>
     </PlayerLinks>
   );
 

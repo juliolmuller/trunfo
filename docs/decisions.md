@@ -638,3 +638,15 @@ With two players tied in second, the podium ended there, though someone came rig
 - That is how the scoreboard and the players' pages rank everyone too, in matches in progress and closed ones. The podium is right above the scoreboard ([D56](#d56-a-closed-match-shows-the-scoreboard-below-the-podium)), so counting a tie in two ways would show there. The places still differ if the scoreboard includes players who left ([D39](#d39-a-match-closed-without-results-can-be-reopened)).
 - A step nobody reached, as in a match of two players, shows dimmed and empty.
 - A shared step is one and a half times as wide as the others, and shows at most three avatars, so that three steps fit on a phone. The names are still all there.
+
+## D58. Players slide to their new place in the ranking
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+When a hand ended, the players jumped to their new places on the scoreboard, and nobody could tell who had passed whom. Ju asked for the rows to slide there, like the [move transitions of Vue](https://vuejs.org/guide/built-ins/transition-group.html#move-transitions) and the app before the rewrite. So:
+
+- Every row whose place changes slides to it, in the time the scores take to count up. It happens whenever the ranking changes, corrections of a past hand included.
+- On phones the scoreboard isn't on screen while a hand is played ([D34](#d34-the-end-of-a-hand-opens-the-scoreboard-on-phones)). It opens with the ranking the person last saw there, and the players move once the tab is in.
+- The same goes for who comes back to the match from another page, as the owner does after a correction, which is made on the page of the hand ([D55](#d55-each-hand-has-a-page-inside-the-match)).
+- Nobody moves when the scoreboard only lists more or fewer players, as with _incluir inativos_, nor with reduced motion.
+- It is built on the browser's own `Element.animate`, so no library was added.
