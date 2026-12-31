@@ -44,7 +44,7 @@ declare module '@mui/material/Typography' {
 const suit: Record<Suit, string> = {
   red: '#d90102',
   green: '#018a2f',
-  yellow: '#e5bf45',
+  yellow: '#c98500',
   blue: '#0041ae',
 };
 
@@ -52,8 +52,7 @@ const suit: Record<Suit, string> = {
  * The suit colors darkened just enough for small numerals (avatars, pickers,
  * badges) to keep a 4.5:1 contrast on the ivory card, down to its darkest edge
  * (`#eee5d7`), and under the ivory initials of an avatar. Big cards keep the
- * deck's own colors, and so does yellow at every size, outlined in this darker
- * tone (CardFace).
+ * deck's own colors, and so does yellow at every size (CardFace).
  */
 const suitText: Record<Suit, string> = {
   red: '#b30102',
