@@ -616,3 +616,25 @@ The history opened each hand in place, as an accordion, with only a table of bid
 - The buttons to the hands before and after replace the page in the history, so going back always leaves the hands, however many were looked at.
 - A player's page opened from a hand leads back to that hand.
 - As in the players' pages, everything is computed from the recorded hands and nothing new is stored, so past matches have it too.
+
+## D56. A closed match shows the scoreboard below the podium
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** for a closed match, the side panel of [D17](#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens) and "The match still opens on _Mesa_" in [D33](#d33-the-scoreboard-is-the-first-tab-on-phones)
+
+Once a match is over, the podium and the scoreboard tell the same story, but the first sat on the table's place and the second beside it, or in another tab. Ju asked for them together. So:
+
+- The final scoreboard sits below the podium, in the same card, on every screen. It keeps a readable width, so each name is near its score.
+- Wide screens have no side panel then. The history stays below the card.
+- Phones have no _Mesa_ tab then, and the match opens on _Placar_. When the owner closes it, phones go to the top of that tab, except for someone reading _Histórico_, as in [D34](#d34-the-end-of-a-hand-opens-the-scoreboard-on-phones).
+- A match closed without results ([D39](#d39-a-match-closed-without-results-can-be-reopened)) shows only its empty state, without a scoreboard, even if a hand was in progress.
+
+## D57. The podium always has its three steps
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** "After two winners comes the third place, with no second step" in [D36](#d36-tied-players-share-a-step-of-the-podium), and in how many avatars show, [D44](#d44-tied-players-are-stacked-on-the-podium)
+
+With two players tied in second, the podium ended there, though someone came right after them. Ju asked to see the third step even with three players already on the podium. So:
+
+- A tie no longer takes up the places after it: after two players in second comes the third, as in `1, 2, 2, 3`.
+- That is how the scoreboard and the players' pages rank everyone too, in matches in progress and closed ones. The podium is right above the scoreboard ([D56](#d56-a-closed-match-shows-the-scoreboard-below-the-podium)), so counting a tie in two ways would show there. The places still differ if the scoreboard includes players who left ([D39](#d39-a-match-closed-without-results-can-be-reopened)).
+- A step nobody reached, as in a match of two players, shows dimmed and empty.
+- A shared step is one and a half times as wide as the others, and shows at most three avatars, so that three steps fit on a phone. The names are still all there.

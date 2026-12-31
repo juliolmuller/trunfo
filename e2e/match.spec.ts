@@ -906,7 +906,7 @@ test('the owner corrects a past hand and closes the match; the scoreboard stays 
   await expect(
     page.getByText('Jogo encerrado. O placar fica disponível só para consulta.'),
   ).toBeVisible();
-  await openTab(page, 'Mesa');
+  await expectOpenTab(page, 'Placar');
   await expect(page.getByRole('heading', { name: 'Fim de jogo!' })).toBeVisible();
   await expect(page.getByText('Vó Lurdes venceu com +10 pontos')).toBeVisible();
   await openTab(page, 'Histórico');

@@ -121,7 +121,7 @@ test('a player leaves the table, comes back without the code and misses the podi
   await renato.getByRole('dialog').getByRole('button', { name: 'Encerrar' }).click();
 
   for (const person of [renato, acacio]) {
-    await openTab(person, 'Mesa');
+    await openTab(person, 'Placar');
     await expect(person.getByText('Renato venceu com +10 pontos')).toBeVisible();
     await expect(person.getByRole('list', { name: 'Pódio' }).getByRole('listitem')).toHaveText([
       /Renato/,

@@ -160,13 +160,13 @@ describe('scoreboard with equal total scores', () => {
   describe('with every criterion equal', () => {
     const players = buildPlayers(3);
 
-    it('gives the players the same rank, in seat order, and skips the ranks they fill', () => {
+    it('gives the players the same rank, in seat order, and the next one to the player after them', () => {
       const hands = [buildHand({ index: 0, closedAt, bids: [0, 1, 1], tricksWon: [1, 1, 1] })];
 
       expect(ranks(hands, players)).toEqual([
         ['p2', 1],
         ['p3', 1],
-        ['p1', 3],
+        ['p1', 2],
       ]);
     });
   });
@@ -206,20 +206,28 @@ describe('podium', () => {
   });
 
   describe('with a tie in the first place', () => {
-    it('leaves out the places the tied players fill', () => {
+    it('gives the next places to who comes after it', () => {
       expect(places(40, 40, 20, 10)).toEqual([
         [1, ['p1', 'p2']],
-        [3, ['p3']],
+        [2, ['p3']],
+        [3, ['p4']],
       ]);
-      expect(places(40, 40, 40, 40, 10)).toEqual([[1, ['p1', 'p2', 'p3', 'p4']]]);
     });
   });
 
   describe('with a tie in the second place', () => {
-    it('keeps everyone tied and leaves out the third place', () => {
+    it('keeps everyone tied and gives the third place to who comes next', () => {
       expect(places(40, 30, 30, 30, 10)).toEqual([
         [1, ['p1']],
         [2, ['p2', 'p3', 'p4']],
+        [3, ['p5']],
+      ]);
+    });
+
+    it('leaves out the third place when nobody comes next', () => {
+      expect(places(40, 30, 30)).toEqual([
+        [1, ['p1']],
+        [2, ['p2', 'p3']],
       ]);
     });
   });

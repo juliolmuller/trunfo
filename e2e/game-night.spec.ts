@@ -337,7 +337,11 @@ test('a family plays a whole match while others follow it, from the first player
       await expect(
         person.getByText('Jogo encerrado. O placar fica disponível só para consulta.'),
       ).toBeVisible();
-      await openTab(person, 'Mesa');
+      // The scoreboard comes below the podium, and there is no table anymore.
+      await openTab(person, 'Placar');
+      await expect(person.getByRole('tab', { name: 'Mesa' })).toHaveCount(0);
+      await expect(person.getByRole('complementary')).toHaveCount(0);
+      await expectTotals(person, { Renato: '+15', Acácio: '0', Kevin: '−5' });
       await expect(person.getByText('Renato venceu com +15 pontos')).toBeVisible();
       await expect(person.getByRole('list', { name: 'Pódio' }).getByRole('listitem')).toHaveText([
         /Renato1º\+15 pontos/,
