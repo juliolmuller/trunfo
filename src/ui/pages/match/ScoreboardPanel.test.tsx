@@ -163,6 +163,43 @@ describe('ScoreboardPanel', () => {
       expect(motion.moves()).toEqual({});
     });
 
+    it('starts from where each player was among rows of different heights', async () => {
+      const withInactive = buildMatch({
+        players: [
+          buildPlayer({ seat: 1, active: false }),
+          buildPlayer({ seat: 2 }),
+          buildPlayer({ seat: 3 }),
+        ],
+      });
+      // Player 1 was still there then, and has a place because of it.
+      const firstWins = buildHand({
+        bids: [3, 0, 0],
+        tricksWon: [3, 0, 0],
+        closedAt: new Date(0),
+      });
+      const thirdPasses = buildHand({
+        index: 1,
+        cardsPerHand: 5,
+        bids: [null, 0, 5],
+        tricksWon: [null, 0, 5],
+        closedAt: new Date(1),
+      });
+      const tall = ROW_HEIGHT + 8;
+
+      motion.setHeight('Player 1', tall);
+
+      const page = render(board([firstWins], withInactive));
+
+      await userEvent.click(screen.getByRole('switch', { name: /inativos/i }));
+      page.rerender(board([firstWins, thirdPasses], withInactive));
+
+      expect(motion.moves()).toEqual({
+        'Player 1': -ROW_HEIGHT,
+        'Player 2': -ROW_HEIGHT,
+        'Player 3': tall + ROW_HEIGHT,
+      });
+    });
+
     it('moves from the last ranking seen when the scoreboard opens after the change', () => {
       const page = (hands: Hand[], shown: boolean): ReactElement => (
         <RankingMotionProvider ranking={viewOf(match, hands).rows.map((row) => row.player.id)}>

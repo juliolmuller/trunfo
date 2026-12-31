@@ -39,9 +39,26 @@ export function RankingMotionProvider({
 }
 
 /**
+ * How far each row is from the first one, with the rows in this order.
+ */
+function placesOf(order: Ranking, heights: ReadonlyMap<string, number>): Map<string, number> {
+  let top = 0;
+
+  return new Map(
+    order.map((id) => {
+      const place = top;
+
+      top += heights.get(id) ?? 0;
+
+      return [id, place];
+    }),
+  );
+}
+
+/**
  * Slides each row of a scoreboard to its new place when the ranking changes,
- * instead of having it jump there. The rows must be in the order of `ranking`,
- * and all as tall. Returns the ref of the element that holds them.
+ * instead of having it jump there. The rows must be in the order of `ranking`.
+ * Returns the ref of the element that holds them.
  *
  * The rows are already in their new places when this runs, so each one starts
  * moved back to where it was, and the browser takes it from there.
@@ -77,15 +94,19 @@ export function useRankingMotion(ranking: Ranking): RefObject<HTMLTableSectionEl
     }
 
     const rows = [...bodyRef.current.rows];
-    // Not affected by the motions of the rows and of the tab, unlike the boxes
-    // on screen.
-    const places = rows.map((row) => row.offsetTop);
+    // Rows aren't all as tall, as those of who left have one more line. These
+    // heights aren't affected by the motion of the tab, unlike the boxes on screen.
+    const heights = new Map(
+      rows.map((row, index) => [ranking[index]!, parseFloat(getComputedStyle(row).height)]),
+    );
+    const places = placesOf(ranking, heights);
+    const oldPlaces = placesOf(before, heights);
 
     rows.forEach((row, index) => {
       const id = ranking[index]!;
-      const from = before.indexOf(id);
+      const from = oldPlaces.get(id);
 
-      if (from === -1) {
+      if (from === undefined) {
         return;
       }
 
@@ -95,12 +116,13 @@ export function useRankingMotion(ranking: Ranking): RefObject<HTMLTableSectionEl
         running?.playState === 'running'
           ? new DOMMatrixReadOnly(getComputedStyle(row).transform).m42
           : 0;
-      const distance = places[from]! - places[index]! + left;
+      const distance = from - places.get(id)! + left;
 
       running?.cancel();
       motionsRef.current.delete(id);
 
-      if (distance !== 0) {
+      // Less than a pixel is only the rounding of the heights.
+      if (Math.abs(distance) >= 1) {
         motionsRef.current.set(
           id,
           row.animate([{ transform: `translateY(${distance}px)` }, { transform: 'none' }], {

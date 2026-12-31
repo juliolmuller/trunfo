@@ -14,23 +14,28 @@ export function stubRowMotion(): {
    */
   holdAt: (player: string, distance: number) => void;
   moves: () => Record<string, number>;
+  /**
+   * Makes a player's row this tall, instead of `ROW_HEIGHT`.
+   */
+  setHeight: (player: string, height: number) => void;
 } {
   let started: Array<{ from: string; row: Element }> = [];
   const held = new Map<string, number>();
+  const heights = new Map<string, number>();
   const nameOf = (row: Element): string => /Player \d/.exec(row.textContent)?.[0] ?? '';
   const realStyle = window.getComputedStyle.bind(window);
 
-  vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function top(
-    this: HTMLElement,
-  ) {
-    return this instanceof HTMLTableRowElement ? this.sectionRowIndex * ROW_HEIGHT : 0;
-  });
   vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) => {
-    const distance = element instanceof HTMLTableRowElement ? held.get(nameOf(element)) : undefined;
+    if (!(element instanceof HTMLTableRowElement)) {
+      return realStyle(element, pseudo);
+    }
 
-    return distance === undefined
-      ? realStyle(element, pseudo)
-      : ({ transform: `matrix(1, 0, 0, 1, 0, ${distance})` } as CSSStyleDeclaration);
+    const name = nameOf(element);
+
+    return {
+      height: `${heights.get(name) ?? ROW_HEIGHT}px`,
+      transform: `matrix(1, 0, 0, 1, 0, ${held.get(name) ?? 0})`,
+    } as CSSStyleDeclaration;
   });
   vi.stubGlobal(
     'DOMMatrixReadOnly',
@@ -66,5 +71,6 @@ export function stubRowMotion(): {
           Number(/^translateY\(([-\d.]+)px\)$/.exec(from)?.[1]),
         ]),
       ),
+    setHeight: (player, height) => heights.set(player, height),
   };
 }
