@@ -1,6 +1,7 @@
 import { ThemeProvider } from '@mui/material/styles';
-import { screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +9,7 @@ import { type MatchState } from '~/data/hooks';
 import { MatchStatus } from '~/domain/types';
 import { buildHand, buildMatch, buildPlayer } from '~/test/factories';
 import { renderWithTheme } from '~/test/render';
+import { ROW_HEIGHT, stubRowMotion } from '~/test/rowMotion';
 import { theme } from '~/ui/theme/theme';
 
 import { MatchPage } from './MatchPage';
@@ -355,6 +357,75 @@ describe('MatchPage', () => {
     );
   });
 
+  it('moves the players when they come back from correcting a hand on its page', async () => {
+    setScreen('phone');
+
+    const motion = stubRowMotion();
+    const match = buildMatch({ status: MatchStatus.AWAITING });
+    const correct = (tricksWon: number[]): void => {
+      const hand = buildHand({ bids: [3, 0, 3], tricksWon, closedAt: new Date(0) });
+
+      state.match = { match, hands: [hand], stale: false, error: null };
+    };
+
+    correct([3, 0, 0]);
+
+    const page = renderMatch('correction');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+    page.unmount();
+
+    correct([0, 0, 3]);
+    renderMatch('correction');
+    await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
+
+    expect(motion.moves()).toEqual({
+      'Player 1': -2 * ROW_HEIGHT,
+      'Player 3': 2 * ROW_HEIGHT,
+    });
+  });
+
+  describe('when a hand ends on a phone', () => {
+    it('opens the scoreboard with the players on the way to their new places', () => {
+      setScreen('phone');
+
+      const motion = stubRowMotion();
+      const match = buildMatch({ status: MatchStatus.SCORING, currentHandId: 'hand-0' });
+      const hand = { bids: [0, 0, 3], tricksWon: [0, 0, 3] };
+      const page = (): ReactElement => (
+        <ThemeProvider theme={theme}>
+          <MemoryRouter initialEntries={[{ key: 'hand-end', pathname: '/matches/match-1' }]}>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>
+      );
+
+      // The owner is at the table.
+      state.user = { id: match.owner, name: 'Ana' };
+      state.match = { match, hands: [buildHand(hand)], stale: false, error: null };
+
+      const visit = render(page());
+
+      expect(screen.getByRole('tab', { name: 'Mesa' })).toHaveAttribute('aria-selected', 'true');
+
+      state.match = {
+        ...state.match,
+        match: { ...match, status: MatchStatus.AWAITING, currentHandId: null },
+        hands: [buildHand({ ...hand, closedAt: new Date(0) })],
+      };
+      visit.rerender(page());
+
+      expect(screen.getByRole('tab', { name: 'Placar' })).toHaveAttribute('aria-selected', 'true');
+      expect(motion.moves()).toEqual({
+        'Player 1': -ROW_HEIGHT,
+        'Player 2': -ROW_HEIGHT,
+        'Player 3': 2 * ROW_HEIGHT,
+      });
+    });
+  });
+
   describe('once a hand has been closed', () => {
     beforeEach(() => {
       state.match = {
@@ -591,6 +662,108 @@ describe('MatchPage', () => {
         expect(screen.getByRole('list', { name: 'Resultados' })).toBeInTheDocument();
       });
     });
+  });
+
+  describe('when the match is closed', () => {
+    const past = buildHand({ bids: [1, 0, 1], tricksWon: [1, 1, 1], closedAt: new Date(0) });
+    const board = (): HTMLElement | null =>
+      screen.queryByRole('table', { name: 'Placar acumulado do jogo' });
+    const podium = (): HTMLElement | null => screen.queryByRole('list', { name: 'Pódio' });
+
+    const show = (status: MatchStatus, hands = [past]): void => {
+      state.match = {
+        match: buildMatch({
+          handsPlayed: hands.filter((hand) => hand.closedAt !== null).length,
+          owner: USER.id,
+          status,
+        }),
+        hands,
+        stale: false,
+        error: null,
+      };
+    };
+
+    // The page reads the match from a live listener, so it renders again by itself.
+    const close = (page: ReturnType<typeof renderMatch>): void => {
+      show(MatchStatus.CLOSED);
+      page.rerender(
+        <ThemeProvider theme={theme}>
+          <MemoryRouter>
+            <Routes>
+              <Route path="/matches/:matchId" element={<MatchPage />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>,
+      );
+    };
+
+    it('shows the podium and the scoreboard in the page on wide screens, without a side panel', () => {
+      setScreen('wide');
+      show(MatchStatus.CLOSED);
+      renderMatch();
+
+      expect(screen.queryByRole('complementary')).not.toBeInTheDocument();
+      expect(podium()).toBeInTheDocument();
+      expect(board()).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Histórico de partidas' })).toBeInTheDocument();
+    });
+
+    it('opens on the scoreboard on phones, with the podium and without the table', () => {
+      setScreen('phone');
+      show(MatchStatus.CLOSED);
+      renderMatch();
+
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'Placar',
+        'Histórico',
+      ]);
+      expect(screen.getByRole('tab', { name: 'Placar' })).toHaveAttribute('aria-selected', 'true');
+      expect(podium()).toBeInTheDocument();
+      expect(board()).toBeInTheDocument();
+      expect(window.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('goes from the table to the top of the podium on phones as it closes', () => {
+      setScreen('phone');
+      show(MatchStatus.AWAITING);
+
+      const page = renderMatch();
+
+      close(page);
+
+      expect(podium()).toBeInTheDocument();
+      expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+    });
+
+    it('stays on the history as it closes', async () => {
+      setScreen('phone');
+      show(MatchStatus.AWAITING);
+
+      const page = renderMatch();
+
+      await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+      vi.mocked(window.scrollTo).mockClear();
+      close(page);
+
+      expect(screen.getByRole('tab', { name: 'Histórico' })).toHaveAttribute(
+        'aria-selected',
+        'true',
+      );
+      expect(window.scrollTo).not.toHaveBeenCalled();
+    });
+
+    it.each(['phone', 'wide'] as const)(
+      'shows only that there are no results on a %s screen when no hand was closed',
+      (size) => {
+        setScreen(size);
+        show(MatchStatus.CLOSED, [buildHand()]);
+        renderMatch();
+
+        expect(screen.getByText('Jogo encerrado sem resultados')).toBeInTheDocument();
+        expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+        expect(board()).not.toBeInTheDocument();
+      },
+    );
   });
 
   describe('when the hand in progress ends', () => {

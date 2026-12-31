@@ -80,7 +80,7 @@ Players are ranked by total score. When two or more have the same total, these c
 3. **Sum of bids** (`totalBid`): `Σa` of the player over the match, which favors whoever bid more.
 4. **Tricks won** (`totalTricksWon`): `Σg` of the player over the match, whether or not they hit their bids.
 
-Only closed hands count. Players still tied after the four share the same place, and the next player's place skips the ones they fill: `1, 1, 3`.
+Only closed hands count. Players still tied after the four share the same place, and the next player has the place right after it: `1, 1, 2` ([D57](./decisions.md#d57-the-podium-always-has-its-three-steps)).
 
 ## Match settings
 

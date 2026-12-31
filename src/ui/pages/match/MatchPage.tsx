@@ -13,10 +13,16 @@ import { useParams } from 'react-router';
 
 import { useAuth, useConnected, useMatch, useSingleInstance } from '~/data/hooks';
 import { isOfferedTo } from '~/domain/ownership';
-import { canManage, canSeeTable, hasResults, isInProgress, isOwner } from '~/domain/permissions';
+import {
+  canManage,
+  canSeeTable,
+  hasResults,
+  isClosed,
+  isInProgress,
+  isOwner,
+} from '~/domain/permissions';
 import { playerOfUser } from '~/domain/players';
 import { scoreboard, scoreboardPlayers } from '~/domain/scoreboard';
-import { MatchStatus } from '~/domain/types';
 
 import { OfferActions } from '../../components/OfferActions';
 import { PageLoader } from '../../components/PageLoader';
@@ -32,8 +38,10 @@ import { BatteryWarning } from './BatteryWarning';
 import { HistoryPanel } from './HistoryPanel';
 import { MatchHeader } from './MatchHeader';
 import { OtherInstanceDialog } from './OtherInstanceDialog';
+import { ClosedPanel } from './phases/ClosedPanel';
 import { PhasePanel } from './phases/PhasePanel';
 import { PlayerLinks } from './PlayerLink';
+import { RankingMotionProvider } from './RankingMotion';
 import { ScoreboardPanel } from './ScoreboardPanel';
 import { TableOrderProvider } from './TableOrder';
 import { type MatchView } from './types';
@@ -83,7 +91,10 @@ export function MatchPage(): ReactNode {
   );
 
   const currentHand = hands?.find((hand) => hand.id === match?.currentHandId) ?? null;
-  const hasTable = !!match && canSeeTable(match, currentHand, user?.id);
+  // With results to show, a closed match has no table anymore: the podium goes
+  // with the scoreboard.
+  const finished = !!match && isClosed(match) && hasResults(match);
+  const hasTable = !!match && !finished && canSeeTable(match, currentHand, user?.id);
 
   // On phones, the end of a hand takes everyone from the table to the
   // scoreboard, to see how it went. Who doesn't see the table is there already,
@@ -107,6 +118,24 @@ export function MatchPage(): ReactNode {
     }
   }, [hands, hasTable, openTab, tab, wide]);
 
+  // The end of the match shows the podium in the same way, from wherever down
+  // the page the person was. Not on opening a match closed before.
+  const wasFinishedRef = useRef<boolean | null>(null);
+
+  useLayoutEffect(() => {
+    if (!hands || !match) {
+      return;
+    }
+
+    const justFinished = finished && wasFinishedRef.current === false;
+
+    wasFinishedRef.current = finished;
+
+    if (justFinished && !wide && tab !== 'history') {
+      openTab('scoreboard');
+    }
+  }, [finished, hands, match, openTab, tab, wide]);
+
   const view = useMemo<MatchView | null>(() => {
     if (!match || !hands) {
       return null;
@@ -127,6 +156,8 @@ export function MatchPage(): ReactNode {
       playerById: (playerId: string) => players.get(playerId),
     };
   }, [currentHand, match, hands, user]);
+
+  const ranking = useMemo(() => view?.rows.map((row) => row.player.id), [view]);
 
   const sectionsRef = useRef<HTMLDivElement>(null);
 
@@ -158,19 +189,21 @@ export function MatchPage(): ReactNode {
   // The side panel comes and goes around the page without remounting it.
   const withOffer = (body: ReactNode, panel?: ReactNode): ReactNode => (
     <PlayerLinks matchId={linkedMatchId}>
-      <SidePanelLayout
-        panel={panel}
-        panelRef={panelRef}
-        resizeLabel={t('scoreboard.resize')}
-        storageKey="trunfo.scoreboard.width"
-      >
-        <PageContainer>
-          <Stack spacing={2}>
-            {offerNotice}
-            {body}
-          </Stack>
-        </PageContainer>
-      </SidePanelLayout>
+      <RankingMotionProvider ranking={ranking}>
+        <SidePanelLayout
+          panel={panel}
+          panelRef={panelRef}
+          resizeLabel={t('scoreboard.resize')}
+          storageKey="trunfo.scoreboard.width"
+        >
+          <PageContainer>
+            <Stack spacing={2}>
+              {offerNotice}
+              {body}
+            </Stack>
+          </PageContainer>
+        </SidePanelLayout>
+      </RankingMotionProvider>
     </PlayerLinks>
   );
 
@@ -203,11 +236,17 @@ export function MatchPage(): ReactNode {
     </Box>
   );
   const history = <HistoryPanel view={view} />;
+  const scoreboardSection = finished ? (
+    <ClosedPanel view={view} />
+  ) : (
+    <ScoreboardPanel view={view} />
+  );
   // A section with nothing in it is hidden, so the page stays simple: the
-  // scoreboard shows from the start of the match, the history from the first
-  // closed hand, and the table while this person can see it. With only one of
-  // them left, phones show no tabs.
-  const hasScoreboard = isInProgress(view.match) || view.hands.length > 0;
+  // scoreboard shows from the start of the match, unless it was closed without
+  // results, the history from the first closed hand, and the table while this
+  // person can see it. With only one of them left, phones show no tabs.
+  const hasScoreboard =
+    isInProgress(view.match) || (view.hands.length > 0 && (finished || !isClosed(view.match)));
   const hasHistory = view.hands.some((hand) => hand.closedAt !== null);
   const sections: Record<TabKey, boolean> = {
     history: hasHistory,
@@ -218,8 +257,8 @@ export function MatchPage(): ReactNode {
   const fallbackTab = hasTable ? 'table' : 'scoreboard';
   const shownTab = sections[tab] ? tab : fallbackTab;
   // On wide screens the scoreboard is beside the page, unless there is nothing
-  // else to put there.
-  const scoreboardAside = hasScoreboard && (hasTable || hasHistory);
+  // else to put there or the match is over, when it goes below the podium.
+  const scoreboardAside = hasScoreboard && !finished && (hasTable || hasHistory);
 
   return withOffer(
     <KeyboardProvider>
@@ -240,9 +279,7 @@ export function MatchPage(): ReactNode {
               {t('app.stale')}
             </Alert>
           )}
-          {view.match.status === MatchStatus.CLOSED && hasResults(view.match) && (
-            <Alert severity="info">{t('match.readOnly')}</Alert>
-          )}
+          {finished && <Alert severity="info">{t('match.readOnly')}</Alert>}
 
           {/* Phones: one section at a time, with the tabs in a bar at the bottom
             of the screen, once there is more than one. The section keeps its place
@@ -297,7 +334,7 @@ export function MatchPage(): ReactNode {
                 })}
               >
                 {shownTab === 'table' && table}
-                {shownTab === 'scoreboard' && <ScoreboardPanel view={view} />}
+                {shownTab === 'scoreboard' && scoreboardSection}
                 {shownTab === 'history' && history}
               </Box>
             </Box>
@@ -305,16 +342,20 @@ export function MatchPage(): ReactNode {
 
           {/* Laptops and TVs: the table with the history below it, once a hand has
             been closed. The scoreboard is a side panel, outside this column, or takes
-            it when it is all there is. */}
+            the place of the table when there is none beside it or the match is over. */}
           {wide && (
             <Stack ref={sectionsRef} spacing={2}>
               {hasTable && table}
-              {hasScoreboard && !scoreboardAside && (
-                // Narrow enough for the eye to go from a name to its score.
-                <Box sx={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>
-                  <ScoreboardPanel view={view} />
-                </Box>
-              )}
+              {hasScoreboard
+                && !scoreboardAside
+                && (finished ? (
+                  scoreboardSection
+                ) : (
+                  // Narrow enough for the eye to go from a name to its score.
+                  <Box sx={{ width: '100%', maxWidth: 720, alignSelf: 'center' }}>
+                    {scoreboardSection}
+                  </Box>
+                ))}
               {hasHistory && <Card sx={{ p: { md: 3 } }}>{history}</Card>}
             </Stack>
           )}
