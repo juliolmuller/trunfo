@@ -11,14 +11,11 @@ export type Suit = DeckColor;
  */
 type OutcomeColors = Record<BidOutcome, string>;
 
-type SuitOutlines = Partial<Record<Suit, string>>;
-
 declare module '@mui/material/styles' {
   interface Palette {
     felt: { contrastText: string; dark: string; main: string };
     outcome: OutcomeColors;
     suit: Record<Suit, string>;
-    suitOutline: SuitOutlines;
     suitText: Record<Suit, string>;
   }
 
@@ -26,7 +23,6 @@ declare module '@mui/material/styles' {
     felt?: { contrastText: string; dark: string; main: string };
     outcome?: OutcomeColors;
     suit?: Record<Suit, string>;
-    suitOutline?: SuitOutlines;
     suitText?: Record<Suit, string>;
   }
 
@@ -48,23 +44,15 @@ declare module '@mui/material/Typography' {
 const suit: Record<Suit, string> = {
   red: '#d90102',
   green: '#018a2f',
-  yellow: '#e3a81f',
+  yellow: '#c98500',
   blue: '#0041ae',
 };
-
-/**
- * The outline of the numerals of a suit too light to read on the ivory card by
- * itself: a deeper tone of the same color, close enough not to look like a
- * border, with a 3:1 contrast on the card.
- */
-const suitOutline: SuitOutlines = { yellow: '#bd7d06' };
 
 /**
  * The suit colors darkened just enough for small numerals (avatars, pickers,
  * badges) to keep a 4.5:1 contrast on the ivory card, down to its darkest edge
  * (`#eee5d7`), and under the ivory initials of an avatar. Big cards keep the
- * deck's own colors, and so does a suit with an outline (`suitOutline`), at
- * every size.
+ * deck's own colors, and so does yellow at every size (CardFace).
  */
 const suitText: Record<Suit, string> = {
   red: '#b30102',
@@ -99,7 +87,6 @@ export const theme: Theme = createTheme({
         text: { primary: '#1d2721', secondary: '#55625a' },
         divider: alpha('#1d2721', 0.12),
         suit,
-        suitOutline,
         suitText,
         outcome: outcome.light,
         felt: { main: '#1b5e43', dark: '#0f3a29', contrastText: '#fffdf7' },
@@ -116,7 +103,6 @@ export const theme: Theme = createTheme({
         text: { primary: '#eef1ea', secondary: '#a9b6ad' },
         divider: alpha('#eef1ea', 0.12),
         suit,
-        suitOutline,
         suitText,
         outcome: outcome.dark,
         felt: { main: '#1b4a36', dark: '#0f2b1f', contrastText: '#fffdf7' },

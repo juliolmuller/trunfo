@@ -604,14 +604,15 @@ Enter ran the main action of each phase wherever the focus was. Ju finds it too 
 - A button in focus is still pressed by Enter, as anywhere on the web and as [accessibility](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) requires.
 - The one-second wait of D24 stays, so pressing the keys twice doesn't skip a phase.
 
-## D54. The deck's yellow is warmer, with an outline of its own tone
+## D54. The deck's yellow is darker, with no outline
 
-**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the shade of yellow and the dark outline in [D45](#d45-the-owner-may-set-the-trump-color-of-a-hand)
+**Date:** 2026-12-29 · **Status:** accepted · **Supersedes:** the shade of yellow and the dark outline in [D45](#d45-the-owner-may-set-the-trump-color-of-a-hand)
 
-Ju didn't like the dark outline on the yellow cards, and found that an outline of the very same yellow doesn't work either. A warmer yellow, that doesn't turn orange, needs less help to be read. So:
+Ju didn't like the dark outline on the yellow cards, and found that an outline of the very same yellow doesn't work either. Among a warmer yellow with an outline of its own tone and two darker ones without any, Ju chose the darkest. So:
 
-- The yellow of the deck is `#e3a81f`, on the cards and in the trump color. It is still called yellow (_amarelo_).
-- The numerals of the yellow cards have an outline in a deeper tone of the same color, `#bd7d06`. Next to the numeral it barely shows, and against the ivory card it has the 3:1 contrast the numerals need.
+- The yellow of the deck is `#c98500`, on the cards of every size and in the trump color. It is still called yellow (_amarelo_).
+- The numerals of the yellow cards have no outline, like those of the other colors.
+- Its contrast on the ivory card is 2.9:1, just under the 3:1 recommended for large numerals. Ju chose it by eye, and the darker tone that would pass is closer to brown.
 
 ## D55. Each hand has a page inside the match
 
