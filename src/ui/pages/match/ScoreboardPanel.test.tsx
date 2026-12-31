@@ -2,6 +2,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { scoreboard } from '~/domain/scoreboard';
@@ -202,9 +203,11 @@ describe('ScoreboardPanel', () => {
 
     it('moves from the last ranking seen when the scoreboard opens after the change', () => {
       const page = (hands: Hand[], shown: boolean): ReactElement => (
-        <RankingMotionProvider ranking={viewOf(match, hands).rows.map((row) => row.player.id)}>
-          {shown && board(hands)}
-        </RankingMotionProvider>
+        <MemoryRouter initialEntries={[{ key: 'opens-after', pathname: '/' }]}>
+          <RankingMotionProvider ranking={viewOf(match, hands).rows.map((row) => row.player.id)}>
+            {shown && board(hands)}
+          </RankingMotionProvider>
+        </MemoryRouter>
       );
       const visit = render(page([], false));
 

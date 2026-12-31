@@ -7,6 +7,7 @@ import {
   useRef,
 } from 'react';
 
+import { useEntryRef } from '../../layout/useEntryState';
 import { FAST_OUT_SLOW_IN, RANKING_MOTION_MS, TAB_MOTION_MS } from '../../theme/motion';
 
 /**
@@ -19,7 +20,8 @@ const SeenRankingContext = createContext<null | RefObject<null | Ranking>>(null)
 /**
  * Remembers the ranking the person last saw on the page, since on phones the
  * scoreboard isn't there while the hand that changes it is played. Until they
- * open it, that is the one the page opened with.
+ * open it, that is the one the page opened with. It is kept for when they come
+ * back to the page too, as from the page of a hand they corrected.
  */
 export function RankingMotionProvider({
   children,
@@ -28,12 +30,12 @@ export function RankingMotionProvider({
   children: ReactNode;
   ranking: Ranking | undefined;
 }): ReactNode {
-  const seenRef = useRef<null | Ranking>(null);
+  const seenRef = useEntryRef<Ranking>('match.ranking');
 
   // A scoreboard already on the page has set it, as its effects run first.
   useLayoutEffect(() => {
     seenRef.current ??= ranking ?? null;
-  }, [ranking]);
+  }, [ranking, seenRef]);
 
   return <SeenRankingContext value={seenRef}>{children}</SeenRankingContext>;
 }

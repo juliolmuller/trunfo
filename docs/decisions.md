@@ -647,5 +647,6 @@ When a hand ended, the players jumped to their new places on the scoreboard, and
 
 - Every row whose place changes slides to it, in the time the scores take to count up. It happens whenever the ranking changes, corrections of a past hand included.
 - On phones the scoreboard isn't on screen while a hand is played ([D34](#d34-the-end-of-a-hand-opens-the-scoreboard-on-phones)). It opens with the ranking the person last saw there, and the players move once the tab is in.
+- The same goes for who comes back to the match from another page, as the owner does after a correction, which is made on the page of the hand ([D55](#d55-each-hand-has-a-page-inside-the-match)).
 - Nobody moves when the scoreboard only lists more or fewer players, as with _incluir inativos_, nor with reduced motion.
 - It is built on the browser's own `Element.animate`, so no library was added.

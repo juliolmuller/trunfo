@@ -357,6 +357,34 @@ describe('MatchPage', () => {
     );
   });
 
+  it('moves the players when they come back from correcting a hand on its page', async () => {
+    setScreen('phone');
+
+    const motion = stubRowMotion();
+    const match = buildMatch({ status: MatchStatus.AWAITING });
+    const correct = (tricksWon: number[]): void => {
+      const hand = buildHand({ bids: [3, 0, 3], tricksWon, closedAt: new Date(0) });
+
+      state.match = { match, hands: [hand], stale: false, error: null };
+    };
+
+    correct([3, 0, 0]);
+
+    const page = renderMatch('correction');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Histórico' }));
+    page.unmount();
+
+    correct([0, 0, 3]);
+    renderMatch('correction');
+    await userEvent.click(screen.getByRole('tab', { name: 'Placar' }));
+
+    expect(motion.moves()).toEqual({
+      'Player 1': -2 * ROW_HEIGHT,
+      'Player 3': 2 * ROW_HEIGHT,
+    });
+  });
+
   describe('when a hand ends on a phone', () => {
     it('opens the scoreboard with the players on the way to their new places', () => {
       setScreen('phone');
