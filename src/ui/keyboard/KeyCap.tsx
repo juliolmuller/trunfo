@@ -4,6 +4,11 @@ import { type ReactNode } from 'react';
 import { useKeyboard } from './KeyboardProvider';
 
 /**
+ * How the keys that move the match on are shown.
+ */
+export const CTRL_ENTER = 'Ctrl + Enter';
+
+/**
  * A key as printed on a keyboard.
  */
 export function KeyCap({ children }: { children: ReactNode }): ReactNode {
@@ -23,6 +28,7 @@ export function KeyCap({ children }: { children: ReactNode }): ReactNode {
         fontWeight: 600,
         lineHeight: 1.3,
         textAlign: 'center',
+        whiteSpace: 'nowrap',
       }}
     >
       {children}
@@ -70,11 +76,13 @@ export function MenuKey({ children }: { children: ReactNode }): ReactNode {
 
 /**
  * What a button pressed with a key shows and tells about it: the key beside its
- * label, on devices where the hints are shown.
+ * label, on devices where the hints are shown. `ariaKey` is its name for
+ * `aria-keyshortcuts`, when it isn't the one on the screen.
  */
 export function useKeyHint(
   key: string,
   active = true,
+  ariaKey = key,
 ): {
   'aria-keyshortcuts'?: string;
   'endIcon'?: ReactNode;
@@ -86,11 +94,15 @@ export function useKeyHint(
   }
 
   return {
-    'aria-keyshortcuts': key,
+    'aria-keyshortcuts': ariaKey,
     'endIcon': <ButtonKey>{key}</ButtonKey>,
   };
 }
 
 export function useEnterHint(active = true): ReturnType<typeof useKeyHint> {
   return useKeyHint('Enter', active);
+}
+
+export function useCtrlEnterHint(active = true): ReturnType<typeof useKeyHint> {
+  return useKeyHint(CTRL_ENTER, active, 'Control+Enter Meta+Enter');
 }

@@ -48,7 +48,13 @@ describe('shortcutsFor', () => {
     );
   });
 
-  it('lists what Enter moves on to once every bid is placed', () => {
+  it('lists Enter to record a bid', () => {
+    const shown = shortcutsFor(buildView(MatchStatus.BIDDING, true, { playerTurn: 'p1' }));
+
+    expect(shown).toContainEqual({ does: 'bidding.submit', keys: ['Enter'] });
+  });
+
+  it('lists what Ctrl + Enter moves on to once every bid is placed', () => {
     const shown = texts(buildView(MatchStatus.BIDDING, true, { bids: [1, 1, 0] }));
 
     expect(shown).toContain('bidding.start');
@@ -109,8 +115,10 @@ describe('shortcutsFor', () => {
     },
   );
 
-  it('lists only the general keys for who is just watching', () => {
-    expect(texts(buildView(MatchStatus.BIDDING, false, { playerTurn: 'p1' }))).toEqual([
+  it('lists only the general keys for a player with nothing to enter now', () => {
+    const view = buildView(MatchStatus.BIDDING, false, { playerTurn: 'p1' });
+
+    expect(texts({ ...view, me: view.match.players[1] ?? null })).toEqual([
       'keyboard.does.share',
       'keyboard.does.close',
       'keyboard.does.help',
@@ -132,7 +140,7 @@ describe('shortcutsFor', () => {
     ]);
   });
 
-  it('lists only Enter to deal, since the cards are chosen in the dialog', () => {
+  it('lists only Ctrl + Enter to deal, since the cards are chosen in the dialog', () => {
     const shown = texts(buildView(MatchStatus.AWAITING, true));
 
     expect(shown[0]).toBe('awaiting.deal');
@@ -147,8 +155,11 @@ describe('shortcutsFor', () => {
     ['bidding.start', MatchStatus.BIDDING, { bids: [1, 1, 0] }],
     ['playing.collect', MatchStatus.PLAYING, { bids: [1, 1, 0] }],
     ['scoring.close', MatchStatus.SCORING, { bids: [1, 1, 0], tricksWon: [1, 1, 1] }],
-  ])('lists Enter for %s when its button is enabled', (action, status, options) => {
-    expect(texts(buildView(status, true, options))).toContain(action);
+  ])('lists Ctrl + Enter for %s when its button is enabled', (action, status, options) => {
+    expect(shortcutsFor(buildView(status, true, options))).toContainEqual({
+      does: action,
+      keys: ['Ctrl + Enter'],
+    });
   });
 
   it.each([
@@ -156,7 +167,7 @@ describe('shortcutsFor', () => {
     ['awaiting.deal', MatchStatus.AWAITING, { playerCount: 1 }],
     ['bidding.start', MatchStatus.BIDDING, { bids: [1, 1] }],
     ['scoring.close', MatchStatus.SCORING, { bids: [1, 1, 0], tricksWon: [0, 0, 0] }],
-  ])('leaves out Enter for %s while its button is disabled', (action, status, options) => {
+  ])('leaves out Ctrl + Enter for %s while its button is disabled', (action, status, options) => {
     expect(texts(buildView(status, true, options))).not.toContain(action);
   });
 

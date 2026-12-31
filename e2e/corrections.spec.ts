@@ -6,7 +6,9 @@ import {
   closePeople,
   createMatch,
   dealHand,
+  expectOpenTab,
   expectTotals,
+  leaveHand,
   newPerson,
   openTab,
   pick,
@@ -91,7 +93,7 @@ test('the owner gives the turn again to change complete bids, and corrects a pas
   await expect(acacio.getByText(/^1º lugar · \+10 pontos$/)).toBeVisible();
 
   await openTab(renato, 'Histórico');
-  await renato.getByRole('button', { name: /Partida 1/ }).click();
+  await renato.getByRole('link', { name: /Partida 1/ }).click();
   await renato.getByRole('button', { name: 'Corrigir' }).click();
 
   const dialog = renato.getByRole('dialog');
@@ -108,6 +110,7 @@ test('the owner gives the turn again to change complete bids, and corrects a pas
   await dialog.getByRole('button', { name: 'Salvar' }).click();
   await expect(dialog).toBeHidden();
   await expect(acacio.getByText('3º lugar · −10 pontos', { exact: true })).toBeVisible();
+  await leaveHand(renato);
   await openTab(renato, 'Placar');
   await expectTotals(renato, { Renato: '0', Acácio: '−10', Teca: '−10' });
 });
@@ -196,11 +199,10 @@ test('everyone follows the owner back a phase, and a match closed halfway counts
   await renato.getByRole('dialog').getByRole('button', { name: 'Encerrar' }).click();
 
   for (const person of [renato, acacio, victor]) {
-    await openTab(person, 'Mesa');
+    await expectOpenTab(person, 'Placar');
     await expect(person.getByText('Renato venceu com +10 pontos')).toBeVisible();
-    await openTab(person, 'Placar');
     await expectTotals(person, { Renato: '+10', Acácio: '0' });
     await openTab(person, 'Histórico');
-    await expect(person.getByRole('button', { name: /^Partida \d/ })).toHaveCount(1);
+    await expect(person.getByRole('link', { name: /^Partida \d/ })).toHaveCount(1);
   }
 });

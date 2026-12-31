@@ -29,7 +29,7 @@ export function MatchCode({ code }: { code: string }): ReactNode {
   };
 
   return (
-    <Box sx={{ textAlign: { xs: 'center', sm: 'start' } }}>
+    <Box sx={{ textAlign: 'center' }}>
       <Typography id={labelId} variant="body2" sx={{ opacity: 0.85 }}>
         {t('match.code')}
       </Typography>
@@ -38,13 +38,12 @@ export function MatchCode({ code }: { code: string }): ReactNode {
         spacing={0.5}
         sx={{
           'alignItems': 'center',
-          'justifyContent': { xs: 'center', sm: 'flex-start' },
+          'justifyContent': 'center',
           // As wide as what follows the last character (its letter spacing, the gap
-          // and the button), so the code itself is centered on a phone. It gives way
+          // and the button), so the code itself is centered. It gives way
           // to a wide code, which would push the button out of the card.
           '&::before': {
             content: '""',
-            display: { xs: 'block', sm: 'none' },
             flex: '0 1 56px',
           },
         }}

@@ -558,6 +558,87 @@ Almost every change of page showed a loader for a fraction of a second, which lo
 - React Query was considered. It is made for requests that are repeated, and here the database pushes every change. It would be a second cache, with rules of its own about what is out of date, on top of Firestore's, and would still need the code that keeps the listeners.
 - The cost is a few more reads: a listener that lingers is charged for what changes meanwhile, and so are the matches loaded ahead.
 
+## D50. The home page shows matches six at a time
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the place of the section, "right above" the user's own matches, and "the six newest at first and the rest on request" in [D38](#d38-signed-in-users-can-follow-any-match-in-progress)
+
+Ju asked for the user's own matches to come first on the home page, above the other matches in progress, and for infinite scrolling in both sections, six matches at a time, with a button to load more and each section paged on its own. So:
+
+- Each section shows six matches at first and has a _Carregar mais_ button that adds six more. A match offered to the user counts among them, and comes first.
+- Scrolling to the end loads more by itself only in the last section of the page. In the first, the list would grow under whoever is trying to reach the second, which would never arrive. When there is nothing to follow, the user's own matches are the last section, and scroll too.
+- Loading by scrolling takes an actual scroll, so on a wide screen, where the end of the list may show from the start, the page still opens with six.
+- Going back to the home page through the history brings back as many matches as were shown, so the person returns to the same place.
+- Both lists were already loaded whole, up to the user's 50 latest matches, and stay live. The pages are a matter of what shows, so loading more is immediate and works offline. Paging the queries would save few reads at this scale. It would also complicate leaving out closed matches, which the app does and not the query.
+
+## D51. The owner can delete a closed match
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+Ju asked for a way to delete a match that was already closed. Until now nothing deleted one, so test matches and ones created by mistake stayed in the lists for good. So:
+
+- Only the owner deletes a match, as only they close it, and only once it is closed. Whoever wants to be rid of a match under way closes it first, so nobody loses a table in the middle of a hand.
+- It is deleted for good, not hidden: there is no bin and nothing to restore. The confirmation says so, names the match and starts with _Cancelar_ in focus, and the action has no letter on the keyboard.
+- It goes for everyone who took part in it, not only from the owner's list. The statistics of a player belong to one match ([D29](#d29-each-player-has-a-page-inside-the-match)), so no other match changes. Who played with the owner only in that match is no longer offered as a new owner of another ([D13](#d13-answers-to-open-questions)).
+- The match, its hands and its codes go in a single write, so a failure leaves all of it in place. The security rules refuse the match without its code, and the hands and the code without the match. The app refuses when the hands changed since the owner asked for it, as when the match was reopened and closed again elsewhere, since it could leave a new one behind. Its code can be given to another match later.
+- The app deletes the join records of the users with a player record. One of a user removed before the first hand closed may stay behind: it holds a code that opens nothing, and nobody can read it.
+
+## D52. Spectators see fewer buttons
+
+**Date:** 2026-12-28 · **Status:** accepted
+
+Whoever only watched a match had two buttons above it that they had little use for: the list of shortcuts and sharing. Ju asked to hide sharing from who isn't signed in, and the shortcuts from who isn't playing. So:
+
+- Sharing the link of a match takes an account. It is not a permission: the match stays public, and its address can still be copied from the browser.
+- The button that lists the shortcuts is for the owner and the players at the table. The owner has it even without playing, since they run the match from the keyboard ([D24](#d24-the-owner-runs-a-hand-from-the-keyboard)). A player who left the table is a spectator.
+- Without that button, a spectator couldn't turn the shortcuts off, which [D24](#d24-the-owner-runs-a-hand-from-the-keyboard) promises to everyone who has them. So `?` and `L` do nothing for them, and a signed-in spectator shares with the button only.
+
+## D53. Ctrl + Enter moves the match on
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** "Enter also moves the match to its next phase" in [D24](#d24-the-owner-runs-a-hand-from-the-keyboard)
+
+Enter ran the main action of each phase wherever the focus was. Ju finds it too easy to press by accident for something that changes the state of the match, and Enter already has its own uses in HTML controls, such as clicking. So:
+
+- Ctrl + Enter starts the match, deals, opens the bidding, starts playing, collects the results and closes the hand. Cmd + Enter does the same, for Macs. It is an exception to combinations being left to the browser.
+- That includes the window where the cards are chosen, since confirming it starts the hand. Enter alone does nothing with the number typed there.
+- Enter still records a bid or a result, and saves forms. That is done many times in each hand, changes one value, and can be corrected with Backspace.
+- A button in focus is still pressed by Enter, as anywhere on the web and as [accessibility](https://www.w3.org/WAI/WCAG22/Understanding/keyboard.html) requires.
+- The one-second wait of D24 stays, so pressing the keys twice doesn't skip a phase.
+
+## D55. Each hand has a page inside the match
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** the open hands of the history in [D29](#d29-each-player-has-a-page-inside-the-match), and where [D48](#d48-names-dont-leave-the-owners-entry-screens) says the owner opens the players' pages from the history
+
+The history opened each hand in place, as an accordion, with only a table of bids and results. Ju asked for the details of a hand in a page of their own, with statistics, as the players have. So:
+
+- It is `/matches/{matchId}/hands/{handId}`, opened from the history, which is now a plain list of links. The owner's correction moves to it.
+- What the paper at the table can't show comes with it: how the hand changed the scoreboard, and how far the bids were from the tricks there were, which is what makes someone miss.
+- The places are those of the time, among the players of that hand. Later hands don't count, and neither does whoever had left or hadn't come yet, so it can differ from the scoreboard of today.
+- The buttons to the hands before and after replace the page in the history, so going back always leaves the hands, however many were looked at.
+- A player's page opened from a hand leads back to that hand.
+- As in the players' pages, everything is computed from the recorded hands and nothing new is stored, so past matches have it too.
+
+## D56. A closed match shows the scoreboard below the podium
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** for a closed match, the side panel of [D17](#d17-the-scoreboard-is-a-resizable-side-panel-on-wide-screens) and "The match still opens on _Mesa_" in [D33](#d33-the-scoreboard-is-the-first-tab-on-phones)
+
+Once a match is over, the podium and the scoreboard tell the same story, but the first sat on the table's place and the second beside it, or in another tab. Ju asked for them together. So:
+
+- The final scoreboard sits below the podium, in the same card, on every screen. It keeps a readable width, so each name is near its score.
+- Wide screens have no side panel then. The history stays below the card.
+- Phones have no _Mesa_ tab then, and the match opens on _Placar_. When the owner closes it, phones go to the top of that tab, except for someone reading _Histórico_, as in [D34](#d34-the-end-of-a-hand-opens-the-scoreboard-on-phones).
+- A match closed without results ([D39](#d39-a-match-closed-without-results-can-be-reopened)) shows only its empty state, without a scoreboard, even if a hand was in progress.
+
+## D57. The podium always has its three steps
+
+**Date:** 2026-12-28 · **Status:** accepted · **Supersedes:** "After two winners comes the third place, with no second step" in [D36](#d36-tied-players-share-a-step-of-the-podium), and in how many avatars show, [D44](#d44-tied-players-are-stacked-on-the-podium)
+
+With two players tied in second, the podium ended there, though someone came right after them. Ju asked to see the third step even with three players already on the podium. So:
+
+- A tie no longer takes up the places after it: after two players in second comes the third, as in `1, 2, 2, 3`.
+- That is how the scoreboard and the players' pages rank everyone too, in matches in progress and closed ones. The podium is right above the scoreboard ([D56](#d56-a-closed-match-shows-the-scoreboard-below-the-podium)), so counting a tie in two ways would show there. The places still differ if the scoreboard includes players who left ([D39](#d39-a-match-closed-without-results-can-be-reopened)).
+- A step nobody reached, as in a match of two players, shows dimmed and empty.
+- A shared step is one and a half times as wide as the others, and shows at most three avatars, so that three steps fit on a phone. The names are still all there.
+
 ## D58. Players slide to their new place in the ranking
 
 **Date:** 2026-12-28 · **Status:** accepted

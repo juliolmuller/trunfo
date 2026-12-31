@@ -4,6 +4,7 @@ import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import Stack from '@mui/material/Stack';
+import { type CSSObject, type Theme } from '@mui/material/styles';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import { type ReactNode, useId, useMemo } from 'react';
@@ -18,6 +19,16 @@ import { t } from '../../i18n/t';
 import { LinkedPlayerBadge } from './PlayerLink';
 import { useRankingMotion } from './RankingMotion';
 import { type MatchView } from './types';
+
+/**
+ * The hits leave the room to the names on phones, and in a side panel dragged
+ * to be narrow.
+ */
+const bidsHitCell = (theme: Theme): CSSObject => ({
+  display: 'none',
+  [theme.breakpoints.up('sm')]: { display: 'table-cell' },
+  [theme.containerQueries.down(320)]: { display: 'none' },
+});
 
 /**
  * How the scoreboard orders players with the same total, always in sight, so
@@ -63,7 +74,7 @@ export function ScoreboardPanel({
   embedded = false,
 }: {
   /**
-   * Drawn without its own card, inside a side panel.
+   * Drawn without its own card, inside a side panel or below the podium.
    */
   embedded?: boolean;
   view: MatchView;
@@ -99,7 +110,7 @@ export function ScoreboardPanel({
           : undefined
       }
     >
-      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+      <CardContent sx={{ p: { xs: 2, sm: 3 }, containerType: 'inline-size' }}>
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mb: 1 }}>
           <EmojiEventsOutlined sx={{ color: 'secondary.main' }} />
           <Typography variant="h3" component="h2" sx={{ flexGrow: 1 }}>
@@ -164,13 +175,13 @@ export function ScoreboardPanel({
               <Box component="th" scope="col" sx={{ textAlign: 'left !important' }}>
                 {t('scoreboard.player')}
               </Box>
-              <Box component="th" scope="col" sx={{ display: { xs: 'none', sm: 'table-cell' } }}>
+              <Box component="th" scope="col" sx={bidsHitCell}>
                 {t('scoreboard.bidsHit')}
               </Box>
-              <Box component="th" scope="col">
+              <Box component="th" scope="col" sx={{ pl: 1.5 }}>
                 {t('scoreboard.lastHand')}
               </Box>
-              <Box component="th" scope="col">
+              <Box component="th" scope="col" sx={{ pl: 1.5 }}>
                 {t('scoreboard.total')}
               </Box>
             </Box>
@@ -222,10 +233,7 @@ export function ScoreboardPanel({
                       cover
                     />
                   </Box>
-                  <Box
-                    component="td"
-                    sx={{ display: { xs: 'none', sm: 'table-cell' }, color: 'text.secondary' }}
-                  >
+                  <Box component="td" sx={[bidsHitCell, { color: 'text.secondary' }]}>
                     {row.bidsHit}/{row.handsPlayed}
                   </Box>
                   <Box component="td" sx={{ pl: 1.5, fontSize: '0.875rem' }}>

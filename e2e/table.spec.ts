@@ -81,8 +81,8 @@ test('a player leaves the table, comes back without the code and misses the podi
   await acacio.getByRole('switch', { name: 'Incluir inativos' }).check();
   await expectTotals(acacio, { Renato: '0', Acácio: '+10', Teca: '−10' });
   await openTab(acacio, 'Histórico');
-  await acacio.getByRole('button', { name: /Partida 1/ }).click();
-  await expect(acacio.getByRole('row').filter({ hasText: 'Acácio' })).toBeVisible();
+  await acacio.getByRole('link', { name: /Partida 1/ }).click();
+  await expect(acacio.getByRole('row').filter({ hasText: 'Acácio' }).first()).toBeVisible();
 
   // The match stays among his own. Loading the page anew also forgets the code
   // he came with.
@@ -121,7 +121,7 @@ test('a player leaves the table, comes back without the code and misses the podi
   await renato.getByRole('dialog').getByRole('button', { name: 'Encerrar' }).click();
 
   for (const person of [renato, acacio]) {
-    await openTab(person, 'Mesa');
+    await openTab(person, 'Placar');
     await expect(person.getByText('Renato venceu com +10 pontos')).toBeVisible();
     await expect(person.getByRole('list', { name: 'Pódio' }).getByRole('listitem')).toHaveText([
       /Renato/,
@@ -217,6 +217,6 @@ test('the owner cancels a hand in any phase, and nothing of it is kept', async (
     await openTab(person, 'Placar');
     await expectTotals(person, { Renato: '+10', Acácio: '0', Teca: '−10' });
     await openTab(person, 'Histórico');
-    await expect(person.getByRole('button', { name: /^Partida \d/ })).toHaveCount(1);
+    await expect(person.getByRole('link', { name: /^Partida \d/ })).toHaveCount(1);
   }
 });

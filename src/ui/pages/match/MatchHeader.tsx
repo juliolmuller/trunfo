@@ -20,7 +20,15 @@ import { AppBarActions } from '../../layout/AppBarActions';
 import { ConnectedCount } from './ConnectedCount';
 import { matchUrl } from './matchUrl';
 import { OwnerMenu } from './OwnerMenu';
+import { hasShortcuts } from './shortcuts';
 import { ShortcutsButton, type ShortcutsButtonProps } from './ShortcutsButton';
+
+/**
+ * From how wide the page is, in pixels, the actions fit beside the match's
+ * name. It is the page that counts and not the screen, since the side panel can
+ * leave little room on a wide one.
+ */
+const ROOM_FOR_ACTIONS = '@680';
 
 export function MatchHeader({
   connected,
@@ -37,7 +45,9 @@ export function MatchHeader({
   const { match } = view;
   const { notify } = useFeedback();
   const shareButtonRef = useRef<HTMLButtonElement>(null);
-  const shareHint = useKeyHint('L');
+  const canShare = view.user !== null;
+  const withShortcuts = hasShortcuts(view);
+  const shareHint = useKeyHint('L', withShortcuts);
   // On a phone, sharing goes to the top bar as an icon and leaves the room below
   // the title to the match.
   const phone = useMediaQuery((theme: Theme) => theme.breakpoints.down('sm'));
@@ -64,18 +74,25 @@ export function MatchHeader({
     notify(t('match.share.copied'), 'success');
   };
 
-  useLetterKeys(shareButtonRef, { L: () => share() });
+  useLetterKeys(shareButtonRef, { L: withShortcuts ? () => share() : undefined });
 
   return (
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: 'minmax(0, 1fr) auto', sm: 'minmax(0, 1fr) auto auto' },
+        gridTemplateColumns: {
+          xs: 'minmax(0, 1fr) auto',
+          sm: 'auto auto minmax(0, 1fr)',
+          [ROOM_FOR_ACTIONS]: 'minmax(0, 1fr) auto auto',
+        },
         // The actions sit at the right: of the title on a phone, where the status
-        // needs the whole width, and of both lines on wider screens.
+        // needs the whole width, and of both lines where there is room. In between,
+        // such as beside the scoreboard on a small laptop, they go below the title,
+        // which would be left with too little room.
         gridTemplateAreas: {
           xs: '"status status" "title actions"',
-          sm: '"status shortcuts actions" "title shortcuts actions"',
+          sm: '"status status status" "title title title" "actions shortcuts ."',
+          [ROOM_FOR_ACTIONS]: '"status shortcuts actions" "title shortcuts actions"',
         },
         columnGap: 1,
         rowGap: 0.75,
@@ -101,13 +118,15 @@ export function MatchHeader({
       </Typography>
       {/* On a phone it shows only once a key is used, in a row of its own that
         leaves the title its width. */}
-      <ShortcutsButton
-        gridArea={{ xs: 'auto / 1 / auto / -1', sm: 'shortcuts' }}
-        tableShown={tableShown}
-        view={view}
-      />
+      {withShortcuts && (
+        <ShortcutsButton
+          gridArea={{ xs: 'auto / 1 / auto / -1', sm: 'shortcuts' }}
+          tableShown={tableShown}
+          view={view}
+        />
+      )}
       <Stack direction="row" spacing={1} useFlexGap sx={{ gridArea: 'actions' }}>
-        {phone ? (
+        {canShare && phone && (
           <AppBarActions>
             <Tooltip title={t('match.share')}>
               <IconButton
@@ -122,7 +141,8 @@ export function MatchHeader({
               </IconButton>
             </Tooltip>
           </AppBarActions>
-        ) : (
+        )}
+        {canShare && !phone && (
           <Button
             ref={shareButtonRef}
             variant="outlined"

@@ -60,8 +60,8 @@ export function needsSingleInstance(
 
 /**
  * Whether the user sees what goes on at the table right now. Who only follows
- * the match sees the players joining, the bids and the podium, but neither the
- * wait between hands nor the results as they come in
+ * the match sees the players joining, the bids and the end of it, but neither
+ * the wait between hands nor the results as they come in
  * (docs/decisions.md#d43-who-only-follows-a-match-sees-less-of-the-table).
  */
 export function canSeeTable(
@@ -169,6 +169,17 @@ export function canReopen(
   userId: null | string | undefined,
 ): boolean {
   return isOwner(match, userId) && isClosed(match) && !hasResults(match);
+}
+
+/**
+ * Whether the user may delete the match, with everything in it: the owner, once
+ * it is closed (docs/decisions.md#d51-the-owner-can-delete-a-closed-match).
+ */
+export function canDelete(
+  match: Pick<Match, 'owner' | 'status'>,
+  userId: null | string | undefined,
+): boolean {
+  return isOwner(match, userId) && isClosed(match);
 }
 
 /**
